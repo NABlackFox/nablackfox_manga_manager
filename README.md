@@ -148,7 +148,7 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 | # | Function | What it does |
 |---|---|---|
 | 1 | **Unzip manga** | Finds every `.zip` in the author folder that is not unzipped yet and unzips each into a folder with the zip's name (a single wrapper folder inside the zip is removed). A zip is deleted only after it unzipped successfully; failed zips are kept so you can try again. Asks before doing anything. |
-| 2 | **Merge manga** | Pick several chapter folders **in the order you want**. Copies all pages into one new folder, numbered continuously from `001`, and marks the first page of every chapter (`001-chapter1`, `0xx-chapter2`, ...). The folder name is built from the first chapter's name plus `Chapters 1-N`. It also writes a `meta.json` in the new folder with the ids of all the chapters and the tags of the first one (see 6.8). The source folders go to the recycle bin only after the copy is checked and that file is saved. Warns if the output folder already exists. |
+| 2 | **Merge manga** | Pick several chapter folders **in the order you want**. Copies all pages into one new folder, numbered continuously from `001`, and marks the first page of every chapter (`001-chapter1`, `0xx-chapter2`, ...). The folder name is built from the first chapter's name plus `Chapters 1-N`. It also writes a `meta.json` in the new folder with the ids of all the chapters and the tags of the first one (see 6.8). The source folders go to the recycle bin only after the copy is checked and that file is saved. Warns if the output folder already exists. The same merge service is also used by the web library's Merge mode. |
 | 3 | **Edit Merged Chapters** | Opens the sub-menu below. |
 | 4 | **Edit chapter marker** | Pick a merged folder, a chapter number and the page where that chapter should start. Shows the exact file renames first, asks to confirm, and rolls everything back if a rename fails. This is how a wrong marker is fixed. |
 | 5 | **Delete pages** | Pick pages to delete by number (`2`, `1 3 5` or `4-7`). Three separate confirmations. Deleted pages go to the recycle bin, the remaining pages are renumbered from `001`, and chapter markers stay with their chapters. |
@@ -186,7 +186,7 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 
 ### 6.2 Author page
 
-Same cards, filters, search and random button, limited to one author.
+Same cards, filters, search and random button, limited to one author. **Merge mode** adds a browser interface for the merge operation: select at least two manga, the selection order becomes the initial chapter order, and the up/down controls let you adjust it. Preview the output folder and page count before confirming. After the merge is verified, the source folders are moved to the recycle bin. The terminal remains available for all other management functions.
 
 ### 6.3 Manga page
 

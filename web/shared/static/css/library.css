@@ -141,3 +141,37 @@
 .tagnote { margin: 10px 0 0; color: var(--dim); font-size: 12px; }
 .tagnote:empty { display: none; }
 .taghint { margin: 8px 0 0; color: var(--faint); font-size: 12px; }
+
+/* Merge mode: author-page-only selection and ordered merge controls */
+.author-merge-tools { margin-left: 10px; }
+.merge-select {
+  position: absolute; top: 8px; left: 8px; z-index: 3; min-height: 30px; padding: 0 10px;
+  color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 99px;
+  font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+}
+.merge-select[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.card.merge-picked .cover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.merge-panel {
+  margin: 0 0 26px; padding: 16px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.merge-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.merge-panel-head strong { font-size: 15px; }
+.merge-panel-head p { margin: 3px 0 0; color: var(--dim); font-size: 13px; }
+.merge-count { color: var(--accent); font-size: 12px; font-weight: 650; white-space: nowrap; }
+.merge-order { display: grid; gap: 7px; margin: 14px 0; padding: 0; list-style: none; }
+.merge-order:empty::before { content: "No manga selected yet."; color: var(--faint); padding: 10px 0; }
+.merge-order li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.merge-order li > span:first-child { overflow-wrap: anywhere; }
+.merge-reorder { display: flex; flex: 0 0 auto; gap: 5px; }
+.merge-reorder button { width: 30px; height: 28px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.merge-reorder button:disabled { opacity: .3; cursor: default; }
+.merge-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.merge-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.merge-summary { margin: 12px 0 0; color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.merge-summary:empty { display: none; }
+@media (max-width: 600px) {
+  .page-title { flex-wrap: wrap; }
+  .author-merge-tools { margin-left: auto; }
+  .merge-actions button { flex: 1 1 auto; }
+}

@@ -16,20 +16,139 @@
     m.read ? "page " + m.read : "",
   ].filter(Boolean).join(" · ");
 
-  const mangaCards = (authorName, manga) => manga.map((m) => MM.card({
-    author: authorName,
-    manga: m.name,
-    name: m.name,
-    meta: m.meta,
-    pages: m.pages,
-    sub: cardSub(m),
-    progress: m.read / m.pages,
-    bookmarked: m.bookmarked,
-    onBookmark: (mark) => {          // keep the cached library in step, so a reload shows the right star
-      m.bookmarked = mark;
-      if (shownData) writeCache(shownData);
-    },
-  }));
+  const mangaCards = (authorName, manga) => manga.map((m) => {
+    const card = MM.card({
+      author: authorName,
+      manga: m.name,
+      name: m.name,
+      meta: m.meta,
+      pages: m.pages,
+      sub: cardSub(m),
+      progress: m.read / m.pages,
+      bookmarked: m.bookmarked,
+      onBookmark: (mark) => {          // keep the cached library in step, so a reload shows the right star
+        m.bookmarked = mark;
+        if (shownData) writeCache(shownData);
+      },
+    });
+    if (author !== null) {
+      const select = document.createElement("button");
+      select.type = "button"; select.className = "merge-select";
+      select.textContent = "Select"; select.hidden = true;
+      select.setAttribute("aria-pressed", "false");
+      select.addEventListener("click", () => toggleMergeSelection(m.name, select));
+      card.appendChild(select);
+      card.dataset.mangaName = m.name;
+    }
+    return card;
+  });
+
+  // ---------- author-page merge mode ----------
+  let mergeMode = false;
+  let mergeSelection = [];
+  let mergePreview = null;
+
+  function mergeElements() {
+    return {
+      toggle: $("merge-toggle"), panel: $("merge-panel"), order: $("merge-order"),
+      count: $("merge-count"), preview: $("merge-preview"), run: $("merge-run"), summary: $("merge-summary"),
+    };
+  }
+
+  function updateMergeCards() {
+    document.querySelectorAll(".merge-select").forEach((button) => {
+      const card = button.closest(".card");
+      const selected = mergeSelection.includes(card.dataset.mangaName);
+      button.hidden = !mergeMode;
+      button.textContent = selected ? "Selected" : "Select";
+      button.setAttribute("aria-pressed", String(selected));
+      card.classList.toggle("merge-picked", mergeMode && selected);
+      card.classList.toggle("merge-available", mergeMode);
+    });
+  }
+
+  function renderMergeOrder() {
+    const ui = mergeElements();
+    if (!ui.order) return;
+    ui.order.replaceChildren();
+    mergeSelection.forEach((name, index) => {
+      const item = document.createElement("li");
+      const label = document.createElement("span"); label.textContent = name;
+      const controls = document.createElement("span"); controls.className = "merge-reorder";
+      for (const [text, delta, title] of [["↑", -1, "Move up"], ["↓", 1, "Move down"]]) {
+        const button = document.createElement("button"); button.type = "button"; button.textContent = text; button.title = title;
+        button.disabled = index + delta < 0 || index + delta >= mergeSelection.length;
+        button.addEventListener("click", () => {
+          const next = [...mergeSelection]; [next[index], next[index + delta]] = [next[index + delta], next[index]];
+          mergeSelection = next; mergePreview = null; renderMergeOrder(); updateMergeCards();
+        });
+        controls.appendChild(button);
+      }
+      const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "×"; remove.title = "Remove from selection";
+      remove.addEventListener("click", () => { mergeSelection = mergeSelection.filter((n) => n !== name); mergePreview = null; renderMergeOrder(); updateMergeCards(); });
+      controls.appendChild(remove); item.append(label, controls); ui.order.appendChild(item);
+    });
+    ui.count.textContent = mergeSelection.length + " selected";
+    ui.preview.disabled = mergeSelection.length < 2;
+    ui.run.disabled = !mergePreview || mergeSelection.length < 2;
+  }
+
+  function toggleMergeSelection(name) {
+    mergeSelection = mergeSelection.includes(name) ? mergeSelection.filter((n) => n !== name) : [...mergeSelection, name];
+    mergePreview = null;
+    renderMergeOrder(); updateMergeCards();
+  }
+
+  async function postMerge(path) {
+    const response = await fetch(path + "?a=" + enc(author), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ names: mergeSelection }),
+    });
+    let data = {};
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok) throw new Error(data.error || "Merge request failed (" + response.status + ").");
+    return data;
+  }
+
+  async function previewMerge() {
+    const ui = mergeElements();
+    ui.preview.disabled = true; ui.run.disabled = true; ui.summary.textContent = "Preparing preview…";
+    try {
+      mergePreview = await postMerge("/api/merge/plan");
+      const warning = mergePreview.existing_output ? " Warning: the output folder already exists; matching files may be overwritten." : "";
+      ui.summary.textContent = mergePreview.pages + " pages → " + mergePreview.output_name + ". Source folders will be moved to the recycle bin after verification." + warning;
+      ui.run.disabled = false;
+    } catch (error) {
+      mergePreview = null; ui.summary.textContent = error.message;
+    } finally { ui.preview.disabled = mergeSelection.length < 2; }
+  }
+
+  async function runMerge() {
+    if (!mergePreview || mergeSelection.length < 2) return;
+    const ui = mergeElements();
+    const warning = mergePreview.existing_output ? "\n\nThe output folder already exists and matching files may be overwritten." : "";
+    if (!window.confirm("Merge " + mergeSelection.length + " manga in this order?\n\n" + mergeSelection.map((n, i) => (i + 1) + ". " + n).join("\n") + "\n\nOutput: " + mergePreview.output_name + "\n\nThe source folders will be moved to the recycle bin after the new folder is verified." + warning)) return;
+    ui.run.disabled = true; ui.preview.disabled = true; ui.summary.textContent = "Merging… Please keep this page open.";
+    try {
+      const result = await postMerge("/api/merge/run");
+      const failures = result.recycle_errors || [];
+      window.alert("Merge complete: " + result.pages + " pages saved to " + result.output_name + "." + (failures.length ? "\n\nSome source folders could not be moved to the recycle bin: " + failures.map((x) => x.name).join(", ") : ""));
+      mergeSelection = []; mergePreview = null; mergeMode = false;
+      ui.panel.hidden = true; ui.toggle.textContent = "Merge mode";
+      start();
+    } catch (error) {
+      ui.summary.textContent = error.message;
+      ui.run.disabled = false; ui.preview.disabled = false;
+    }
+  }
+
+  function setMergeMode(enabled) {
+    mergeMode = enabled; mergeSelection = []; mergePreview = null;
+    const ui = mergeElements();
+    if (!ui.toggle) return;
+    ui.panel.hidden = !mergeMode; ui.toggle.textContent = mergeMode ? "Exit merge mode" : "Merge mode";
+    ui.summary.textContent = ""; renderMergeOrder(); updateMergeCards();
+  }
 
   // ---------- sections ----------
   // One section = one author name followed by that author's manga.
@@ -295,11 +414,18 @@
     $("heading").textContent = data.name;
     $("crumbs").hidden = false;
     $("crumb-author").textContent = data.name;
+    if (!$("merge-toggle")) {
+      const ui = document.createElement("div"); ui.className = "author-merge-tools";
+      const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "btn ghost"; toggle.id = "merge-toggle"; toggle.textContent = "Merge mode";
+      toggle.addEventListener("click", () => setMergeMode(!mergeMode));
+      ui.appendChild(toggle); $("heading").parentElement.appendChild(ui);
+    }
 
     const sec = makeSection(null);
     fillSection(sec, data.name, data.manga);
     mount([sec]);
     render();
+    setMergeMode(false);
     restoreScroll();
   }
 
@@ -346,6 +472,8 @@
     location.href = pool[Math.floor(Math.random() * pool.length)].querySelector(".card-link").href;
   }
   $("random").addEventListener("click", openRandom);
+  $("merge-preview").addEventListener("click", previewMerge);
+  $("merge-run").addEventListener("click", runMerge);
 
   // ---------- tag filter panel ----------
   // It reads the cards that are loaded and edits the search box, so the search box stays the one place the filter lives.

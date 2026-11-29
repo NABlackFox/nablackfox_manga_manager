@@ -45,6 +45,18 @@
       <button class="chip action" type="button" id="random" title="Open a random manga from what is shown (r)">Random</button>
     </div>
   </div>
+  <section class="merge-panel" id="merge-panel" hidden aria-label="Merge manga">
+    <div class="merge-panel-head">
+      <div><strong>Merge sequence</strong><p>Select at least two manga, then arrange them in the order they should be combined.</p></div>
+      <span id="merge-count" class="merge-count">0 selected</span>
+    </div>
+    <ol id="merge-order" class="merge-order"></ol>
+    <div class="merge-actions">
+      <button class="btn ghost" type="button" id="merge-preview" disabled>Preview merge</button>
+      <button class="btn" type="button" id="merge-run" disabled>Merge selected manga</button>
+    </div>
+    <p class="merge-summary" id="merge-summary" aria-live="polite"></p>
+  </section>
   <section class="tagpanel" id="tagpanel" aria-label="Filter by tags" hidden>
     <div class="tagpanel-top">
       <input type="search" id="tag-find" class="tagfind" placeholder="Find a tag" aria-label="Find a tag" autocomplete="off">

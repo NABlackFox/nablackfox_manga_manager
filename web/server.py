@@ -19,6 +19,9 @@ from web.library.library import (
 )
 from web.library import meta as gallery_meta
 from web.library.thumbs import make_thumb
+from terminal.author_menu.shared import merge_service
+
+_merge_lock = threading.Lock()
 
 WEB_FOLDER = Path(__file__).resolve().parent
 DOMAINS = ("shared", "library", "reader", "bookmarks")
@@ -164,9 +167,34 @@ def make_handler(manga_root):
       url = urlparse(self.path)
       query = {k: v[0] for k, v in parse_qs(url.query).items()}
       if url.path not in ("/api/progress", "/api/bookmark", "/api/progress/reset", "/api/progress/finish", "/api/progress/clear-all",
-                      "/api/chapter/plan", "/api/chapter/mark"):
+                      "/api/chapter/plan", "/api/chapter/mark", "/api/merge/plan", "/api/merge/run"):
         return self._not_found()
       try:
+        if url.path in ("/api/merge/plan", "/api/merge/run"):
+          length = int(self.headers.get("Content-Length", 0))
+          if length <= 0 or length > 256 * 1024:
+            return self._send(400, b"Invalid request size", "text/plain")
+          data = json.loads(self.rfile.read(length))
+          if not isinstance(data, dict):
+            return self._send(400, b"Expected a JSON object", "text/plain")
+          author_folder = find_author(manga_root, query.get("a") or "")
+          if author_folder is None:
+            return self._send(404, b"Author not found", "text/plain")
+          if url.path == "/api/merge/plan":
+            try:
+              return self._json(merge_service.preview(author_folder, data.get("names")))
+            except merge_service.MergeError as exc:
+              return self._send(400, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
+          if not _merge_lock.acquire(blocking=False):
+            return self._send(409, json.dumps({"error": "Another merge is already running."}).encode(), "application/json", cache=None)
+          try:
+            try:
+              result = merge_service.execute(author_folder, data.get("names"))
+            except merge_service.MergeError as exc:
+              return self._send(400, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
+            return self._json(result)
+          finally:
+            _merge_lock.release()
         if url.path == "/api/progress/clear-all":
           progress.clear_all()
           return self._send(204, b"", "text/plain", cache=None)
