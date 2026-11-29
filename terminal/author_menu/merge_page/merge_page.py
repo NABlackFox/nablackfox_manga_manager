@@ -3,6 +3,7 @@ from terminal.shared.utils import (
     clear_screen, print_header, print_title, list_subfolders, is_inside
 )
 import terminal.author_menu.shared.merge_manga as merge_manga
+import terminal.author_menu.shared.merged_meta as merged_meta
 from terminal.shared.prompts import ask_merge_order, message_screen, read_confirm, pause
 
 TITLE = "Merge manga"
@@ -82,7 +83,17 @@ def run_merge(author, manga_root):
     pause()
     return
 
+  # the originals' meta.json go to the recycle bin with them, so keep what they say (ids, tags) first
+  meta_error, id_count = merged_meta.write_for_merge(output_folder, chosen)
+  if meta_error:
+    print(f"\n  {RED}Could not save meta.json in the output folder: {meta_error}{RESET}")
+    print("  The source folders were NOT touched.\n")
+    pause()
+    return
+
   print()
+  if id_count:
+    print(f"  {GREEN}OK{RESET}      meta.json saved {DIM}({id_count} gallery id{'' if id_count == 1 else 's'}){RESET}")
   for folder, error in merge_manga.recycle_folders(chosen):
     if error is None:
       print(f"  {GREEN}OK{RESET}      {folder.name}")

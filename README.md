@@ -100,7 +100,7 @@ How the names work:
 - **Chapter markers** are part of a page's file name: `004-chapter2.webp` means *chapter 2 starts on page 4*. This is how a merged manga knows where each chapter begins. A folder without markers is read as one long chapter.
 - **Merged folder names** end with `Chapters 1-N`. The terminal tools read `N` (the chapter count) from that name.
 - **Author picture:** an image sitting directly in an author folder (not inside a manga folder) is used as the author's picture.
-- **`meta.json`** (optional) sits next to the pages and holds the gallery information (saved by the Manga Downloader): title, Japanese title, tags, likes, upload date. The reader shows it and searches it (6.8). A manga without one works exactly as before.
+- **`meta.json`** (optional) sits next to the pages and holds the gallery information (saved by the Manga Downloader): title, Japanese title, tags, likes, upload date. The reader shows it and searches it (6.8). A manga without one works exactly as before. A **merged** manga has a different form of the same file: instead of one `id` it lists the ids of all its chapters (see 6.8).
 - **Hidden folders** (names starting with a dot) are ignored everywhere.
 
 Files the program creates next to `main.py` (safe to delete; they just reset what they remember):
@@ -148,7 +148,7 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 | # | Function | What it does |
 |---|---|---|
 | 1 | **Unzip manga** | Finds every `.zip` in the author folder that is not unzipped yet and unzips each into a folder with the zip's name (a single wrapper folder inside the zip is removed). A zip is deleted only after it unzipped successfully; failed zips are kept so you can try again. Asks before doing anything. |
-| 2 | **Merge manga** | Pick several chapter folders **in the order you want**. Copies all pages into one new folder, numbered continuously from `001`, and marks the first page of every chapter (`001-chapter1`, `0xx-chapter2`, ...). The folder name is built from the first chapter's name plus `Chapters 1-N`. The source folders go to the recycle bin only after the copy is checked. Warns if the output folder already exists. |
+| 2 | **Merge manga** | Pick several chapter folders **in the order you want**. Copies all pages into one new folder, numbered continuously from `001`, and marks the first page of every chapter (`001-chapter1`, `0xx-chapter2`, ...). The folder name is built from the first chapter's name plus `Chapters 1-N`. It also writes a `meta.json` in the new folder with the ids of all the chapters and the tags of the first one (see 6.8). The source folders go to the recycle bin only after the copy is checked and that file is saved. Warns if the output folder already exists. |
 | 3 | **Edit Merged Chapters** | Opens the sub-menu below. |
 | 4 | **Edit chapter marker** | Pick a merged folder, a chapter number and the page where that chapter should start. Shows the exact file renames first, asks to confirm, and rolls everything back if a rename fails. This is how a wrong marker is fixed. |
 | 5 | **Delete pages** | Pick pages to delete by number (`2`, `1 3 5` or `4-7`). Three separate confirmations. Deleted pages go to the recycle bin, the remaining pages are renumbered from `001`, and chapter markers stay with their chapters. |
@@ -157,7 +157,7 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 
 | # | Function | What it does |
 |---|---|---|
-| 1 | **Add New Chapters** | Puts new chapter folders after the last page of a merged manga. |
+| 1 | **Add New Chapters** | Puts new chapter folders after the last page of a merged manga. Their ids are added to its `meta.json`. |
 | 2 | **Add Missing Chapter** | Inserts a chapter in the middle; the chapters after it shift. |
 | 3 | **Update Chapter** | Replaces a chapter with a longer or shorter version; the pages after it shift. |
 
@@ -270,7 +270,7 @@ The search box on the library, author and bookmarks pages understands these. Sev
 | `pages:>30`, `pages:20-40`, `pages:<=12` | number of pages |
 | `favorites:>1k` (also `likes:`) | likes. `k` = thousand, `m` = million |
 | `year:2021`, `year:2019-2021` | year it was uploaded |
-| `id:374818` | the gallery ID |
+| `id:374818` | the gallery ID. A merged manga is found by the id of **any** of its chapters |
 | `has:meta`, `-has:meta` | only manga with / without a `meta.json` (handy for finding old ones) |
 
 Example: `tag:glasses -tag:ahegao language:english pages:>20 favorites:>1k`.
@@ -279,7 +279,18 @@ Notes: capitals do not matter. A half-typed term such as `tag:` or `pages:>` is 
 
 What the reader reads from `meta.json`: `id`, `title.english` / `title.japanese` / `title.pretty`, `upload_date`, `num_favorites`, `scanlator` and `tags` (each with a `type` and a `name`). Pages come from the real image count, not `num_pages`. The file comes from the internet, so every value is checked and shortened, shown only as plain text, and a missing or broken file simply means "no information". Files over 2 MB are ignored.
 
-Merged manga (*Merge manga*) are new folders made of pages only, so they carry no `meta.json` and show their folder name.
+**Merged manga.** *Merge manga* writes a `meta.json` in the new folder too. It has the same shape, but lists every chapter's id:
+
+```json
+{"id": 374818, "ids": [374818, 374819, 374820], "tags": [...], "upload_date": 1632817586}
+```
+
+- `ids` holds the gallery id of every original chapter (order does not matter); `id` is the first one, so a tool that only knows the single form still sees one. `id` may also be a list, and `ids` alone is fine. All of these are read.
+- A chapter downloaded before `meta.json` existed still counts: its id is read from its folder name (`nhentai-<id> ...`).
+- **Tags are not merged.** They are copied from the first chapter that has any; chapters of one series have similar tags, so a missing one does not matter. The title and likes are left out, so a merged manga shows its folder name (`... Chapters 1-3`) instead of the first chapter's title.
+- *Add New Chapters*, *Add Missing Chapter* and *Update Chapter* add the new chapters' ids to the file (and give an older merged folder without one its first `meta.json`). An id is never removed, so replacing a chapter keeps the old version's id too: the downloader will not offer it again.
+- If the file cannot be saved, nothing is recycled, so no id is lost.
+- Merged folders made **before** this change have no `meta.json`; they get one the next time you add or update a chapter in them.
 
 ---
 

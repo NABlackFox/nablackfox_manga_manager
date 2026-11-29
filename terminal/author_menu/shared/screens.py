@@ -4,6 +4,7 @@ from terminal.shared.utils import (
 )
 import terminal.author_menu.shared.merged_folder as merged_folder
 import terminal.author_menu.shared.splice as splice
+import terminal.author_menu.shared.merged_meta as merged_meta
 from terminal.shared.prompts import (
     ask_single_folder, message_screen, read_confirm, pause
 )
@@ -149,7 +150,17 @@ def apply_and_finish(folder, plan, info, new_folders, renamed_folder, done_text)
     pause()
     return
 
+  # the new chapter folders (and their meta.json) are about to go to the recycle bin: keep their ids first
+  meta_error, id_count = merged_meta.write_for_added(folder, new_folders)
+  if meta_error:
+    print(f"\n  {RED}Could not update meta.json: {meta_error}{RESET}")
+    print("  Nothing was recycled or renamed. Please check the folder.\n")
+    pause()
+    return
+
   print()
+  if id_count:
+    print(f"  {GREEN}OK{RESET}      meta.json updated {DIM}({id_count} gallery id{'' if id_count == 1 else 's'}){RESET}")
   to_recycle = ([old_dir] if old_dir else []) + list(new_folders)
   for item in to_recycle:
     error = splice.recycle(item)

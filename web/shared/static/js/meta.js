@@ -14,6 +14,7 @@
  *   -tag:ahegao  -glasses   NOT: a minus in front of anything
  *   title:  author:  scanlator:            search only that field
  *   pages:>30  pages:20-40  favorites:>=1k  year:2021  id:374818     numbers: > >= < <= = or a-b, k = thousand
+ *                           (id: also finds a merged manga by the id of any of its chapters)
  *   has:meta   -has:meta    with / without a meta.json
  * Anything else (including a prefix that is not in this list, such as "re:zero") is an ordinary word.
  * A half-typed term such as "tag:" or "pages:>" is ignored until it is complete, so the list never flashes empty.
@@ -107,7 +108,7 @@
     } else if (field in NUMBER_FIELDS) {
       const key = NUMBER_FIELDS[field], fn = range(v);
       if (!fn) return null;
-      test = (d) => d[key] !== null && fn(d[key]);
+      test = key === "id" ? (d) => d.ids.some(fn) : (d) => d[key] !== null && fn(d[key]);
     } else {                                       // has:
       if (v === "meta") test = (d) => d.hasMeta;
       else if (v === "tags") test = (d) => d.tags.length > 0;
@@ -136,14 +137,16 @@
     const tags = tagsOf(meta);
     const titles = [name, m.title, m.english, m.japanese, m.pretty].filter(Boolean).map(norm);
     const year = m.uploaded ? new Date(m.uploaded * 1000).getFullYear() : null;
+    // a merged manga names the id of every chapter, a single one has just "id"
+    const ids = Array.isArray(m.ids) ? m.ids.filter((n) => typeof n === "number") : typeof m.id === "number" ? [m.id] : [];
     return {
       hasMeta: !!meta,
       tags, titles,
       author: norm(author), scanlator: norm(m.scanlator),
       pages: typeof pages === "number" ? pages : null,
       favorites: typeof m.favorites === "number" ? m.favorites : null,
-      year, id: typeof m.id === "number" ? m.id : null,
-      text: [...titles, norm(author), norm(m.scanlator), m.id ? String(m.id) : "", ...tags.map((t) => t.key)].filter(Boolean).join("\n"),
+      year, ids,
+      text: [...titles, norm(author), norm(m.scanlator), ...ids.map(String), ...tags.map((t) => t.key)].filter(Boolean).join("\n"),
     };
   }
 
@@ -206,7 +209,12 @@
   function facts(meta) {
     const out = [];
     if (!meta) return out;
-    if (meta.id) out.push({ before: "ID ", value: String(meta.id) });
+    const ids = Array.isArray(meta.ids) && meta.ids.length > 1 ? meta.ids : meta.id ? [meta.id] : [];
+    if (ids.length === 1) out.push({ before: "ID ", value: String(ids[0]) });
+    else if (ids.length > 1) {          // merged manga: a few ids, then "+ N more" (the chip stays small)
+      const shown = ids.length <= 4 ? ids : ids.slice(0, 3);
+      out.push({ before: "IDs ", value: shown.join(", ") + (ids.length > shown.length ? " +" + (ids.length - shown.length) + " more" : ""), title: ids.join(", ") });
+    }
     if (meta.favorites !== undefined) out.push({ value: number(meta.favorites), after: " favorites" });
     if (meta.uploaded) { const d = date(meta.uploaded); if (d) out.push({ before: "Uploaded ", value: d }); }
     if (meta.scanlator) out.push({ before: "Scanlator ", value: meta.scanlator });
@@ -217,6 +225,7 @@
     const b = document.createElement("b");
     b.textContent = fact.value;
     li.append(fact.before || "", b, fact.after || "");
+    if (fact.title) li.title = fact.title;
     return li;
   }
 

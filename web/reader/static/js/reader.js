@@ -225,7 +225,7 @@
   const infoPanel = $("info-panel"), infoButton = $("info");
   const infoOpen = () => !infoPanel.hidden;
   function buildInfo(meta, title) {
-    if (!meta) return;                       // a manga without meta.json: no Info button at all
+    if (!meta || !(meta.title || (meta.tags && meta.tags.length))) return;   // nothing worth a panel (no meta.json, or only ids)
     $("info-title").textContent = title;
     if (meta.japanese && meta.japanese !== title) { $("info-alt").textContent = meta.japanese; $("info-alt").hidden = false; }
     MM.meta.facts(meta).forEach((fact) => $("info-facts").appendChild(MM.meta.factItem(fact)));

@@ -6,6 +6,12 @@ The file sits directly in the manga folder, next to the pages:
    "num_pages": 48, "num_favorites": 13509, "scanlator": "",
    "tags": [{"id": 33172, "type": "category", "name": "doujinshi"}, ...]}
 
+A merged manga (made by the Manager's "Merge manga") has the ids of all its chapters instead of one:
+
+  {"id": 374818, "ids": [374818, 374819, 374820], "tags": [...], "upload_date": 1632817586}
+
+Both forms are read. "ids" may be missing, and "id" may itself be a list.
+
 The file comes from the internet, so nothing in it is trusted: every value is checked for its type and
 cut to a sensible length, and a broken or missing file simply means "no information" (None).
 """
@@ -18,6 +24,7 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TEXT = 400
 MAX_TAG = 120
 MAX_TAGS = 300
+MAX_IDS = 1000
 
 _lock = threading.Lock()
 _cache = {}   # file path -> ((mtime, size), normalised meta or None)
@@ -33,6 +40,17 @@ def _number(value):
   if isinstance(value, float) and value.is_integer():
     value = int(value)
   return value if isinstance(value, int) and value >= 0 else None
+
+
+def _ids(raw):
+  """Every gallery id the file names ("ids": [...] and "id" as a number or a list), without repeats."""
+  found = []
+  for source in (raw.get("ids"), raw.get("id")):
+    for value in source if isinstance(source, list) else [source]:
+      value = _number(value)
+      if value is not None and value not in found:
+        found.append(value)
+  return found[:MAX_IDS]
 
 
 def _tags(raw):
@@ -64,8 +82,10 @@ def _normalise(raw):
     title = {}
   english, japanese, pretty = (_text(title.get(key)) for key in ("english", "japanese", "pretty"))
 
+  ids = _ids(raw)
   meta = {
-      "id": _number(raw.get("id")),
+      "id": ids[0] if ids else None,                    # the first one (the only one for a single manga)
+      "ids": ids if len(ids) > 1 else None,             # all of them, for a merged manga
       "title": english or pretty or japanese,          # the one to show
       "english": english,
       "japanese": japanese,
@@ -111,9 +131,9 @@ def brief(meta):
   """
   if not meta:
     return None
-  short = {key: meta[key] for key in ("id", "title", "english", "japanese", "pretty", "uploaded", "favorites", "scanlator") if key in meta}
+  short = {key: meta[key] for key in ("id", "ids", "title", "english", "japanese", "pretty", "uploaded", "favorites", "scanlator") if key in meta}
   for key in ("english", "pretty"):         # same as the title: do not send it twice
-    if short.get(key) == short.get("title"):
+    if key in short and short[key] == short.get("title"):
       del short[key]
   short["tags"] = [f"{tag['type']}:{tag['name']}" for tag in meta.get("tags", [])]
   return short
