@@ -8,10 +8,16 @@ from terminal.shared.utils import natural_key
 from terminal.author_menu.shared import merged_meta
 
 # What a manga zip may hold: page images and one meta.json. Anything else means it is not what we expect.
-IMAGE_SIGNATURES = {            # extension -> how the file must start (checked against the real bytes)
-    ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".png": (b"\x89PNG\r\n\x1a\n",),
-    ".gif": (b"GIF87a", b"GIF89a"), ".bmp": (b"BM",), ".webp": (b"RIFF",),
-}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"}
+# How a real image file starts. The extension is NOT trusted either way: sites often save a JPEG or WebP
+# under a .png name, which is harmless. What matters is that the bytes are an image and not something else.
+IMAGE_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM")
+
+
+def looks_like_image(head):
+  return head.startswith(IMAGE_SIGNATURES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
+
+
 IGNORED = {"thumbs.db", ".ds_store", "desktop.ini"}      # harmless junk some tools add: skipped, not extracted
 MAX_FILES = 5000
 MAX_FILE_BYTES = 100 * 1024 ** 2
@@ -80,13 +86,13 @@ def check_zip(zf, zip_stem):
       if info.file_size > MAX_META_BYTES:
         raise UnsafeZip("meta.json is far too big")
       metas.append(info)
-    elif ext in IMAGE_SIGNATURES:
+    elif ext in IMAGE_EXTENSIONS:
       if info.file_size > MAX_FILE_BYTES:
         raise UnsafeZip(f"{name} is {info.file_size / 1024 ** 2:.0f} MB")
       with zf.open(info) as source:
         head = source.read(12)
-      if not any(head.startswith(sig) for sig in IMAGE_SIGNATURES[ext]) or (ext == ".webp" and head[8:12] != b"WEBP"):
-        raise UnsafeZip(f"{name} is not really a {ext[1:]} image")
+      if not looks_like_image(head):
+        raise UnsafeZip(f"{name} is not an image (it only has an image's name)")
       images += 1
     else:
       raise UnsafeZip(f"it contains {base}, which is not a page image or meta.json")
