@@ -5,6 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from config import ZIP_SOURCE_FOLDER
+from terminal.author_menu.unzip_manga.unzip_manga import auto_unzip
 from terminal.shared.utils import GREEN, YELLOW, RED, DIM, RESET
 
 
@@ -359,7 +360,7 @@ def grab_zip_files(manga_root):
     # One confirmation controls the entire move operation.
     answer = input(
         f"\nMove these {total_matched} ZIP file(s) "
-        "to their author folders? [y/N]: "
+        "to their author folders and unzip them? [y/N]: "
     ).strip().casefold()
 
     if answer != "y":
@@ -369,6 +370,7 @@ def grab_zip_files(manga_root):
 
     moved = 0
     failed = 0
+    moved_files = []
 
     print("\nMoving files...\n")
 
@@ -390,12 +392,16 @@ def grab_zip_files(manga_root):
                     f"-> {author_folder.name}{RESET}"
                 )
                 moved += 1
+                moved_files.append(destination)
 
             except (OSError, shutil.Error) as exc:
                 print(
                     f"{RED}[FAILED] {zip_file.name}: {exc}{RESET}"
                 )
                 failed += 1
+
+    # The usual next step, done for you: unzip what was just moved (checked first, see Unzip manga).
+    auto_unzip(moved_files, indent="")
 
     print("\n" + "=" * 45)
     print("ZIP grabbing summary")

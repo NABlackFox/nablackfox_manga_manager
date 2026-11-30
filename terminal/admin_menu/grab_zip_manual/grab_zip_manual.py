@@ -6,6 +6,7 @@ from prompt_toolkit import prompt
 from prompt_toolkit.completion import WordCompleter
 from prompt_toolkit.key_binding import KeyBindings
 
+from terminal.author_menu.unzip_manga.unzip_manga import auto_unzip
 from terminal.shared.prompts import ask_merge_order, message_screen, read_confirm, pause
 from terminal.author_menu.author_menu import print_author_grid
 from terminal.shared.utils import (
@@ -109,7 +110,7 @@ def grab_zip_manual(manga_root):
         clear_screen()
         print_header(manga_root, f"Library: {manga_root}")
         print_title(TITLE, SCREEN_NAME)
-        print(f"  Move {len(chosen)} ZIP(s) to {GREEN}{author_folder.name}{RESET}:\n")
+        print(f"  Move {len(chosen)} ZIP(s) to {GREEN}{author_folder.name}{RESET} and unzip them:\n")
         for zip_file in chosen:
             clash = (author_folder / zip_file.name).exists()
             note = f"  {RED}(already exists, will be skipped){RESET}" if clash else ""
@@ -122,6 +123,7 @@ def grab_zip_manual(manga_root):
             continue
 
         moved = failed = 0
+        moved_files = []
         print()
         for zip_file in chosen:
             destination = author_folder / zip_file.name
@@ -131,9 +133,12 @@ def grab_zip_manual(manga_root):
                 shutil.move(str(zip_file), str(destination))
                 print(f"  {GREEN}[MOVED]{RESET} {zip_file.name}")
                 moved += 1
+                moved_files.append(destination)
             except (OSError, shutil.Error) as exc:
                 print(f"  {RED}[FAILED]{RESET} {zip_file.name}: {exc}")
                 failed += 1
 
-        print(f"\n  {GREEN}Moved: {moved}{RESET}  {RED}Failed: {failed}{RESET}\n")
+        print(f"\n  {GREEN}Moved: {moved}{RESET}  {RED}Failed: {failed}{RESET}")
+        auto_unzip(moved_files)
+        print()
         pause()

@@ -165,8 +165,8 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 
 | # | Function | What it does |
 |---|---|---|
-| 1 | **Grab zip file** | Scans `ZIP_SOURCE_FOLDER` for downloaded `nhentai*.zip` files, works out the author from the file name (the `[Group (Artist)]` part), and matches it to your author folders. Shows the full plan (matched / not matched) and moves the zips only after you confirm. For unmatched authors it offers to create a new author folder (zips are **not** moved then; run it again afterwards). |
-| 2 | **Grab zip file (manual mode)** | You pick the zips by hand, pick the author by name, confirm, and they are moved. Repeats until you are done. |
+| 1 | **Grab zip file** | Scans `ZIP_SOURCE_FOLDER` for downloaded `nhentai*.zip` files, works out the author from the file name (the `[Group (Artist)]` part), and matches it to your author folders. Shows the full plan (matched / not matched) and moves the zips only after you confirm. **Right after moving, the zips just moved are unzipped automatically** (with the same safety check as *Unzip manga*); a zip that fails the check stays in the author folder untouched. For unmatched authors it offers to create a new author folder (zips are **not** moved then; run it again afterwards). |
+| 2 | **Grab zip file (manual mode)** | You pick the zips by hand, pick the author by name, confirm, and they are moved and unzipped the same way. Repeats until you are done. |
 | 3 | **Convert images to WebP and fix page names** | Goes through every chapter folder and does two things in order: (1) **type**: images that are not `.webp` are converted (an existing `.webp` is left alone, animated images are skipped); (2) **naming**: if the pages are not already `001.webp`, `002.webp`, ... (same digit count, at least 3) the whole folder is renamed that way in reading order, keeping any `-chapterN` marker on its page. Pages are renamed in two steps and everything is undone if one fails. Images directly in an author folder are converted but never renamed. Finished folders are remembered in `webp_converted.json`; delete that file to make it check everything again. |
 
 ---

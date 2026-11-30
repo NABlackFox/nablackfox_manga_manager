@@ -4,7 +4,7 @@ import shutil
 import stat
 import zipfile
 from pathlib import PurePosixPath
-from terminal.shared.utils import natural_key
+from terminal.shared.utils import DIM, GREEN, RED, RESET, YELLOW, natural_key
 from terminal.author_menu.shared import merged_meta
 
 # What a manga zip may hold: page images and one meta.json. Anything else means it is not what we expect.
@@ -183,3 +183,33 @@ def unzip_zips(folder, zips):
     except Exception as exc:
       error = exc
     yield number, zip_file, error
+
+
+def auto_unzip(zip_files, indent="  "):
+  """Unzip the zips that were just moved into their author folders, and print one line for each.
+
+  Used by both Grab zip functions. Only these zips are touched (not other zips waiting in the folder).
+  A zip that fails the safety check is kept as it is, so the Manager's Unzip manga can show it again.
+  Returns (unzipped, failed).
+  """
+  zip_files = list(zip_files)
+  if not zip_files:
+    return 0, 0
+  print(f"\n{indent}Unzipping...\n")
+  done = failed = 0
+  for zip_file in zip_files:
+    target = zip_file.parent / zip_file.stem
+    if target.exists():
+      print(f"{indent}{YELLOW}[SKIPPED]{RESET} {zip_file.name} {DIM}(a folder with this name already exists){RESET}")
+      continue
+    try:
+      unzip_one(zip_file, target)
+      print(f"{indent}{GREEN}[UNZIPPED]{RESET} {zip_file.name}")
+      done += 1
+    except Exception as exc:
+      print(f"{indent}{RED}[NOT UNZIPPED]{RESET} {zip_file.name} ({exc})")
+      failed += 1
+  print(f"\n{indent}{GREEN}Unzipped: {done}{RESET}  {RED}Failed: {failed}{RESET}")
+  if failed:
+    print(f"{indent}{DIM}Failed zips stay in the author folder, untouched. Look at them before trying Unzip manga again.{RESET}")
+  return done, failed
