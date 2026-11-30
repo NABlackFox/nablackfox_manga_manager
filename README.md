@@ -197,6 +197,7 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 - **Go to bookmark**: opens the reader on the bookmarked page.
 - **Mark as finished**: moves your saved place to the last page (asks first if you have progress).
 - **Mark as unread**: forgets your saved page (bookmarks are kept).
+- **Delete**: moves the manga folder to the recycle bin after you confirm, and forgets its saved place and bookmark. The same button (a trash icon, shown when you hover a cover) is on every manga card in the library, author pages and bookmarks, so you can remove duplicates while looking at thumbnails.
 - **Page preview**: thumbnails of the pages, **Load 10 more** or **Load all** (images load as you scroll).
 - **Search all manga** box (press `/`) that jumps to the library with the results.
 

@@ -99,7 +99,27 @@ window.MM = (() => {
   // pages: the page count, searchable as pages:>30.
   // href: where the card opens (default: the manga page).
   // readAtMark: open the reader at the bookmarked page instead (falls back to the manga page without a bookmark).
-  function card({ author, manga, name, sub, progress, bookmarked, onBookmark, href, readAtMark, meta, pages }) {
+  // Ask, then move a manga folder to the recycle bin. Resolves true when it was deleted.
+  async function deleteManga(author, manga, shownName) {
+    const label = shownName && shownName !== manga ? shownName + "\n(" + manga + ")" : manga;
+    if (!confirm("Delete this manga?\n\n" + label + "\n\nThe folder is moved to the recycle bin, and its reading progress and bookmark are forgotten.")) return false;
+    try {
+      const res = await fetch("/api/manga/delete?" + mangaQuery(author, manga), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      });
+      if (!res.ok) {
+        let message = "Could not delete it.";
+        try { message = (await res.json()).error || message; } catch (_) {}
+        throw new Error(message);
+      }
+      return true;
+    } catch (error) {
+      alert(error.message === "Failed to fetch" ? "Could not delete. Is read mode still running in the terminal?" : error.message);
+      return false;
+    }
+  }
+
+  function card({ author, manga, name, sub, progress, bookmarked, onBookmark, onDelete, href, readAtMark, meta, pages }) {
     const q = mangaQuery(author, manga);
     const shown = MM.meta.title(meta, name);
     const box = document.createElement("div");
@@ -151,6 +171,16 @@ window.MM = (() => {
     const star = document.createElement("button");
     star.type = "button"; star.className = "bm"; star.innerHTML = STAR;
     box.appendChild(star);
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "del"; del.title = "Delete this manga (asks first)";
+    del.setAttribute("aria-label", "Delete " + shown);
+    del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+    del.addEventListener("click", async () => {
+      del.disabled = true;
+      if (await deleteManga(author, manga, shown)) { box.remove(); if (onDelete) onDelete(); }
+      else del.disabled = false;
+    });
+    box.appendChild(del);
     const showMark = (mark) => {
       note.textContent = mark ? "★ " + markText(mark) : ""; note.hidden = !mark;
       if (readAtMark && !href) a.href = mark && mark.page ? "/read?" + q + "&p=" + mark.page : "/manga?" + q;
@@ -226,5 +256,5 @@ window.MM = (() => {
     });
   });
 
-  return { $, enc, params, store, mangaQuery, groupKey, getJson, card, bindBookmark, refreshBookmarkCount, shortcuts };
+  return { $, enc, params, store, mangaQuery, groupKey, getJson, card, deleteManga, bindBookmark, refreshBookmarkCount, shortcuts };
 })();

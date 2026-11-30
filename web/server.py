@@ -20,6 +20,7 @@ from web.library.library import (
 from web.library import meta as gallery_meta
 from web.library.thumbs import make_thumb
 from terminal.author_menu.shared import merge_service
+from send2trash import send2trash
 
 _merge_lock = threading.Lock()
 
@@ -167,7 +168,8 @@ def make_handler(manga_root):
       url = urlparse(self.path)
       query = {k: v[0] for k, v in parse_qs(url.query).items()}
       if url.path not in ("/api/progress", "/api/bookmark", "/api/progress/reset", "/api/progress/finish", "/api/progress/clear-all",
-                      "/api/chapter/plan", "/api/chapter/mark", "/api/merge/plan", "/api/merge/run"):
+                      "/api/chapter/plan", "/api/chapter/mark", "/api/merge/plan", "/api/merge/run",
+                      "/api/manga/delete"):
         return self._not_found()
       try:
         if url.path in ("/api/merge/plan", "/api/merge/run"):
@@ -199,6 +201,16 @@ def make_handler(manga_root):
           progress.clear_all()
           return self._send(204, b"", "text/plain", cache=None)
         folder = self._require_manga(query.get("a"), query.get("m"))
+        if url.path == "/api/manga/delete":
+          # to the recycle bin (never erased), then forget its saved place and bookmark
+          try:
+            send2trash(str(folder))
+          except Exception as exc:
+            return self._send(500, json.dumps({"error": f"Could not move it to the recycle bin: {exc}"}).encode(),
+                              "application/json", cache=None)
+          progress.clear(folder)
+          bookmarks.set_marked(folder, folder.parent.name, folder.name, False)
+          return self._json({"deleted": folder.name})
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length))
         if url.path in ("/api/chapter/plan", "/api/chapter/mark"):

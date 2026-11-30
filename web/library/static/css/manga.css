@@ -56,3 +56,5 @@
   .hero { grid-template-columns: 110px 1fr; gap: 16px; align-items: start; }
   .hero h1 { margin-bottom: 10px; }
 }
+
+.btn.danger:hover { border-color: #e5484d; color: #e5484d; }

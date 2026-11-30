@@ -75,6 +75,18 @@
 .bm:hover { border-color: var(--accent); color: var(--accent); }
 .bm.on { border-color: var(--accent); }
 @media (hover: none) { .bm { opacity: 1; } }
+/* delete button under the star: only on hover (always on touch screens) */
+.del {
+  position: absolute; top: 46px; right: 8px; z-index: 2;
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  background: var(--glass); color: var(--ink); border: 1px solid var(--line); border-radius: 50%;
+  cursor: pointer; opacity: 0; transition: opacity .15s, border-color .15s, color .15s;
+}
+.del svg { width: 16px; height: 16px; }
+.card:hover .del, .del:focus-visible { opacity: 1; }
+.del:hover { border-color: #e5484d; color: #e5484d; }
+.del:disabled { cursor: wait; opacity: .5; }
+@media (hover: none) { .del { opacity: 1; } }
 .card.unmarked .card-link { opacity: .45; }
 
 /* "Continue reading": a single scrolling row above the library */

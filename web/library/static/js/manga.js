@@ -126,6 +126,10 @@
     $("finish").onclick = () => setProgress("finish", "Mark \"" + title + "\" as finished? Your saved page will be replaced.");
     $("reset").onclick = () => setProgress("reset", "Mark \"" + title + "\" as unread? Your saved page will be forgotten. Bookmarks are kept.");
 
+    $("delete").onclick = async () => {
+      if (await MM.deleteManga(author, manga, title)) location.href = authorHref;
+    };
+
     // "Go to bookmark" opens the reader on the marked page; it follows the bookmark as it changes
     const showMark = (mark) => {
       $("goto-mark").hidden = !mark || !mark.page;
