@@ -6,7 +6,7 @@ def ask_continue(zips):
   print(f"  {BOLD}Ready to unzip{RESET}\n")
   for zip_file in zips:
     print(f"  {RED}{zip_file.name}{RESET}")
-  print(f"\n  {DIM}Each zip is deleted after it is unzipped successfully.{RESET}\n")
+  print(f"\n  {DIM}Each zip is checked first (only page images and a valid meta.json are accepted), and deleted after it is unzipped successfully.{RESET}\n")
   return read_confirm("  Continue? (y/n) ")
 
 def run_unzip(author, manga_root):
@@ -41,7 +41,7 @@ def run_unzip(author, manga_root):
       print(f"\n  {RED}Finished with {len(failed)} failure(s):{RESET}")
       for name in failed:
         print(f"    - {name}")
-      print(f"  {DIM}The failed zips were kept, so you can try again.{RESET}")
+      print(f"  {DIM}The failed zips were kept untouched. Ones that failed the safety check were NOT unzipped: look at them before trying again.{RESET}")
     else:
       print(f"\n  {GREEN}Done!{RESET} {len(to_unzip)} zip(s) unzipped and deleted.")
 
