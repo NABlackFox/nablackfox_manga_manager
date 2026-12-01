@@ -6,3 +6,4 @@ reader_progress.json
 webp_converted.json
 bookmarks.json
 manga/
+node_modules
