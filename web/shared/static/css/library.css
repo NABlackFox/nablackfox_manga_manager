@@ -75,22 +75,9 @@
 .bm:hover { border-color: var(--accent); color: var(--accent); }
 .bm.on { border-color: var(--accent); }
 @media (hover: none) { .bm { opacity: 1; } }
-/* favorite heart under the star: hover only, always when it is a favorite or on touch screens */
-.fav {
-  position: absolute; top: 46px; right: 8px; z-index: 2;
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  background: var(--glass); color: var(--ink); border: 1px solid var(--line); border-radius: 50%;
-  cursor: pointer; opacity: 0; transition: opacity .15s, border-color .15s, color .15s;
-}
-.card:hover .fav, .fav:focus-visible, .fav.on { opacity: 1; }
-.fav:hover { border-color: #e5484d; color: #e5484d; }
-.fav.on { border-color: #e5484d; }
-@media (hover: none) { .fav { opacity: 1; } }
-.card.unfaved .card-link { opacity: .45; }
-
 /* delete button under the star: only on hover (always on touch screens) */
 .del {
-  position: absolute; top: 84px; right: 8px; z-index: 2;
+  position: absolute; top: 46px; right: 8px; z-index: 2;
   display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
   background: var(--glass); color: var(--ink); border: 1px solid var(--line); border-radius: 50%;
   cursor: pointer; opacity: 0; transition: opacity .15s, border-color .15s, color .15s;

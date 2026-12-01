@@ -38,50 +38,6 @@ window.MM = (() => {
     } catch (_) {}
   }
 
-  // ---------- favorites (the heart: manga to keep and check again later) ----------
-  const HEART = '<svg class="fav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 16 2.5 12.8 2.5 9.2 2.5 6.6 4.5 4.8 6.9 4.8c1.9 0 3.5 1.1 5.1 3.2 1.6-2.1 3.2-3.2 5.1-3.2 2.4 0 4.4 1.8 4.4 4.4 0 3.6-2.5 6.8-9.5 11.3z" stroke-linejoin="round"/></svg>';
-
-  async function refreshFavoriteCount() {
-    const badge = $("fav-count");
-    if (!badge) return;
-    try {
-      const n = (await getJson("/api/favorites")).length;
-      badge.textContent = n;
-      badge.hidden = n === 0;
-    } catch (_) {}
-  }
-
-  // Make a button toggle the favorite of one manga. Updates at once, undoes itself if the save fails.
-  function bindFavorite(btn, author, manga, on, onChange) {
-    on = !!on;
-    let busy = false;
-    const paint = () => {
-      btn.classList.toggle("on", on);
-      btn.setAttribute("aria-pressed", on);
-      btn.title = on ? "In your favorites (click to remove)" : "Add to favorites (check it later)";
-      const label = btn.querySelector(".label");
-      if (label) label.textContent = on ? "Favorite" : "Add to favorites";
-    };
-    paint();
-    btn.addEventListener("click", async (e) => {
-      e.preventDefault(); e.stopPropagation();   // a card is a link: don't open it
-      if (busy) return;
-      busy = true;
-      const before = on;
-      on = !on; paint();
-      try {
-        const res = await fetch("/api/favorite?" + mangaQuery(author, manga), {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }),
-        });
-        if (!res.ok) throw new Error();
-        if (onChange) onChange(on);
-        refreshFavoriteCount();
-      } catch (_) { on = before; paint(); }
-      busy = false;
-    });
-    return { set(value) { on = !!value; paint(); }, toggle() { btn.click(); } };
-  }
-
   // "Chapter 3 · page 45" for a bookmark {page, chapter}
   function markText(mark) {
     if (!mark) return "";
@@ -163,14 +119,13 @@ window.MM = (() => {
     }
   }
 
-  function card({ author, manga, name, sub, progress, bookmarked, onBookmark, favorite, onFavorite, onDelete, href, readAtMark, meta, pages }) {
+  function card({ author, manga, name, sub, progress, bookmarked, onBookmark, onDelete, href, readAtMark, meta, pages }) {
     const q = mangaQuery(author, manga);
     const shown = MM.meta.title(meta, name);
     const box = document.createElement("div");
     box.className = "card";
     box.doc = MM.meta.doc({ name, author, pages, meta });
     box.dataset.status = progress >= 1 ? "done" : progress > 0 ? "reading" : "unread";
-    box.dataset.fav = favorite ? "1" : "0";
 
     const a = document.createElement("a");
     a.className = "card-link"; a.href = href || "/manga?" + q;
@@ -216,14 +171,6 @@ window.MM = (() => {
     const star = document.createElement("button");
     star.type = "button"; star.className = "bm"; star.innerHTML = STAR;
     box.appendChild(star);
-    const heart = document.createElement("button");
-    heart.type = "button"; heart.className = "fav"; heart.innerHTML = HEART;
-    box.appendChild(heart);
-    bindFavorite(heart, author, manga, favorite, (on) => {
-      box.dataset.fav = on ? "1" : "0";
-      box.classList.toggle("unfaved", !on);
-      if (onFavorite) onFavorite(on);
-    });
     const del = document.createElement("button");
     del.type = "button"; del.className = "del"; del.title = "Delete this manga (asks first)";
     del.setAttribute("aria-label", "Delete " + shown);
@@ -290,7 +237,6 @@ window.MM = (() => {
 
   document.addEventListener("DOMContentLoaded", () => {
     refreshBookmarkCount();
-    refreshFavoriteCount();
     // footer: forget the reading position of every manga (bookmarks are kept)
     const clearAll = $("clear-all");
     if (clearAll) clearAll.addEventListener("click", async () => {
@@ -310,5 +256,5 @@ window.MM = (() => {
     });
   });
 
-  return { $, enc, params, store, mangaQuery, groupKey, getJson, card, deleteManga, bindBookmark, bindFavorite, refreshBookmarkCount, refreshFavoriteCount, shortcuts };
+  return { $, enc, params, store, mangaQuery, groupKey, getJson, card, deleteManga, bindBookmark, refreshBookmarkCount, shortcuts };
 })();

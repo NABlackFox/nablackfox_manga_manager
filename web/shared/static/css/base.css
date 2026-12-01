@@ -211,6 +211,3 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
-/* heart icon (favorites) */
-.fav-icon { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
-.on > .fav-icon { fill: #e5484d; stroke: #e5484d; }
