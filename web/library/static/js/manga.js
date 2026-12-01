@@ -126,6 +126,7 @@
     $("finish").onclick = () => setProgress("finish", "Mark \"" + title + "\" as finished? Your saved page will be replaced.");
     $("reset").onclick = () => setProgress("reset", "Mark \"" + title + "\" as unread? Your saved page will be forgotten. Bookmarks are kept.");
 
+    MM.bindFavorite($("favorite"), author, manga, data.favorite);
     $("delete").onclick = async () => {
       if (await MM.deleteManga(author, manga, title)) location.href = authorHref;
     };

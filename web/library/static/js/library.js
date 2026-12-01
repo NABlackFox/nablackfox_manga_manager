@@ -6,7 +6,8 @@
   // "All" / "Unread" / "In progress" / "Finished": remembered between visits
   const STATUSES = ["all", "unread", "reading", "done"];
   let status = STATUSES.includes(MM.store.get("library-status")) ? MM.store.get("library-status") : "all";
-  const isFiltering = () => $("search").value.trim() !== "" || status !== "all";
+  let favOnly = MM.store.get("library-fav-only") === "1";     // the heart chip: only favorites
+  const isFiltering = () => $("search").value.trim() !== "" || status !== "all" || favOnly;
 
   // ---------- cards ----------
   // "48 pages · ♥ 13.5K · page 12": favorites come from meta.json, so only manga that have one show them
@@ -26,6 +27,11 @@
       sub: cardSub(m),
       progress: m.read / m.pages,
       bookmarked: m.bookmarked,
+      favorite: m.favorite,
+      onFavorite: (on) => {           // keep the cached library in step
+        m.favorite = on;
+        if (shownData) writeCache(shownData);
+      },
       onDelete: () => {                // forget it in the cached library and the counts
         const group = shownData && shownData.find((a) => a.name === authorName);
         if (group) group.manga = group.manga.filter((x) => x.name !== m.name);
@@ -252,7 +258,8 @@
       let visible = 0;
       for (const c of sec.cards) {
         const match = MM.meta.matches(query, c.doc)
-          && (status === "all" || c.dataset.status === status);
+          && (status === "all" || c.dataset.status === status)
+          && (!favOnly || c.dataset.fav === "1");
         c.hidden = !match;
         if (match) visible++;
       }
@@ -285,8 +292,8 @@
   // Library data is cached in localStorage and shown instantly; a fresh copy is fetched in
   // the background and the page is only rebuilt if something changed (e.g. reading progress).
   // The scroll position is remembered per tab in sessionStorage.
-  const CACHE_KEY = "library-cache-v3";            // v3: manga carry their meta.json information
-  try { localStorage.removeItem("library-cache-v2"); } catch (_) {}
+  const CACHE_KEY = "library-cache-v4";            // v4: manga also carry their favorite flag
+  try { localStorage.removeItem("library-cache-v2"); localStorage.removeItem("library-cache-v3"); } catch (_) {}
   const SCROLL_KEY = "scroll:" + location.pathname + location.search;
 
   function readCache() {
@@ -451,6 +458,7 @@
         sub: m.author + " · page " + m.read + " / " + m.pages,
         progress: m.read / m.pages,
         bookmarked: m.bookmarked,
+        favorite: m.favorite,
         href: "/read?" + MM.mangaQuery(m.author, m.name),
       })));
     } catch (_) { $("rail").replaceChildren(); }
@@ -473,6 +481,15 @@
     paintChips();
     render();
   }));
+
+  const favChip = $("fav-only");
+  favChip.setAttribute("aria-pressed", favOnly);
+  favChip.addEventListener("click", () => {
+    favOnly = !favOnly;
+    MM.store.set("library-fav-only", favOnly ? "1" : "0");
+    favChip.setAttribute("aria-pressed", favOnly);
+    render();
+  });
 
   function openRandom() {
     const pool = sections.filter((s) => !s.el.hidden).flatMap((s) => s.cards.filter((c) => !c.hidden));
