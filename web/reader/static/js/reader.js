@@ -312,6 +312,7 @@
       case "+": case "=": $("wider").click(); break;
       case "-": case "_": $("narrower").click(); break;
       case "b": if (bookmark) bookmark.toggle(); break;
+      case "v": if (favorite) favorite.toggle(); break;
       case "c": markChapter(); break;
       case "i": setInfo(!infoOpen()); break;
       case "f": toggleFullscreen(); break;
@@ -323,11 +324,12 @@
 
   /* ---------- bookmark ---------- */
   let bookmark = null;
+  let favorite = null;
 
   MM.shortcuts([
     ["← →", "Previous / next page (page mode)"], ["Space", "Next page (Shift: previous)"],
     ["Home End", "First / last page (page mode)"], ["p n", "Previous / next chapter"],
-    ["b", "Bookmark this page"], ["i", "About this manga (title, tags)"], ["c", "Start a new chapter on this page"], ["m", "Page mode / scroll mode"], ["w", "Fit screen / fit width"],
+    ["b", "Bookmark this page"], ["v", "Add / remove favorite"], ["i", "About this manga (title, tags)"], ["c", "Start a new chapter on this page"], ["m", "Page mode / scroll mode"], ["w", "Fit screen / fit width"],
     ["+ -", "Wider / narrower"], ["f", "Fullscreen"], ["h", "Lock the top bar hidden"],
   ]);
 
@@ -343,6 +345,7 @@
 
   getJson("/api/manga?" + query).then(async (data) => {
     build(data);
+    favorite = MM.bindFavorite($("favorite"), params.get("a"), params.get("m"), data.favorite);
     bookmark = MM.bindBookmark($("bookmark"), params.get("a"), params.get("m"), data.bookmarked, null, () => current);
     const saved = data.progress || {};
     // ?p=N (from the manga page) wins over the saved position

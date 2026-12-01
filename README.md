@@ -110,6 +110,7 @@ Files the program creates next to `main.py` (safe to delete; they just reset wha
 | `reader_progress.json` | the page you reached in each manga, and when |
 | `bookmarks.json` | your bookmarks (which page of which manga) |
 | `webp_converted.json` | which folders the WebP converter already finished |
+| `favorites.json` | your favorites (the heart) |
 | `.reader_cache/` | small preview thumbnails so the library loads fast |
 
 ---
@@ -226,6 +227,16 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 - Clicking a card opens the reader **on the bookmarked page**.
 - Filter box (press `/`), with the same search language as the library (6.8). The star on a card removes the bookmark (and brings it back as the first chapter if clicked again).
 - A small counter next to **Bookmarks** in the top bar shows how many you have.
+
+
+### 6.5b Favorites
+
+Bookmarks are for what you plan to read or where you stopped. **Favorites** (the heart) are separate: manga you want to keep and check again later.
+
+- **Heart button** on every manga card (hover a cover; always shown on touch screens and on favorites), on the manga page (*Add to favorites*), and in the reader (`v`).
+- **Favorites page** (`/favorites`, *Favorites* in the top bar with a counter): all your favorites, newest first, with the same filter box as the library. An un-hearted card stays dimmed until you reload, so a slip can be undone.
+- **Library filter:** the *Favorites* chip next to *All / Unread / In progress / Finished* shows only favorites (it is remembered).
+- Stored in `favorites.json` next to `main.py`. Deleting a manga removes it from favorites too. Favorites and bookmarks are independent: a manga can be both.
 
 ### 6.6 Everywhere
 

@@ -58,3 +58,5 @@
 }
 
 .btn.danger:hover { border-color: #e5484d; color: #e5484d; }
+#favorite { display: inline-flex; align-items: center; gap: 8px; }
+#favorite.on { color: #e5484d; border-color: #e5484d; }

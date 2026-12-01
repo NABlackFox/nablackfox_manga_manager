@@ -19,6 +19,7 @@
       sub: m.author + " · " + m.pages + " pages" + (m.read ? " · page " + m.read : ""),
       progress: m.read / m.pages,
       bookmarked: m.bookmarked,
+      favorite: m.favorite,
       readAtMark: true,              // a bookmark opens the reader on the marked page
       onBookmark: updateCount,       // un-starred cards stay (dimmed) until you reload, so a slip can be undone
     }));
