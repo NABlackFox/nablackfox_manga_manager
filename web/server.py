@@ -230,7 +230,7 @@ def make_handler(manga_root):
               chapter_edit.apply(plan)
           except chapter_edit.MarkError as exc:
             return self._send(409, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
-          return self._json({"lines": plan.lines})
+          return self._json({"lines": plan.lines, "inside": plan.inside is not None})
         if url.path == "/api/progress/reset":        # back to unread
           progress.clear(folder)
           return self._send(204, b"", "text/plain", cache=None)

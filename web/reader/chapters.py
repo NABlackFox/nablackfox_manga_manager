@@ -3,6 +3,10 @@
 This reuses the terminal's marker code on purpose (same file naming, same rename-with-undo), so the web
 and the terminal always agree. It only does one thing: start a new chapter on the page you are reading.
 Fixing a wrong marker still goes through the terminal. Only page file names change, never the folder name.
+Works on any folder, whatever it is called.
+
+When the page sits in the middle of a chapter, the new chapter is squeezed in after it and every later chapter
+moves up by one (the reader asks for a confirmation first, see `Plan.inside`).
 """
 from collections import namedtuple
 
@@ -10,7 +14,8 @@ from terminal.shared.utils import list_images, parse_page
 from terminal.author_menu.chapter_marker.chapter_marker import apply_renames, with_marker
 from terminal.author_menu.shared.merged_folder import read_pages
 
-Plan = namedtuple("Plan", "renames lines")
+# inside: None, or (chapter, chapter_after) when the page is in the middle of existing chapters
+Plan = namedtuple("Plan", "renames lines inside")
 
 
 class MarkError(Exception):
@@ -22,7 +27,10 @@ def plan_new_chapter(folder, index):
 
   - no chapter markers yet: the first page becomes Chapter 1 and this page Chapter 2
     (only Chapter 1 when you are on the first page itself)
-  - markers exist: this page becomes the last chapter number + 1, and only if it comes after that chapter's start
+  - markers exist and the page is after the last chapter's start: it becomes the last chapter number + 1
+  - markers exist and the page is in the middle of two chapters: it becomes the next chapter number and every
+    later chapter moves up by one (plan.inside is set so the reader can ask for a confirmation)
+  - before the first marker: refused (use the terminal)
   """
   files = list_images(folder)
   if not 0 <= index < len(files):
@@ -40,6 +48,7 @@ def plan_new_chapter(folder, index):
 
   position = lambda file: files.index(file) + 1     # the page numbers the reader shows
   renames, lines = [], []
+  inside = shift_line = None
 
   if not markers:
     first_number = min(pages)
@@ -53,19 +62,36 @@ def plan_new_chapter(folder, index):
     else:
       new_chapter = 1
   else:
-    last = max(markers)
-    if len(markers[last]) > 1:
-      raise MarkError(f"Chapter {last} has more than one marker. Fix it in the terminal first.")
-    last_start = markers[last][0][0]
-    if number <= last_start:
+    for chapter, entries in markers.items():
+      if len(entries) > 1:
+        raise MarkError(f"Chapter {chapter} has more than one marker. Fix it in the terminal first.")
+    starts = {chapter: entries[0][0] for chapter, entries in markers.items()}
+    if number in starts.values():
+      raise MarkError("A chapter already starts on this page.")
+    before = [chapter for chapter, start in starts.items() if start < number]
+    if not before:
       raise MarkError(
-          f"Chapter {last} already starts at page {position(markers[last][0][1])}. "
-          "A new chapter can only start after it. Use the terminal to change earlier markers.")
-    new_chapter = last + 1
+          f"Chapter {min(starts, key=starts.get)} already starts at page "
+          f"{position(markers[min(starts, key=starts.get)][0][1])}. "
+          "A page before the first chapter cannot be marked here. Use the terminal.")
+    current = max(before, key=lambda chapter: starts[chapter])    # the chapter this page is in
+    new_chapter = current + 1
+    later = sorted((chapter for chapter in markers if chapter > current), reverse=True)
+    if later:
+      inside = (current, new_chapter)
+      for chapter in later:
+        file = markers[chapter][0][1]
+        renames.append((file, with_marker(file, chapter + 1)))
+      shift_line = (f"Chapter {later[-1]} becomes Chapter {later[-1] + 1}" if len(later) == 1 else
+                    f"Chapters {later[-1]}-{later[0]} become Chapters {later[-1] + 1}-{later[0] + 1}")
 
   renames.append((here, with_marker(here, new_chapter)))
+  if inside:
+    lines.append(f"Page {position(here)} is inside Chapter {inside[0]}; the new chapter goes right after it")
   lines.append(f"Page {position(here)} becomes Chapter {new_chapter}")
-  return Plan(renames, lines)
+  if shift_line:
+    lines.append(shift_line)
+  return Plan(renames, lines, inside)
 
 
 def apply(plan):

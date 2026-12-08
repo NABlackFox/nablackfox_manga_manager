@@ -32,11 +32,11 @@ def run_merge(author, manga_root):
   print(f"  {BOLD}Merge order{RESET}\n")
   digits = len(str(len(preview["order"])))
   for number, item in enumerate(preview["order"], start=1):
-    count = item["pages"]
-    print(f"  {YELLOW}{number:>{digits}}.{RESET} {CYAN}{item['name']}{RESET} {DIM}({count} page{'' if count == 1 else 's'}){RESET}")
+    count, chapters = item["pages"], item["chapters"]
+    print(f"  {YELLOW}{number:>{digits}}.{RESET} {CYAN}{item['name']}{RESET} {DIM}({count} page{'' if count == 1 else 's'}, {chapters} chapter{'' if chapters == 1 else 's'}){RESET}")
   print(f"\n  {BOLD}Output folder{RESET}\n")
   print(f"  {GREEN}{preview['output_name']}{RESET}\n")
-  print(f"  {preview['pages']} pages in total. After merging, the {len(preview['order'])} source folder(s)\n  are moved to the recycle bin.")
+  print(f"  {preview['pages']} pages and {preview['chapters']} chapter(s) in total. After merging, the {len(preview['order'])} source folder(s)\n  are moved to the recycle bin.")
   if preview["existing_output"]:
     print(f"\n  {RED}The output folder already exists and is not empty. Files with the same names may be overwritten.{RESET}")
   print()

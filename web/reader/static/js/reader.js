@@ -271,7 +271,9 @@
       const plan = await call("plan");
       const body = await plan.json();
       if (!plan.ok) { alert(body.error || "Could not mark a chapter here."); return; }
-      const ok = confirm("Start a new chapter here?\n\n" + body.lines.map((l) => "• " + l).join("\n")
+      const head = body.inside ? "This page is in the middle of a chapter. Insert a new chapter here?"
+                               : "Start a new chapter here?";
+      const ok = confirm(head + "\n\n" + body.lines.map((l) => "• " + l).join("\n")
         + "\n\nThis renames the page files. A wrong marker can only be fixed from the terminal.");
       if (!ok) return;
       const done = await call("mark");

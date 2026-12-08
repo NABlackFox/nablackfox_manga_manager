@@ -11,24 +11,24 @@ from terminal.author_menu.shared.screens import show_chapters
 TITLE = "Edit chapter marker"
 
 def run_markers(author, manga_root):
-  folders = merged_folder.list_merged_folders(list_subfolders(manga_root / author))
+  folders = [f for f in list_subfolders(manga_root / author) if merged_folder.has_numbered_pages(f)]
   if not folders:
     message_screen(
-        author, ["No merged folder (name ending in 'Chapters 1-X') found."],
+        author, ["No folder with numbered pages (001.png, 002.png, ...) found."],
         manga_root, TITLE,
     )
     return
 
   folder = ask_single_folder(
       author, folders, TITLE,
-      "Enter the number of the merged manga folder.", manga_root
+      "Enter the number of the manga folder.", manga_root
   )
   if folder is None:
     return
-  count = merged_folder.merged_chapter_count(folder)
 
   while True:
     pages, markers = merged_folder.read_pages(folder)
+    count = merged_folder.marker_chapter_count(folder, markers)
 
     def parse_chapter(text):
       if not text.isdigit() or not 1 <= int(text) <= count:

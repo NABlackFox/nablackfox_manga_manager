@@ -34,7 +34,8 @@ def prepare(author_folder, folders):
   plan = merge_manga.build_plan(folders)
   if not plan:
     raise MergeError("No image files found in the selected manga folders.")
-  output_name = merge_manga.build_merged_name(folders[0].name, len(folders)) or "merged_output"
+  chapter_total, chapter_counts = merge_manga.count_chapters(plan)
+  output_name = merge_manga.build_merged_name(folders[0].name, chapter_total) or "merged_output"
   output_folder = author_folder / output_name
   if any(is_inside(output_folder, folder) for folder in folders):
     raise MergeError(f'The output folder name matches one of the selected folders: "{output_name}".')
@@ -48,6 +49,8 @@ def prepare(author_folder, folders):
       "output_name": output_name,
       "pages": len(plan),
       "page_counts": page_counts,
+      "chapters": chapter_total,
+      "chapter_counts": chapter_counts,
       "existing_output": output_folder.exists() and (not output_folder.is_dir() or any(output_folder.iterdir())),
   }
 
@@ -56,7 +59,9 @@ def preview(author_folder, names):
   folders = resolve_selection(Path(author_folder), names)
   result = prepare(author_folder, folders)
   return {
-      "order": [{"name": folder.name, "pages": result["page_counts"].get(folder.name, 0)} for folder in folders],
+      "order": [{"name": folder.name, "pages": result["page_counts"].get(folder.name, 0),
+                 "chapters": result["chapter_counts"].get(folder.name, 0)} for folder in folders],
+      "chapters": result["chapters"],
       "output_name": result["output_name"],
       "pages": result["pages"],
       "existing_output": result["existing_output"],
@@ -94,6 +99,7 @@ def _execute(author_folder, names):
   return {
       "output_name": output_folder.name,
       "pages": len(plan),
+      "chapters": result["chapters"],
       "gallery_ids": id_count,
       "recycled": recycled,
       "recycle_errors": recycle_errors,

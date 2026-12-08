@@ -68,3 +68,18 @@ def build_updated_folder(merged_folder, added_chapters):
   prefix, count = match.groups()
   new_folder = merged_folder.with_name(f"{prefix}{int(count) + added_chapters}")
   return None if new_folder.exists() else new_folder
+
+def has_numbered_pages(folder):
+  """True if the folder holds at least one page like 001.png (any folder name)."""
+  return any(parse_page(f) for f in list_images(folder))
+
+def marker_chapter_count(folder, markers):
+  """How many chapters 'Edit chapter marker' offers for a folder of any name.
+
+  A folder named '... Chapters 1-X' keeps its X. Any other folder offers the chapters it already has plus
+  one more, so a first marker can always be set.
+  """
+  named = merged_chapter_count(folder)
+  if named:
+    return max(named, max(markers, default=0))
+  return max(markers, default=0) + 1

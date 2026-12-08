@@ -130,7 +130,7 @@
     try {
       mergePreview = await postMerge("/api/merge/plan");
       const warning = mergePreview.existing_output ? " Warning: the output folder already exists; matching files may be overwritten." : "";
-      ui.summary.textContent = mergePreview.pages + " pages → " + mergePreview.output_name + ". Source folders will be moved to the recycle bin after verification." + warning;
+      ui.summary.textContent = mergePreview.pages + " pages, " + mergePreview.chapters + " chapters → " + mergePreview.output_name + ". Source folders will be moved to the recycle bin after verification." + warning;
       ui.run.disabled = false;
     } catch (error) {
       mergePreview = null; ui.summary.textContent = error.message;
