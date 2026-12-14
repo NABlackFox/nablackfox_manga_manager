@@ -60,6 +60,18 @@
     <p class="note" id="convert-note"></p>
     <div class="tool-actions"><button class="btn" id="convert-run" type="button">Convert the library</button></div>
   </section>
+
+  <section class="tool" id="names">
+    <div class="tool-head"><h2>Check chapter names</h2></div>
+    <p class="dim">Finds manga whose folder name does not fit their chapters, for example <em>Chapters 1-3</em> with four chapters in it. Checking changes nothing; you choose what is renamed. Page files stay as they are.</p>
+    <ul class="rows" id="names-list" hidden></ul>
+    <p class="note" id="names-note"></p>
+    <div class="tool-actions">
+      <button class="btn ghost" id="names-check" type="button">Check the library</button>
+      <button class="btn" id="names-run" type="button" hidden>Rename</button>
+      <span class="dim" id="names-state" role="status"></span>
+    </div>
+  </section>
 </main>
 
 {{> footer}}

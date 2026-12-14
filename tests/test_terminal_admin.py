@@ -148,3 +148,32 @@ class ConvertTest(TerminalTest):
     self.convert()
     self.assertShown("Found 1 author folder(s), 0 chapter folder(s).")
     self.assertEqual(["Alpha"], list({path.split("/")[1] for path in snapshot()}))
+
+
+class CheckNamesTest(TerminalTest):
+  def test_all_right(self):
+    make_manga("Alpha", "Book Chapters 1-2", 2, (1, 2))
+    self.admin("4", ENTER)
+    self.assertShown("Every folder name fits its chapters.")
+
+  def test_asks_twice(self):
+    make_manga("Alpha", "Added", 2, (1, 2))
+    make_manga("Alpha", "Ahead Chapters 1-5", 2, (1, 2))
+    make_manga("Alpha", "Unmarked Chapters 1-2", 2)
+    before = snapshot()
+    self.admin("4", "n", ESC, ENTER)
+    self.assertEqual(before, snapshot())
+    self.assertShown("Look at these yourself", "no chapter is marked", "Nothing was renamed.")
+    self.admin("4", "y", "n", ENTER)
+    self.assertShown("Renamed 1 folder.")
+    self.assertEqual(["Added Chapters 1-2", "Ahead Chapters 1-5", "Unmarked Chapters 1-2"], names(LIBRARY / "Alpha"))
+    self.admin("4", "y", ENTER)
+    self.assertEqual(["Added Chapters 1-2", "Ahead Chapters 1-2", "Unmarked Chapters 1-2"], names(LIBRARY / "Alpha"))
+
+  def test_rename_fails(self):
+    make_manga("Alpha", "One", 2, (1, 2))
+    make_manga("Alpha", "Two", 2, (1, 2))
+    with rename_fails_at("One Chapters 1-2"):
+      self.admin("4", "y", ENTER)
+    self.assertShown("Renamed 1 folder.", "One could not be renamed: the file is in use")
+    self.assertEqual(["One", "Two Chapters 1-2"], names(LIBRARY / "Alpha"))

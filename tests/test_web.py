@@ -360,6 +360,52 @@ class AdminTest(WebTest):
     self.assertEqual(["ok", "warn", "bad", "ok"], [kind for kind, _text in job["lines"]])
     self.assertEqual(["001.webp", "002.webp"], names(ALPHA / "Good"))
 
+  def test_names(self):
+    make_manga("Alpha", "Added", 4, (1, 2, 4))
+    make_manga("Alpha", "Behind Chapters 1-2", 3, (1, 2, 3))
+    make_manga("Alpha", "Ahead Chapters 1-5", 3, (1, 3))
+    make_manga("Alpha", "Right Chapters 1-2", 2, (1, 2))
+    make_manga("Alpha", "Single", 2, (1,))
+    make_manga("Alpha", "None", 2)
+    make_manga("Beta", "Unmarked Chapters 1-2", 2)
+    make_manga("Beta", "One Chapters 1-2", 2, (1,))
+    make_manga("Beta", "Taken", 2, (1, 2))
+    make_manga("Beta", "Taken Chapters 1-2", 2, (1, 2))
+    gap, twice, order = (make_manga("Beta", name, 3, (1, 2)) for name in ("Gap", "Twice", "Wrong order"))
+    (gap / "003.png").rename(gap / "003-chapter4.png")
+    (twice / "003.png").rename(twice / "003-chapter2.png")
+    (order / "001-chapter1.png").rename(order / "001-chapter3.png")
+    (order / "003.png").rename(order / "003-chapter1.png")
+
+    before = snapshot()
+    found = {f["name"]: f for f in self.ok("/api/admin/names")["found"]}
+    self.assertEqual(before, snapshot())
+    self.assertEqual({
+        "Added": ("Added Chapters 1-3", "3 chapters are marked, the name does not say so.", True),
+        "Behind Chapters 1-2": ("Behind Chapters 1-3", "3 chapters are marked, the name says 2.", True),
+        "Ahead Chapters 1-5": ("Ahead Chapters 1-2", "2 chapters are marked, the name says 5.", False),
+        "Unmarked Chapters 1-2": (None, "The name says Chapters 1-2, but no chapter is marked.", False),
+        "One Chapters 1-2": (None, "The name says Chapters 1-2, but only chapter 1 is marked.", False),
+        "Taken": (None, 'It should be called "Taken Chapters 1-2", but that folder already exists.', False),
+        "Gap": (None, "Chapter 3 has no marker.", False),
+        "Twice": (None, "Chapter 2 is marked more than once.", False),
+        "Wrong order": (None, "Chapter 2 starts before chapter 1.", False),
+    }, {name: (f["new_name"], f["why"], f["sure"]) for name, f in found.items()})
+
+    pages = content(ALPHA / "Added")
+    chosen = [{key: found[name][key] for key in ("author", "name", "new_name")} for name in ("Added", "Behind Chapters 1-2", "Ahead Chapters 1-5")]
+    chosen += [{"author": "Alpha", "name": "Right Chapters 1-2", "new_name": "Other"}, {"author": "Beta", "name": "Gap", "new_name": None},
+               {"author": "Alpha", "name": "../Beta", "new_name": "x"}]
+    with rename_fails_at("Behind Chapters 1-3"):
+      result = self.ok("/api/admin/names/fix", {"chosen": chosen})
+    changed = "it was changed since the check"
+    self.assertEqual({"renamed": 2, "failed": ["Behind Chapters 1-2: the file is in use", f"Right Chapters 1-2: {changed}", f"Gap: {changed}",
+                                               f"../Beta: {changed}"]}, result)
+    self.assertEqual(pages, content(ALPHA / "Added Chapters 1-3"))
+    self.assertTrue({"Ahead Chapters 1-2", "Behind Chapters 1-2", "Right Chapters 1-2"} <= set(names(ALPHA)))
+    for wrong in ({}, {"chosen": []}, {"chosen": ["Added"]}):
+      self.refused(400, "/api/admin/names/fix", wrong, "Select at least one folder.")
+
   def test_no_downloads_folder(self):
     DOWNLOADS.rename(DOWNLOADS.with_name("away"))
     self.refused(404, "/api/admin/downloads", says="The download folder cannot be read")

@@ -1,4 +1,4 @@
-/* admin.js — the admin page (/admin): grab zips, unzip, convert to WebP */
+/* admin.js — the admin page (/admin): grab zips, unzip, convert to WebP, check chapter names */
 (() => {
   const { $, getJson, post, el } = MM;
   const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
@@ -187,9 +187,66 @@
     run("/api/admin/convert", {}, $("convert-note"));
   };
 
+  // ---------- check chapter names ----------
+  let found = [], checking = false;      // found: [{ author, name, new_name, why, sure, picked }]   new_name is null: only to look at
+
+  function nameRow(item) {
+    const why = el("span", { className: "row-why" }, item.why);
+    if (!item.new_name) {
+      const link = el("a", { href: "/edit?" + MM.mangaQuery(item.author, item.name), title: "Open the Edit page" }, item.name);
+      return el("li", {}, el("span", { className: "row-name" }, link), why);
+    }
+    const check = el("input", { type: "checkbox", checked: item.picked, onchange: () => { item.picked = check.checked; updateButtons(); } });
+    return el("li", {}, el("label", { className: "row-name" }, check,
+      el("span", {}, item.name, el("span", { className: "new-name" }, "→ " + item.new_name))), why);
+  }
+
+  function drawNames() {
+    const group = (title, items) => items.length ? [el("li", { className: "row-group" }, title), ...items.map(nameRow)] : [];
+    $("names-list").replaceChildren(
+      ...group("Can be renamed", found.filter((f) => f.new_name && f.sure)),
+      ...group("Counts more chapters than are marked. Tick it only if no marker is missing", found.filter((f) => f.new_name && !f.sure)),
+      ...group("Look at these yourself (opens the Edit page)", found.filter((f) => !f.new_name)));
+    $("names-list").hidden = !found.length;
+  }
+
+  // done: what was just renamed, shown in front of the result
+  async function checkNames(done = "") {
+    checking = true; updateButtons(); $("names-state").textContent = "Checking…";
+    try {
+      found = (await getJson("/api/admin/names")).found.map((f) => ({ ...f, picked: f.sure }));
+      $("names-state").textContent = done + (found.length ? plural(found.length, "folder") + " to look at." : "Every folder name fits its chapters.");
+    } catch (_) {
+      found = []; $("names-state").textContent = done;
+      $("names-note").textContent = "Could not check. Is read mode still running in the terminal?";
+    } finally { checking = false; drawNames(); updateButtons(); }
+  }
+  $("names-check").onclick = () => { $("names-note").textContent = ""; checkNames(); };
+
+  const pickedNames = () => found.filter((f) => f.new_name && f.picked);
+  $("names-run").onclick = async () => {
+    const chosen = pickedNames();
+    const yes = await MM.ask({
+      title: "Rename " + plural(chosen.length, "folder") + "?", list: chosen.map((f) => f.name + "\n→ " + f.new_name),
+      note: "Only the folder names change, not the pages.", button: "Rename",
+    });
+    if (!yes) return;
+    checking = true; updateButtons(); $("names-note").textContent = "";
+    try {
+      const result = await post("/api/admin/names/fix", { chosen: chosen.map(({ author, name, new_name }) => ({ author, name, new_name })) });
+      if (result.failed.length) $("names-note").textContent = "Not renamed:\n" + result.failed.join("\n");
+      await checkNames("Renamed " + plural(result.renamed, "folder") + ". ");
+    } catch (error) { checking = false; updateButtons(); $("names-note").textContent = error.message; }
+  };
+
   // ---------- buttons ----------
   function updateButtons() {
     $("convert-run").disabled = running;
+    const names = pickedNames().length;
+    $("names-check").disabled = running || checking;
+    $("names-run").hidden = !found.some((f) => f.new_name);
+    $("names-run").disabled = running || checking || !names;
+    $("names-run").textContent = names ? "Rename " + plural(names, "folder") : "Rename";
     const moves = chosen().length, possible = downloads.filter(ready).length, unzips = waiting.filter((z) => z.picked).length;
     $("grab-run").disabled = running || !moves;
     $("grab-run").textContent = moves ? "Move and unzip " + plural(moves, "zip") : "Move and unzip";

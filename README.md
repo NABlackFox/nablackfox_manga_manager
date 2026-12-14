@@ -187,6 +187,11 @@ Press **Admin** at the top of the library.
 
 **Convert to WebP and fix page names** goes through the whole library, turns other images into WebP and names the pages `001`, `002`, ... Folders that are done are remembered and skipped the next time. [What it does exactly](#good-to-know).
 
+**Check chapter names** finds manga whose folder name does not fit their chapters, for example `Chapters 1-3` with four chapters in it. Press **Check the library**; that only looks. Then tick what you want and press **Rename**. Only the `Chapters 1-N` part is changed or added.
+
+- A name that counts **more** chapters than are marked is not ticked for you: maybe the name is right and a marker is missing.
+- Broken markers (a chapter is missing, marked twice, or in the wrong order) are only shown, with a link to the Edit page. Fix the markers there and check again.
+
 Long work shows a progress bar and a **Stop** button. Stopping is always safe, and you can close the page meanwhile. Only one change runs at a time, and pressing Enter in the terminal waits until the current step is finished.
 
 <details>
@@ -324,6 +329,7 @@ If you add or insert a folder that is itself a merged manga, it keeps all its ch
   1  Grab zip file
   2  Grab zip file (manual mode)
   3  Convert images to WebP and fix page names
+  4  Check chapter names
 ```
 
 | Function | What it does |
@@ -331,6 +337,7 @@ If you add or insert a folder that is itself a merged manga, it keeps all its ch
 | **Grab zip file** | Finds the author of every downloaded zip, shows the plan, and moves and unzips them after you said yes. For zips without a folder it offers to create one, with a name from the file or **any name you type**. Zips with only a number in their name are asked one by one. After each new folder the remaining zips are matched again. A name you made up is not remembered for later zips |
 | **Grab zip file (manual mode)** | You pick the zips and the author yourself. Repeats until you are done |
 | **Convert images to WebP and fix page names** | The same as in the browser |
+| **Check chapter names** | The same as in the browser. It asks once for the sure ones and once for names that count too many chapters |
 
 ---
 
@@ -457,7 +464,7 @@ core/            DOES the work
   renames.py     rename many files, and undo everything when one fails
   gallery_meta.py  meta.json of merged manga
   zips/          find the author of a zip, move it, check and unzip it
-  chapters/      chapter markers; add, insert and replace chapters
+  chapters/      chapter markers and folder names; add, insert and replace chapters
   manga/         merge manga, delete pages
   webp/          convert images, remember finished folders
 terminal/        SHOWS it in the terminal
@@ -486,6 +493,7 @@ docs/images/     the pictures in this file
 | how pages are named | `core/pages.py` |
 | the name of a merged folder | `merged_name` in `core/chapters/merged_folder.py` |
 | adding, inserting or replacing chapters | `core/chapters/edit_merged.py` |
+| when a chapter name counts as wrong | `core/chapters/check_names.py` |
 | where the reader's *+ Chapter* puts a chapter | `core/chapters/new_chapter.py` |
 | the order or text of a terminal menu | the `ITEMS` list in `author_menu.py`, `admin_menu.py` or `edit_merged_menu.py` |
 | what one terminal function asks and prints | its own file in `terminal/author_menu/` or `terminal/admin_menu/` |

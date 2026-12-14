@@ -16,7 +16,7 @@
 .tool-actions { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
 .tool-actions .btn:disabled, .job .btn:disabled { opacity: .4; cursor: not-allowed; }
 .tool-actions .linklike { color: var(--dim); font-size: 13px; }
-.tool .note { margin-top: 12px; color: var(--danger); }
+.tool .note { margin-top: 12px; color: var(--danger); white-space: pre-line; }
 .tool .note:empty { display: none; }
 
 /* rows of zips */
@@ -40,6 +40,11 @@
   border: 1px solid var(--line); border-radius: var(--radius); font: inherit;
 }
 .field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.new-name { display: block; color: var(--accent); }
+.row-why { color: var(--dim); font-size: 12px; }
+.row-name a { color: inherit; }
+.row-name a:hover { color: var(--accent); }
 
 /* the running job */
 .job { border-color: var(--accent); }
