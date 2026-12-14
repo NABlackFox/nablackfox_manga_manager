@@ -113,8 +113,7 @@
     ui.preview.disabled = true; ui.run.disabled = true; ui.summary.textContent = "Preparing preview…";
     try {
       mergePreview = await postMerge("/api/merge/plan");
-      const warning = mergePreview.existing_output ? " Warning: the output folder already exists; matching files may be overwritten." : "";
-      ui.summary.textContent = mergePreview.pages + " pages, " + mergePreview.chapters + " chapters → " + mergePreview.output_name + ". Source folders will be moved to the recycle bin after verification." + warning;
+      ui.summary.textContent = mergePreview.pages + " pages, " + mergePreview.chapters + " chapters → " + mergePreview.output_name + ". Source folders will be moved to the recycle bin after verification.";
       ui.run.disabled = false;
     } catch (error) {
       mergePreview = null; ui.summary.textContent = error.message;
@@ -124,8 +123,7 @@
   async function runMerge() {
     if (!mergePreview || mergeSelection.length < 2) return;
     const ui = mergeElements();
-    const warning = mergePreview.existing_output ? "\n\nThe output folder already exists and matching files may be overwritten." : "";
-    if (!window.confirm("Merge " + mergeSelection.length + " manga in this order?\n\n" + mergeSelection.map((n, i) => (i + 1) + ". " + n).join("\n") + "\n\nOutput: " + mergePreview.output_name + "\n\nThe source folders will be moved to the recycle bin after the new folder is verified." + warning)) return;
+    if (!window.confirm("Merge " + mergeSelection.length + " manga in this order?\n\n" + mergeSelection.map((n, i) => (i + 1) + ". " + n).join("\n") + "\n\nOutput: " + mergePreview.output_name + "\n\nThe source folders will be moved to the recycle bin after the new folder is verified.")) return;
     ui.run.disabled = true; ui.preview.disabled = true; ui.summary.textContent = "Merging… Please keep this page open.";
     try {
       const result = await postMerge("/api/merge/run");
