@@ -1,41 +1,93 @@
 # Manga Manager
 
-A personal tool for keeping a **local manga library** tidy and reading it in your browser.
+Keeps a **local manga library** tidy and lets you read it in your browser. It runs only on your own computer: nothing is uploaded, it never connects to any website, and no other device can open the reader.
 
-It has two parts that share one library folder, and it never connects to any website:
+![The library page](docs/images/library.png)
 
-- **Terminal side** (the *Manager*): collects downloaded zips, unzips, merges, edits chapters, deletes pages, converts images to WebP.
-- **Web side**: a private reader that runs only on your own computer. Library, search, a page/scroll reader, and the Manager's functions with buttons (they use the same code, so both sides do exactly the same thing).
+There are two ways to use it. They share one library folder and the same code, so both do exactly the same thing:
 
-Nothing is uploaded anywhere. The reader listens on `127.0.0.1` only, so no other device can reach it.
+- **In the browser** ("Read"): search, read, and manage with buttons.
+- **In the terminal** ("Manager"): the same functions with menus.
 
-Downloading zips is **not part of this program**. There is a separate, optional program for it (*Manga Downloader*, its own folder and its own key). You can use this one without it: zips you get any other way work the same.
+*(The manga in these pictures are made up.)*
+
+**Contents**
+
+- [Quick start](#quick-start)
+- [Using it in the browser](#using-it-in-the-browser)
+- [Using it in the terminal](#using-it-in-the-terminal)
+- [Reference](#reference): [folders and file names](#folders-and-file-names), [search language](#search-language), [keyboard shortcuts](#keyboard-shortcuts), [meta.json](#metajson), [good to know](#good-to-know)
+- [Changing and extending the program](#changing-and-extending-the-program)
 
 ---
 
-## 1. Requirements
+## Quick start
 
-- Python 3.10 or newer
-- A terminal (Windows Terminal / PowerShell is what it was made for; it also runs on macOS and Linux)
-- Four Python packages, listed in `requirements.txt`
+You need **Python 3.10 or newer**. The commands below are for Windows.
 
-Open a terminal in the project folder (the one with `main.py`) and install them:
+**1. Install** (once). Open a terminal in the folder with `main.py`:
 
 ```bash
-py -m pip install -r requirements.txt         # Windows
-python3 -m pip install -r requirements.txt    # macOS / Linux
+py -m pip install -r requirements.txt
 ```
 
-You only need to do this once per computer. Run it again if you see `ModuleNotFoundError` after updating the program or Python. What each package is for:
+**2. Say where your manga are.** Create a text file named exactly `.env` (with the dot, no `.txt`) next to `main.py`, with your own two folders in it:
+
+```env
+MANGA_ROOT=D:\Manga
+ZIP_SOURCE_FOLDER=C:\Users\YourName\Downloads
+```
+
+| Setting | What it is | If you leave it out |
+|---|---|---|
+| `MANGA_ROOT` | Your library: one folder per author inside it | a folder `manga` next to `main.py` |
+| `ZIP_SOURCE_FOLDER` | Where your browser saves downloaded zips | your own `Downloads` folder |
+
+**3. Start.**
+
+```bash
+py main.py            # asks: 1 = Read (browser), 2 = Manager (terminal)
+py main.py read       # opens the library in your browser straight away
+py main.py manage     # opens the terminal menus straight away
+py main.py -h         # help
+```
+
+While the browser side is open, the terminal has to stay open too. **Press Enter in the terminal to stop it.** The address is a different one every time.
+
+<details>
+<summary><b>macOS and Linux</b></summary>
+
+Use `python3` instead of `py`, and paths such as `/home/yourname/manga`:
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 main.py
+```
+
+The program was made for Windows Terminal / PowerShell, but runs there as well.
+</details>
+
+<details>
+<summary><b>Something does not work</b></summary>
+
+- *Library folder not found*: the `MANGA_ROOT` path is wrong, or the folder does not exist yet. Create it or fix the path, then restart the program.
+- `ModuleNotFoundError`: run the install command again. This can happen after updating the program or Python.
+- **No quotes** around the paths in `.env`. If you do want quotes, use forward slashes (`"D:/Manga"`): inside quotes, a backslash followed by a letter such as `\n` is read as a special character.
+- `~` works (for example `~/manga`).
+- These spellings are all accepted: `read`, `-read`, `--read`, `-r`; `manage`, `manager`, `-manage`, `--manage`, `-manager`, `--manager`, `-m`.
+</details>
+
+<details>
+<summary><b>What is installed, and how to keep it inside this folder</b></summary>
 
 | Package | Used for |
 |---|---|
-| `pillow` | converting images to WebP, reading image sizes, making thumbnails |
-| `python-dotenv` | reading the `.env` settings file |
-| `prompt_toolkit` | the interactive menus and author picker in the terminal |
-| `send2trash` | sending deleted folders and pages to the recycle bin instead of erasing them |
+| `pillow` | converting images to WebP, image sizes, thumbnails |
+| `python-dotenv` | reading the `.env` file |
+| `prompt_toolkit` | the menus and the author list in the terminal |
+| `send2trash` | moving deleted things to the recycle bin instead of erasing them |
 
-**Optional: keep the packages inside this folder.** The command above installs them for all your Python programs. To keep them separate from your other projects, use a virtual environment instead (Windows):
+The install command adds them for all your Python programs. To keep them separate, use a virtual environment:
 
 ```bash
 py -m venv .venv
@@ -43,284 +95,584 @@ py -m venv .venv
 .venv\Scripts\python main.py
 ```
 
-Then always start the program with that last line. To undo it, delete the `.venv` folder.
+Then always start the program with the last line. To undo it, delete the `.venv` folder.
+</details>
 
 ---
 
-## 2. Setting up the `.env` file
+## Using it in the browser
 
-The `.env` file tells the program **where your manga is** and **where your downloaded zips are**.
+| I want to ... | Go to |
+|---|---|
+| find something to read | [Library](#library-find-a-manga) |
+| filter by tag | [Search by tag](#search-by-tag) |
+| read | [Reader](#reader) |
+| put downloaded zips into the library | [Admin](#admin-get-new-manga-into-the-library) |
+| put several parts into one manga | [Author page](#author-page-merge-manga) |
+| fix chapters, add a chapter, delete pages | [Edit page](#edit-page-chapters-and-pages) |
 
-1. Create a plain text file named exactly `.env` (with the dot, no `.txt`) in the **same folder as `main.py`**.
-2. Put these two lines in it, changed to your own folders:
+Press `?` on any page to see its keyboard shortcuts.
 
-**Windows**
+### Library: find a manga
 
-```env
-MANGA_ROOT=D:\Manga
-ZIP_SOURCE_FOLDER=C:\Users\YourName\Downloads
-```
+The first page (picture at the top). Every author has a row of manga; **Show more** opens the rest, and the letters at the top jump to an author.
 
-**macOS / Linux**
+- **Search** (`/`): type a word from a title, an author or a tag. `Enter` opens the manga when only one is left, `Esc` clears the box. [Much more is possible](#search-language).
+- **Random** (`r`): opens a random manga from what is shown right now.
+- **Delete**: move the mouse over a cover and press the trash icon. It asks first, and the folder goes to the recycle bin. Handy for removing duplicates while looking at the covers.
 
-```env
-MANGA_ROOT=/home/yourname/manga
-ZIP_SOURCE_FOLDER=/home/yourname/Downloads
-```
+A card shows the title, the number of pages and the likes (`♥ 13.5K`). Without a `meta.json` it shows the folder name.
 
-| Setting | What it is | If you leave it out |
+### Search by tag
+
+![The tag panel, filtered by "space"](docs/images/tags.png)
+
+1. Press **Tags** (or `t`). You see every tag and how many manga have it.
+2. Click a tag: only manga **with** it are shown.
+3. Click it again: only manga **without** it are shown. A third click clears it.
+
+You can combine several tags. The panel only writes into the search box, so you can also type there yourself. An address like `/?q=tag:space` opens the library already filtered.
+
+### Manga page
+
+![One manga: facts, buttons, tags and pages](docs/images/manga.png)
+
+- **Start reading** opens page 1. To start somewhere else, click a page further down. **Load 10 more** and **Load all** show more pages.
+- **Edit** opens the [Edit page](#edit-page-chapters-and-pages), **Delete** moves the manga to the recycle bin (it asks first).
+- Click a tag to see every manga that has it.
+
+### Reader
+
+![The reader with its top bar](docs/images/reader.png)
+
+Click the **right half** of the page to go on and the **left half** to go back, or use the arrow keys. The bar hides itself; move the mouse to the top to see it again.
+
+| Button | Key | What it does |
 |---|---|---|
-| `MANGA_ROOT` | The "mother folder" of your library: one folder per author inside it | a folder called `manga` next to `main.py` |
-| `ZIP_SOURCE_FOLDER` | Where your browser saves downloaded zips; used by *Grab zip file* | your user `Downloads` folder |
+| `‹` Chapter `›` | `p` `n` | jump to another chapter |
+| Info | `i` | title, facts and tags (only with a `meta.json`). A tag opens in a new tab, so you keep your place here |
+| + Chapter | `c` | start a new chapter on this page, see below |
+| Page / Scroll | `m` | one page at a time, or one long strip |
+| Screen / Width | `w` | fit the whole page, or its width. `+` and `-` make it wider or narrower |
+| `⛶` | `f` | fullscreen |
 
-Tips:
+Your place is **not saved**: the reader opens on page 1, or on the page you clicked.
 
-- **Do not put quotes** around the paths. If you do want quotes, use forward slashes (`"D:/Manga"`), because a backslash followed by a letter such as `\n` is read as a special character inside quotes.
-- `~` works (for example `~/manga`).
-- If the program says *Library folder not found*, the `MANGA_ROOT` path is wrong or the folder does not exist yet. Create it, or fix the path.
-- After editing `.env`, restart the program.
+<details>
+<summary><b>What "+ Chapter" does exactly</b></summary>
+
+It works for every manga whose pages are numbered like `001.webp`. A question shows which files are renamed before anything happens.
+
+- No chapters yet: page 1 becomes chapter 1 and this page chapter 2 (only chapter 1 if you are on page 1).
+- This page is after the start of the last chapter: it becomes the next chapter.
+- This page is inside an earlier chapter: the new chapter comes right after that one, and all later chapters move up by one.
+- It refuses, with the reason, when the page already starts a chapter, stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed on the Edit page.
+- Only page names change, **not the folder name**. When the folder says `Chapters 1-3` and you add a fourth, the name stays as it is. The chapter is counted anyway, and the name is corrected the next time you add or insert chapters.
+</details>
+
+### Admin: get new manga into the library
+
+![Admin: four downloaded zips, three with a known author](docs/images/admin.png)
+
+Press **Admin** at the top of the library.
+
+**Grab new zips**
+
+1. Download the zips as usual. The list shows every `nhentai*.zip` in your download folder and the author folder it will go to.
+2. Check the names in the boxes. To choose another author, type or pick one.
+3. A zip without a folder? Press one of the suggested names, or **Another name…** for any name you like. It is filled in for all zips of that author.
+4. Press **Move and unzip**. Nothing is moved before that.
+
+**Unzip manga** lists zips that already sit in author folders. An author page also shows an **Unzip** button when that author has some.
+
+**Convert to WebP and fix page names** goes through the whole library, turns other images into WebP and names the pages `001`, `002`, ... Folders that are done are remembered and skipped the next time. [What it does exactly](#good-to-know).
+
+Long work shows a progress bar and a **Stop** button. Stopping is always safe, and you can close the page meanwhile. Only one change runs at a time, and pressing Enter in the terminal waits until the current step is finished.
+
+<details>
+<summary><b>How a zip is checked before it is unzipped</b></summary>
+
+A zip may only hold page images and one `meta.json`. The images must really be images (a JPEG saved as `.png` is fine), and the `meta.json` must be valid and belong to the gallery number in the zip's name. Anything else is refused: programs, scripts, links, passwords, paths that lead out of the folder, absurd sizes. Then nothing is unzipped and the zip stays where it is.
+
+A zip is deleted only after it was unzipped successfully.
+</details>
+
+### Author page: merge manga
+
+![Merge mode with three parts selected](docs/images/merge.png)
+
+Click an author's name to see only their manga. To put several parts into one manga:
+
+1. Press **Merge mode**.
+2. Press **Select** on the parts, in the order you want to read them. The arrows change the order.
+3. Press **Preview merge** to see the new folder name and the number of pages.
+4. Press **Merge selected manga**.
+
+The pages are copied into one new folder and numbered from `001`. Every part becomes a chapter. The old folders go to the recycle bin only after the copy was checked. If something fails, the half-made folder goes to the recycle bin and your old folders stay as they were. A folder that already exists and is not empty is never merged into.
+
+### Edit page: chapters and pages
+
+Open a manga and press **Edit**.
+
+![Edit: where chapters start, and adding chapters](docs/images/edit-chapters.png)
+
+**Fix where a chapter starts:** type another page number next to the chapter and press **Move** (or **Set** when it has no start yet).
+
+**Add, insert or replace a chapter** (only for a merged manga, its name ends in `Chapters 1-N`):
+
+1. Choose what to do: *Add after the last chapter*, *Insert in the middle* or *Replace chapter*.
+2. Click the folders on the left that hold the new chapters, and put them in order on the right.
+3. Press **Continue**. The question shows the new chapters, the pages that shift and the new folder name.
+
+![Edit: three pages selected for deletion](docs/images/edit-pages.png)
+
+**Delete pages:**
+
+1. Click the pages. Shift-click selects everything in between. You can also type them: `2, 5-7`.
+2. Press **Delete**. The question tells you what will happen, also when a chapter would lose all its pages.
+
+The deleted pages go to the recycle bin, the rest is numbered from `001` again, and chapters keep their start.
+
+Every change on this page is shown first, and undone if a rename or copy fails. If the folder was changed somewhere else meanwhile (another tab, the terminal), the page asks you to reload instead, so a change can never hit the wrong page.
 
 ---
 
-## 3. Folder structure
+## Using it in the terminal
 
-`MANGA_ROOT` holds **one folder per author**. Inside each author folder are the **manga folders** (one per manga or per merged manga), and inside those are the page images.
+Start with `py main.py manage`. In all menus: press the number of a function, `Esc` goes back, `Ctrl+C` exits.
+
+```text
+  Authors (4)
+
+  A
+    Aoi Lantern (5)
+
+  M
+    Mori Teacup (6)
+
+  P
+    Paper Comet (4)
+
+  S
+    Sumi Fox (6)
+
+  Author >
+```
+
+Type an author's name (Tab completes it) to open the **author menu**, or `admin` for the **Admin menu**. `read` opens the browser side. Enter on an empty line looks for new folders.
+
+### Author menu
+
+```text
+  Author: Sumi Fox
+
+  Contents (6 folders, 0 zips)
+
+  nhentai-500184 - [Sumi Fox] Fox Wedding Season/
+  nhentai-500401 - [Sumi Fox] Mountain Post Office 1/
+  ...
+
+  Functions
+
+  1  Unzip manga
+  2  Merge manga
+  3  Edit Merged Chapters
+  4  Edit chapter marker
+  5  Delete pages
+```
+
+| Function | What it does | Same in the browser |
+|---|---|---|
+| **Unzip manga** | Unzips every zip in this author's folder, after [checking it](#admin-get-new-manga-into-the-library) | Admin |
+| **Merge manga** | Puts several folders into one manga | Author page, Merge mode |
+| **Edit Merged Chapters** | Opens the menu below | Edit page |
+| **Edit chapter marker** | Changes the page where a chapter starts | Edit page |
+| **Delete pages** | Deletes pages by number. Asks three times | Edit page |
+
+**Choosing folders or pages:** type the numbers from the list, in the order you want: `3`, `1 4 2` or `5-9`. Press Enter on an empty line when you are done. You always see the plan before anything changes:
+
+```text
+  Merge order
+
+  1. nhentai-500401 - [Sumi Fox] Mountain Post Office 1 (8 pages, 1 chapter)
+  2. nhentai-500402 - [Sumi Fox] Mountain Post Office 2 (10 pages, 1 chapter)
+  3. nhentai-500403 - [Sumi Fox] Mountain Post Office 3 (9 pages, 1 chapter)
+
+  Output folder
+
+  [Sumi Fox] 500401 Mountain Post Office 1 Chapters 1-3
+
+  27 pages and 3 chapter(s) in total. After merging, the 3 source folder(s)
+  are moved to the recycle bin.
+
+  Continue? (y/n)
+```
+
+**Edit Merged Chapters** has its own menu:
+
+```text
+  1  Add New Chapters  - put new chapters after the last page
+  2  Add Missing Chapter  - insert a chapter in the middle, the rest shifts
+  3  Update Chapter  - replace a chapter with a longer or shorter version
+```
+
+If you add or insert a folder that is itself a merged manga, it keeps all its chapters.
+
+### Admin menu
+
+```text
+  1  Grab zip file
+  2  Grab zip file (manual mode)
+  3  Convert images to WebP and fix page names
+```
+
+| Function | What it does |
+|---|---|
+| **Grab zip file** | Finds the author of every downloaded zip, shows the plan, and moves and unzips them after you said yes. For zips without a folder it offers to create one, with a name from the file or **any name you type**. Zips with only a number in their name are asked one by one. After each new folder the remaining zips are matched again. A name you made up is not remembered for later zips |
+| **Grab zip file (manual mode)** | You pick the zips and the author yourself. Repeats until you are done |
+| **Convert images to WebP and fix page names** | The same as in the browser |
+
+---
+
+## Reference
+
+### Folders and file names
 
 ```text
 Manga/                                  <- MANGA_ROOT
-├── Kuromotokun/                        <- author folder
+├── Mori Teacup/                        <- one folder per author
 │   ├── author.webp                     <- optional: an image directly here is the author's picture
-│   ├── nhentai-325605 - Some Title.zip <- zip waiting to be unzipped (Unzip manga)
-│   ├── nhentai-430708 - Another Title/ <- an unzipped chapter: pages + meta.json
-│   │   ├── meta.json                   <- optional: title, tags, likes ... (see 6.9)
+│   ├── nhentai-500310 - Some Title.zip <- a zip that waits to be unzipped
+│   ├── nhentai-500303 - Another Title/ <- one manga
+│   │   ├── meta.json                   <- optional: title, tags, likes
 │   │   ├── 001.webp
-│   │   ├── 002.webp
-│   │   └── 003.webp
-│   └── [Kuromotokun] 325605 Some Title Chapters 1-3/   <- a MERGED manga
-│       ├── 001-chapter1.webp           <- first page of chapter 1
+│   │   └── 002.webp
+│   └── [Mori Teacup] 500300 Clockwork Garden Chapters 1-3/    <- a MERGED manga
+│       ├── 001-chapter1.webp           <- chapter 1 starts here
 │       ├── 002.webp
-│       ├── 003.webp
-│       ├── 004-chapter2.webp           <- first page of chapter 2
-│       ├── 005.webp
-│       └── 006-chapter3.webp           <- first page of chapter 3
-└── Edogawa Nitro King/
-    └── One Shot/
-        ├── 001.webp
-        └── 002.webp
+│       ├── 003-chapter2.webp           <- chapter 2 starts here
+│       ├── 004.webp
+│       └── 005-chapter3.webp           <- chapter 3 starts here
+└── Sumi Fox/
+    └── ...
 ```
 
-How the names work:
+- **Pages** are numbered `001`, `002`, ... (more digits only for 1000+ pages) and shown in the order of their numbers.
+- **Chapter markers** are part of the page name: `003-chapter2.webp` means *chapter 2 starts on page 3*. A folder without markers is one long chapter.
+- **Merged manga** have names that end in `Chapters 1-N`. The number of chapters is `N` or the highest marker, whichever is higher. The name is made from the first part: `nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is.
+- **Hidden folders** (names that start with a dot) are ignored.
 
-- **Pages** are numbered `001`, `002`, `003`, ... (more digits only for 1000+ pages). The reader shows them in number order.
-- **Chapter markers** are part of a page's file name: `004-chapter2.webp` means *chapter 2 starts on page 4*. This is how a merged manga knows where each chapter begins. A folder without markers is read as one long chapter.
-- **Merged folder names** end with `Chapters 1-N`. The terminal tools use `N` or the highest chapter marker, whichever is higher, as the chapter count.
-- **Author picture:** an image sitting directly in an author folder (not inside a manga folder) is used as the author's picture.
-- **`meta.json`** (optional) sits next to the pages and holds the gallery information (saved by the Manga Downloader): title, Japanese title, tags, likes, upload date. The reader shows it and searches it (6.9). A manga without one works exactly as before. A **merged** manga has a different form of the same file: instead of one `id` it lists the ids of all its chapters (see 6.9).
-- **Hidden folders** (names starting with a dot) are ignored everywhere.
-
-Files the program creates next to `main.py` (safe to delete; they just reset what they remember):
+Two things are created next to `main.py`. Both are safe to delete; the program then only forgets what it remembered:
 
 | File | What it remembers |
 |---|---|
-| `webp_converted.json` | which folders the WebP converter already finished |
-| `.reader_cache/` | small preview thumbnails so the library loads fast |
+| `webp_converted.json` | folders the WebP conversion already finished |
+| `.reader_cache/` | small preview pictures, so the library loads fast |
 
----
+### Search language
 
-## 4. Starting the program
-
-```bash
-python main.py            # asks: 1 = Read, 2 = Manager
-python main.py read       # open the reader straight away
-python main.py manage     # open the Manager straight away
-python main.py -h         # show the help
-```
-
-On Windows you can use `py main.py` instead of `python main.py`.
-
-These spellings all work: `read`, `-read`, `--read`, `-r`; `manage`, `manager`, `-manage`, `--manage`, `-manager`, `--manager`, `-m`.
-
-Started **without** an argument, you get the start menu (press `1` or `2`, `Esc` to exit). Started **with** an argument, the program does that one thing and exits when you are done.
-
----
-
-## 5. Terminal functions
-
-### 5.1 Read mode
-
-Starts the web reader on a free local port, opens your browser at it, and keeps it running. **Press Enter in the terminal to stop it** and go back. (The address changes each time.)
-
-### 5.2 Manager: choosing an author
-
-- Type an author name (Tab completes it) and press Enter to open that author's menu.
-- Type `admin` to open the Admin menu.
-- Enter on an empty line refreshes the list. `Esc` goes back to the start menu. `Ctrl+C` exits.
-
-### 5.3 Author menu (works on the chosen author's folder)
-
-| # | Function | What it does |
-|---|---|---|
-| 1 | **Unzip manga** | Finds every `.zip` in the author folder that is not unzipped yet and unzips each into a folder with the zip's name (a single wrapper folder inside the zip is removed). A zip is deleted only after it unzipped successfully; failed zips are kept so you can try again. Before unzipping, every zip is **checked**: it may hold only page images (whose real bytes must be an image; a JPEG saved as .png is fine) and one `meta.json` that is valid, well-formed and belongs to the gallery in the zip's name. Anything else (programs, scripts, links, password protection, paths that escape the folder, absurd sizes) is refused, nothing is unzipped, and the zip is kept untouched. Asks before doing anything. |
-| 2 | **Merge manga** | Pick several chapter folders **in the order you want**. Copies all pages into one new folder, numbered continuously from `001`, and marks the first page of every chapter (`001-chapter1`, `0xx-chapter2`, ...). The folder name is built from the first chapter's name plus `Chapters 1-N` (`nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is). It also writes a `meta.json` in the new folder with the ids of all the chapters and the tags of the first one (see 6.9). The source folders go to the recycle bin only after the copy is checked and that file is saved. Refuses to start if the output folder already exists and is not empty. If a merge fails halfway, the half-made folder goes to the recycle bin and the source folders stay untouched. The same merge service is also used by the web library's Merge mode. |
-| 3 | **Edit Merged Chapters** | Opens the sub-menu below. |
-| 4 | **Edit chapter marker** | Pick a folder with numbered pages, a chapter number and the page where that chapter should start. Shows the exact file renames first, asks to confirm, and rolls everything back if a rename fails. This is how a wrong marker is fixed. |
-| 5 | **Delete pages** | Pick pages to delete by number (`2`, `1 3 5` or `4-7`). Three separate confirmations. Deleted pages go to the recycle bin, the remaining pages are renumbered from `001`, and chapter markers stay with their chapters. |
-
-**Edit Merged Chapters** sub-menu:
-
-| # | Function | What it does |
-|---|---|---|
-| 1 | **Add New Chapters** | Puts new chapter folders after the last page of a merged manga. A folder that is already merged keeps all its chapters (counted from its page markers). Their ids are added to its `meta.json`. |
-| 2 | **Add Missing Chapter** | Inserts a chapter in the middle; the chapters after it shift. An already merged folder keeps all its chapters here too. |
-| 3 | **Update Chapter** | Replaces a chapter with a longer or shorter version; the pages after it shift. |
-
-### 5.4 Admin menu
-
-| # | Function | What it does |
-|---|---|---|
-| 1 | **Grab zip file** | Scans `ZIP_SOURCE_FOLDER` for downloaded `nhentai*.zip` files, works out the author from the file name (the `[Group (Artist)]` part), and matches it to your author folders. Shows the full plan (matched / not matched) and moves the zips only after you confirm. **Right after moving, the zips just moved are unzipped automatically** (with the same safety check as *Unzip manga*); a zip that fails the check stays in the author folder untouched. For zips without a matching folder it offers to create one: use a name from the file name or **type any name you like** (also for zips with only the code in their name, which are asked one by one). Those zips are then moved and unzipped right away, and the zips that are left are matched again before the next question. A name you made up is not remembered for later zips. |
-| 2 | **Grab zip file (manual mode)** | You pick the zips by hand, pick the author by name, confirm, and they are moved and unzipped the same way. Repeats until you are done. |
-| 3 | **Convert images to WebP and fix page names** | Goes through every chapter folder and does two things in order: (1) **type**: images that are not `.webp` are converted (an existing `.webp` is left alone, animated images are skipped); (2) **naming**: if the pages are not already `001.webp`, `002.webp`, ... (same digit count, at least 3) the whole folder is renamed that way in reading order, keeping any `-chapterN` marker on its page. Pages are renamed in two steps and everything is undone if one fails. Images directly in an author folder are converted but never renamed. Finished folders are remembered in `webp_converted.json`; delete that file to make it check everything again. |
-
----
-
-## 6. Web functions (the reader)
-
-### 6.1 Library (home page)
-
-- Authors listed in sections with a **letter bar** (A–Z, `#`) to jump around. Each author shows one row with **Show more / Show less**.
-- **Search** (press `/`): filters across the whole library by title, author, tags and more (see 6.9 for tags, `-tag:`, `pages:>30` ...). `Enter` with exactly one match opens it. `Esc` clears.
-- **Tags** button (or press `t`): a panel with every tag in the library and how many manga have it. Click a tag to show only manga that have it, click again to hide the ones that do, once more to clear it. It just edits the search box, so you can also type or edit the filter by hand.
-- **Random** button (or press `r`): opens a random manga from what is currently shown.
-- Each card shows the title from `meta.json` (the folder name when there is none), the page count and the likes (`♥ 13.5K`).
-- `/?q=something` opens the library already filtered.
-
-### 6.2 Author page
-
-Same cards, filters, search and random button, limited to one author. **Merge mode** adds a browser interface for the merge operation: select at least two manga, the selection order becomes the initial chapter order, and the up/down controls let you adjust it. Preview the output folder and page count before confirming. After the merge is verified, the source folders are moved to the recycle bin. Unzipping is on the Admin page (6.5), chapters and pages on the Edit page (6.6).
-
-### 6.3 Manga page
-
-- Cover, author, the title and Japanese title, facts (pages, chapters, ID, likes, upload date, scanlator).
-- **Tags**, grouped as Groups, Parodies, Categories, Languages and Tags. Click any tag to see every manga with it. (Only for manga that have a `meta.json`.)
-- **Start reading**: opens the reader on page 1.
-- **Edit**: opens the edit page (6.6).
-- **Delete**: moves the manga folder to the recycle bin after you confirm. The same button (a trash icon, shown when you hover a cover) is on every manga card in the library and author pages, so you can remove duplicates while looking at thumbnails.
-- **Page preview**: thumbnails of the pages, **Load 10 more** or **Load all** (images load as you scroll).
-- **Search all manga** box (press `/`) that jumps to the library with the results.
-
-### 6.4 Reader
-
-- **Page mode** (one page at a time; click the left half to go back, the right half to go forward) and **Scroll mode** (a long vertical strip). Switch with `m`.
-- **Chapter dropdown** and previous / next chapter buttons.
-- **Fit screen / Fit width** (`w`) and **wider / narrower** (`+` / `-`).
-- Fullscreen (`f`), and a top bar that hides itself (`h` locks it hidden). A thin progress line shows how far you are.
-- **Info** button (`i`): title, facts and tags of the manga you are reading (only when it has a `meta.json`). A tag opens the filtered library in a new tab, so the reader keeps your place.
-- Your place is **not saved**: the reader opens on page 1, or on the page you clicked on the manga page.
-- **+ Chapter** (`c`): starts a new chapter on the page you are reading (details below).
-
-**+ Chapter rules** (any folder whose pages are numbered like `001.webp`):
-
-- No chapter markers yet: the first page becomes Chapter 1 and the current page Chapter 2 (just Chapter 1 if you are on the first page).
-- The current page comes after the last chapter's start: it becomes *last chapter number + 1*.
-- The current page is in the middle of an earlier chapter: the new chapter goes right after that one, and every later chapter moves up by one.
-- A popup shows exactly which pages will be renamed and asks you to confirm. Only page file names change, never the folder name.
-- It refuses (with a message) if the page already starts a chapter, comes before the first chapter, is not numbered like `001.png`, or its number exists twice. A wrong marker can be fixed on the edit page (6.6) or in the terminal (*Edit chapter marker*).
-- Note: if the folder name says `Chapters 1-X` and you add chapters beyond `X`, the name stays as it is. The terminal tools count the new chapters anyway, and *Add New Chapters* / *Add Missing Chapter* correct the name the next time you use them.
-
-### 6.5 Admin page
-
-Open it with **Admin** at the top of the library. It does the same as the Admin menu in the terminal.
-
-- **Grab zip files**: lists every `nhentai*.zip` in `ZIP_SOURCE_FOLDER` with the author folder it belongs to. Ticked zips are moved and unzipped after you confirm. To choose an author yourself (the terminal's *manual mode*), type or pick another name in the box. When no folder matches, you can create one there with any name; it is filled in for all zips of that author, and nothing moves until you press the button.
-- **Unzip manga**: the zips that already wait in author folders, for all authors at once. An author page shows an **Unzip** button when that author has some.
-- **Convert to WebP and fix page names**: the same as in the terminal (5.4), with the same memory of finished folders. Stopping is safe at any moment.
-
-Long work runs in the background with a progress bar and a **Stop** button; you can close the page meanwhile. Only one change to the library runs at a time, and pressing Enter in the terminal waits until the current step is finished.
-
-### 6.6 Edit page
-
-Open it with **Edit** on a manga page. It shows where every chapter starts and all pages with their numbers.
-
-- **Chapters** (the terminal's *Edit chapter marker*): type the page where a chapter should start and press *Move* (or *Set* when it has no marker yet). The file renames are shown before anything happens, and are undone if one fails.
-- **Add or replace chapters** (the terminal's *Edit Merged Chapters*; only for a merged manga): add folders after the last chapter, insert them in the middle, or replace one chapter with another version. Choose the folders on the left and put them in order on the right. One question shows the new chapters, the pages that shift and the new folder name; everything is rolled back if a step fails.
-- **Delete pages**: click the pages to delete (Shift-click for a whole range) or type them (`2, 5-7`). One question shows what will happen, including chapters that would lose every page. Deleted pages go to the recycle bin, the rest is renumbered from `001`, and chapter markers stay with their chapters.
-
-If the folder was changed somewhere else in the meantime (another tab, the terminal), an edit is refused and asks you to reload, so it can never hit the wrong page.
-
-### 6.7 Everywhere
-
-- Press `?` on any page to see the keyboard shortcuts for that page.
-
-### 6.8 Keyboard shortcuts
-
-| Where | Key | Action |
-|---|---|---|
-| Library | `/` | search |
-| Library | `Enter` | open the match (when one is left) |
-| Library | `Esc` | clear the search |
-| Library | `r` | random manga |
-| Library | `t` | show / hide the tag filter |
-| Manga page | `/` | search all manga |
-| Reader (page mode) | `←` `→`, `PageUp` `PageDown`, `Space` | previous / next page (Shift+Space goes back) |
-| Reader (page mode) | `Home` `End` | first / last page |
-| Reader | `p` `n` (or `[` `]`) | previous / next chapter |
-| Reader | `i` | info: title, facts, tags |
-| Reader | `c` | start a new chapter on this page |
-| Reader | `m` | page mode / scroll mode |
-| Reader | `w` | fit screen / fit width |
-| Reader | `+` `-` | wider / narrower |
-| Reader | `f` | fullscreen |
-| Reader | `h` | lock the top bar hidden |
-| Any page | `?` | show / hide the shortcut list |
-
-### 6.9 Search language and `meta.json`
-
-The search box on the library and author pages understands these. Several words can be combined; **all** of them must match.
+Works in the search box of the library and the author pages. Several words can be combined, and **all** of them must match.
 
 | Type | It finds |
 |---|---|
-| `glasses` | a word in the folder name, either title, author, scanlator, ID or any tag |
-| `"big breasts"` | a phrase (quotes) |
-| `tag:glasses` | has a tag containing "glasses" (any kind of tag). With quotes, `tag:"glasses"`, only that exact tag |
-| `artist:` `group:` `parody:` `character:` `language:` `category:` | the same, limited to that kind of tag |
-| `-tag:ahegao`, `-glasses` | **without** it: a minus works in front of anything |
-| `title:` `author:` `scanlator:` | search only that field (`author:` is the library folder) |
+| `glasses` | the word in the folder name, a title, the author, scanlator, ID or any tag |
+| `"paper boats"` | a phrase |
+| `tag:glasses` | a tag that contains "glasses". With quotes, `tag:"glasses"`, only that exact tag |
+| `artist:` `group:` `parody:` `character:` `language:` `category:` | the same, but only that kind of tag |
+| `title:` `author:` `scanlator:` | only that field (`author:` is the author folder) |
+| `-tag:school`, `-glasses` | everything **without** it. A minus works in front of anything |
 | `pages:>30`, `pages:20-40`, `pages:<=12` | number of pages |
-| `favorites:>1k` (also `likes:`) | likes. `k` = thousand, `m` = million |
-| `year:2021`, `year:2019-2021` | year it was uploaded |
-| `id:374818` | the gallery ID. A merged manga is found by the id of **any** of its chapters |
-| `has:meta`, `-has:meta` | only manga with / without a `meta.json` (handy for finding old ones) |
+| `favorites:>1k` (or `likes:`) | likes. `k` = thousand, `m` = million |
+| `year:2021`, `year:2019-2021` | year of the upload |
+| `id:374818` | the gallery number. A merged manga is found by the number of **any** of its chapters |
+| `has:meta`, `-has:meta` | manga with / without a `meta.json` |
 
-Example: `tag:glasses -tag:ahegao language:english pages:>20 favorites:>1k`.
+Example: `tag:space -tag:school language:english pages:>20 favorites:>1k`
 
-Notes: capitals do not matter. A half-typed term such as `tag:` or `pages:>` is ignored until it is complete. A word with a prefix that is not in the list (such as `re:zero`) is searched as an ordinary word. Press `?` on these pages for this list.
+Capitals do not matter. A half-typed term such as `tag:` is ignored until it is complete. A prefix that is not in the list (such as `re:zero`) is searched as an ordinary word.
 
-What the reader reads from `meta.json`: `id`, `title.english` / `title.japanese` / `title.pretty`, `upload_date`, `num_favorites`, `scanlator` and `tags` (each with a `type` and a `name`). Pages come from the real image count, not `num_pages`. The file comes from the internet, so every value is checked and shortened, shown only as plain text, and a missing or broken file simply means "no information". Files over 2 MB are ignored.
+### Keyboard shortcuts
 
-**Merged manga.** *Merge manga* writes a `meta.json` in the new folder too. It has the same shape, but lists every chapter's id:
+| Where | Key | Action |
+|---|---|---|
+| Library, author | `/` | search |
+| | `Enter` | open the match (when one is left) |
+| | `Esc` | clear the search |
+| | `r` | random manga |
+| | `t` | show / hide the tags |
+| Manga page | `/` | search all manga |
+| Reader, page mode | `←` `→`, `PageUp` `PageDown`, `Space` | previous / next page (Shift+Space goes back) |
+| | `Home` `End` | first / last page |
+| Reader | `p` `n` (or `[` `]`) | previous / next chapter |
+| | `i` | info |
+| | `c` | start a new chapter on this page |
+| | `m` | page mode / scroll mode |
+| | `w` | fit screen / fit width |
+| | `+` `-` | wider / narrower |
+| | `f` | fullscreen |
+| | `h` | keep the top bar hidden |
+| Every page | `?` | show / hide the shortcuts |
+
+### meta.json
+
+An optional file next to the pages with the title, tags, likes and upload date. The reader shows and searches it. A manga without one works just as well.
+
+Read from it: `id`, `title.english` / `title.japanese` / `title.pretty`, `upload_date`, `num_favorites`, `scanlator` and `tags` (each with a `type` and a `name`). The number of pages is counted, not read. Because the file comes from the internet, every value is checked and shortened and only shown as plain text. A broken file, or one over 2 MB, simply counts as "no information".
+
+A **merged manga** gets a file of its own with the numbers of all its chapters:
 
 ```json
-{"id": 374818, "ids": [374818, 374819, 374820], "tags": [...], "upload_date": 1632817586}
+{"id": 500300, "ids": [500300, 500301, 500302], "tags": [], "upload_date": 1632817586}
 ```
 
-- `ids` holds the gallery id of every original chapter (order does not matter); `id` is the first one, so a tool that only knows the single form still sees one. `id` may also be a list, and `ids` alone is fine. All of these are read.
-- A chapter downloaded before `meta.json` existed still counts: its id is read from its folder name (`nhentai-<id> ...`).
-- **Tags are not merged.** They are copied from the first chapter that has any; chapters of one series have similar tags, so a missing one does not matter. The title and likes are left out, so a merged manga shows its folder name (`... Chapters 1-3`) instead of the first chapter's title.
-- *Add New Chapters*, *Add Missing Chapter* and *Update Chapter* add the new chapters' ids to the file (and give an older merged folder without one its first `meta.json`). An id is never removed, so replacing a chapter keeps the old version's id too: the downloader will not offer it again.
-- If the file cannot be saved, nothing is recycled, so no id is lost.
-- Merged folders made **before** this change have no `meta.json`; they get one the next time you add or update a chapter in them.
+<details>
+<summary><b>Details about merged manga</b></summary>
+
+- `ids` holds the gallery number of every chapter, `id` is the first one. `id` may also be a list, and `ids` alone is fine; all of these are read.
+- A chapter without a `meta.json` still counts: its number is read from its folder name (`nhentai-<id> ...`).
+- **Tags are not merged.** They are copied from the first chapter that has any. Title and likes are left out, so a merged manga shows its folder name.
+- Adding, inserting and replacing chapters adds the new numbers, and creates the file if there was none. A number is never removed, so the downloader will not offer a replaced version again.
+- If the file cannot be saved, nothing goes to the recycle bin, so no number is lost.
+</details>
+
+### Good to know
+
+- **Deleted means recycle bin.** Manga, pages and the old folders after a merge can all be restored from there. Only two things are really deleted: a zip after it was unzipped successfully, and an original image after its WebP version was checked.
+- **Back up the library** before the first *Convert to WebP and fix page names* on a large library, because it renames many files.
+- **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped; (2) if the pages of a folder are not already named `001`, `002`, ..., the whole folder is renamed in reading order, chapter markers stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
+- **Downloading is not part of this program.** It only picks up zips that are already in your download folder. The separate, optional *Manga Downloader* saves them there with a `meta.json` inside, but zips from anywhere else work too.
 
 ---
 
-## 7. Getting zips
+## Changing and extending the program
 
-The Manager only picks up zips that are already in `ZIP_SOURCE_FOLDER` (*Admin > Grab zip file*). Put them there however you like, or use the separate **Manga Downloader** program, which saves them there for you and includes a `meta.json` in each zip (title, tags, likes) that the reader shows and searches.
+### How it is built
 
----
+```text
+main.py          start, and the words behind "py main.py"
+config.py        reads the .env file
+core/            DOES the work
+  files.py       folders, images, natural order, recycle bin
+  pages.py       the rule for page names (001.webp, 007-chapter2.webp)
+  renames.py     rename many files, and undo everything when one fails
+  gallery_meta.py  meta.json of merged manga
+  zips/          find the author of a zip, move it, check and unzip it
+  chapters/      chapter markers; add, insert and replace chapters
+  manga/         merge manga, delete pages
+  webp/          convert images, remember finished folders
+terminal/        SHOWS it in the terminal
+  main_menu.py   start menu and author list
+  shared/        menu.py (every menu), prompts.py (every question), ui.py (colors, banner)
+  author_menu/   one file per function
+  admin_menu/    one file per function
+web/             SHOWS it in the browser
+  routes.py      which address calls which function
+  server.py      receives and answers, nothing else
+  shared/        what all pages use: finding the manga, background jobs, common.js, base.css
+  library/  reader/  admin/    the pages. Each has its Python files, templates/ and static/
+tests/           checks every function from the outside
+docs/images/     the pictures in this file
+```
 
-## 8. Good to know
+**The one rule:** `core` does the work. It never prints, asks a question, or knows about the web. `terminal` and `web` only ask, show, and call `core`. That is why both sides always do the same thing, and why a fix in `core` fixes both. A test checks this rule.
 
-- **Deleted means recycle bin.** Merging and page deletion use the recycle bin, so mistakes can be undone from there. Unzipping deletes the zip only after a successful unzip.
-- **Back up the library** before the first run of *Convert images to WebP and fix page names* on a large library; it renames many files.
-- **Page names matter.** Pages are shown in the order of the numbers in their file names, so keep names like `001`, `002`, ... (the WebP converter does this for you).
+### Where do I look for ...?
+
+| I want to change ... | Open |
+|---|---|
+| how a zip finds its author | `core/zips/author_match.py` |
+| what a zip may contain | `core/zips/unzip.py` |
+| which files in the download folder are seen | `list_downloaded_zips` in `core/zips/downloads.py` |
+| how pages are named | `core/pages.py` |
+| the name of a merged folder | `merged_name` in `core/chapters/merged_folder.py` |
+| adding, inserting or replacing chapters | `core/chapters/edit_merged.py` |
+| where the reader's *+ Chapter* puts a chapter | `core/chapters/new_chapter.py` |
+| the order or text of a terminal menu | the `ITEMS` list in `author_menu.py`, `admin_menu.py` or `edit_merged_menu.py` |
+| what one terminal function asks and prints | its own file in `terminal/author_menu/` or `terminal/admin_menu/` |
+| colors and banner in the terminal | `terminal/shared/ui.py` |
+| which address does what | `web/routes.py` |
+| how a page looks | its `templates/` and `static/css/`; shared colors in `web/shared/static/css/base.css` |
+| what a button in the browser does | its page's `static/js/` |
+| the search language | `web/shared/static/js/meta.js` |
+| size of the preview pictures | `web/library/thumbs.py` |
+| settings in `.env` | `config.py` |
+
+### Running the tests
+
+```bash
+py -m unittest                                # everything, about half a minute
+py -m unittest tests.test_terminal_author     # one file
+```
+
+They type into the menus and call the web addresses like a user would, in a temporary library with a pretend recycle bin. **They never touch your real manga.** Run them before and after every change: `OK` at the end means nothing they check is broken.
+
+| File | Tests |
+|---|---|
+| `tests/test_terminal_menus.py` | start menu, author list, menus |
+| `tests/test_terminal_author.py` | functions of the author menu |
+| `tests/test_terminal_admin.py` | functions of the Admin menu |
+| `tests/test_web.py` | every web address |
+| `tests/test_structure.py` | the one rule |
+| `tests/support.py` | helpers: fake manga, typed keys, web requests |
+
+The tests do not click through the browser pages. After changing JavaScript or CSS, start `py main.py read` and look at the page.
+
+### Changing a function
+
+Example: *Delete pages* asks three times in the terminal, and you only want one question.
+
+1. **Find it.** It is about a question, not about the work, so it is in `terminal`: `terminal/author_menu/delete_pages.py`. `core/manga/delete_pages.py` stays as it is.
+2. **Change it.** In `_warn_three_times`, the list `warnings` has three entries. Delete the first two and write `WARNING` instead of `WARNING 3/3` in the one that stays.
+3. **Run the tests.** Three of them fail now, because they still answer three questions:
+
+   ```text
+   FAIL: test_delete (tests.test_terminal_author.DeletePagesTest.test_delete)
+   ```
+
+4. **Decide:** did the test find a mistake, or did you change this on purpose? Here it was on purpose, so the tests have to learn the new behaviour. In `DeletePagesTest` in `tests/test_terminal_author.py`, type one `"y"` instead of three, expect `WARNING: FINAL` instead of `WARNING 3/3`, and remove the two cases of `test_cancel` that say no to the second and the third question.
+5. Run the tests again until they say `OK`.
+
+### Adding a function
+
+Example: a new function **Rename manga**, in the terminal and in the browser. This is the complete code.
+
+**1. The work**, in a new file. It only gets what it needs, and when something is not possible it raises an error with a text that can be shown to the user.
+
+```python
+# core/manga/rename.py
+"""Give a manga folder another name."""
+from core.zips.downloads import folder_name_problem
+
+
+class RenameError(Exception):
+  """Nothing was changed. The text can be shown as it is."""
+
+
+def rename_manga(folder, name):
+  """Returns the folder under its new name."""
+  name = name.strip()
+  problem = folder_name_problem(name)
+  if not problem and (folder.parent / name).exists():
+    problem = f'"{name}" already exists.'
+  if problem:
+    raise RenameError(problem)
+  try:
+    return folder.rename(folder.parent / name)
+  except OSError as exc:
+    raise RenameError(f"Could not rename it: {exc}") from exc
+```
+
+**2. The terminal screen**, also a new file. `Screen` draws the top, and `prompts.py` has a function for every kind of question. They give `None` when the user presses Esc.
+
+```python
+# terminal/author_menu/rename.py
+"""Author menu > Rename manga."""
+from core.files import list_subfolders
+from core.manga.rename import RenameError, rename_manga
+from terminal.shared.prompts import ask_one, read_text, show_message
+from terminal.shared.ui import Screen
+
+
+def run_rename(author, library):
+  screen = Screen(library, "Rename manga", author)
+  folders = list_subfolders(library / author)
+  if not folders:
+    show_message(screen, "This author has no manga folders.")
+    return
+  folder = ask_one(screen, folders, "Choose the manga to rename.")
+  if folder is None:
+    return
+  name = read_text("  New name > ")
+  if name is None:
+    return
+  try:
+    renamed = rename_manga(folder, name)
+  except RenameError as exc:
+    show_message(screen, str(exc))
+  else:
+    show_message(screen, f"Renamed to {renamed.name}")
+```
+
+**3. Two lines in the menu**, in `terminal/author_menu/author_menu.py`: the import at the top, and one entry at the end of `ITEMS`. Its number is its place in the list.
+
+```python
+from terminal.author_menu.rename import run_rename
+```
+```python
+    MenuItem("Rename manga", run_rename),
+```
+
+The terminal side is finished. For the browser:
+
+**4. The web function**, in `web/library/changes.py`: the import at the top, the function at the end. `require_manga` finds the folder the page means, and the text of an `ActionError` is shown on the page.
+
+```python
+from core.manga.rename import RenameError, rename_manga
+```
+```python
+def manga_rename(request):
+  try:
+    folder = rename_manga(require_manga(request), str(request.data.get("name", "")))
+  except RenameError as exc:
+    raise ActionError(str(exc)) from exc
+  return {"name": folder.name}
+```
+
+**5. One line in `web/routes.py`**, in `ACTIONS`. `True` means "this changes files", so nothing else changes or reads them at that moment.
+
+```python
+    "/api/manga/rename": (changes.manga_rename, True),
+```
+
+**6. The button.** In `web/library/templates/manga.html`, above the Delete button:
+
+```html
+        <button class="btn ghost" id="rename" type="button">Rename</button>
+```
+
+and in `web/library/static/js/manga.js`, above `$("delete").onclick`:
+
+```js
+    $("rename").onclick = async () => {
+      const name = prompt("New folder name", manga);
+      if (!name) return;
+      try {
+        const done = await MM.post("/api/manga/rename?" + query, { name });
+        location.replace("/manga?" + mangaQuery(author, done.name));
+      } catch (error) { alert(error.message); }
+    };
+```
+
+**7. A test**, so it still works after the next change. `self.author(...)` opens an author and types the answers, one per question. `self.ok(...)` and `self.refused(...)` call a web address.
+
+```python
+# tests/test_rename.py
+from tests.support import ENTER, LIBRARY, TerminalTest, WebTest, make_manga, manga, names
+
+
+class RenameTerminalTest(TerminalTest):
+  def test_rename(self):
+    make_manga("Alpha", "Old", 2)
+    self.author("Alpha", "6", "1" + ENTER, "New" + ENTER, ENTER)
+    self.assertShown("Renamed to New")
+    self.assertEqual(["New"], names(LIBRARY / "Alpha"))
+
+
+class RenameWebTest(WebTest):
+  def test_rename(self):
+    make_manga("Alpha", "Old", 2)
+    make_manga("Alpha", "Other", 2)
+    self.refused(400, "/api/manga/rename" + manga("Alpha", "Old"), {"name": "Other"}, "already exists")
+    self.ok("/api/manga/rename" + manga("Alpha", "Old"), {"name": "New"})
+    self.assertEqual(["New", "Other"], names(LIBRARY / "Alpha"))
+```
+
+**8. Run `py -m unittest`**, restart the program, and try it.
+
+Some things that help with bigger functions:
+
+- **Renaming many files?** Do it inside `undo_on_failure()` from `core/renames.py`. If one rename fails, all the others are undone.
+- **Deleting?** Use `recycle` from `core/files.py`, so it can be restored from the recycle bin.
+- **It changes many files?** Make two functions, as in `core/chapters/edit_merged.py`: a `plan_...` that only looks and says what would happen, and an `apply_...` that does it. Then both sides can show the plan before they ask.
+- **It takes long?** See `core/webp/convert.py` and `web/admin/convert.py`: `core` reports every step, the terminal prints it, and the browser shows it as a job with a progress bar and a Stop button.
+- **It is for the whole library?** Then it belongs in `terminal/admin_menu/` and on the Admin page.
