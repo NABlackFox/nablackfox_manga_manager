@@ -1,0 +1,150 @@
+"""The admin menu: grab zips, grab by hand, new author folders, convert to WebP."""
+import json
+import shutil
+
+from tests.support import (
+    DOWNLOADS, ENTER, ESC, LIBRARY, PROGRAM, TerminalTest, content, make_manga, make_zip, names, picture, rename_fails_at, snapshot,
+)
+
+AB, B = "nhentai-1 - [A Circle (Bee)] x.zip", "nhentai-2 - [Bee] y.zip"
+CODE_1, CODE_2 = "nhentai-11.zip", "nhentai-12.zip"
+
+
+class GrabTest(TerminalTest):
+  def setUp(self):
+    super().setUp()
+    (LIBRARY / "Alpha").mkdir()
+
+  def grab(self, zips, *keys):
+    for name in zips:
+      make_zip(DOWNLOADS, name)
+    return self.admin("1", *keys, ENTER)
+
+  def unzipped(self, author):
+    return names(LIBRARY / author)
+
+  def test_matching(self):
+    (LIBRARY / "Gamma").mkdir()
+    make_zip(DOWNLOADS, "other.zip")
+    make_zip(DOWNLOADS, "nhentai-9 - [Alpha] bad.zip", extra="run.exe")
+    make_zip(LIBRARY / "Alpha", "nhentai-8 - [Alpha] again.zip")
+    (LIBRARY / "Alpha" / "nhentai-7 - [Alpha] folder").mkdir()
+    self.grab(["nhentai-5 - [alpha!] a.zip", "nhentai-6 - (C94) [Some Circle (Gamma Ray)] b.zip", "nhentai-8 - [Alpha] again.zip",
+               "nhentai-7 - [Alpha] folder.zip"], "y" + ENTER)
+    self.assertShown("Matched ZIP files: 4", "destination file already exists", "[SKIPPED]", "[NOT UNZIPPED]", "Moved: 4")
+    self.assertEqual(["nhentai-6 - (C94) [Some Circle (Gamma Ray)] b"], self.unzipped("Gamma"))
+    self.assertEqual(["nhentai-8 - [Alpha] again.zip", "other.zip"], names(DOWNLOADS))
+
+  def test_cancel(self):
+    self.grab(["nhentai-5 - [Alpha] a.zip", CODE_1], "n" + ENTER)
+    self.assertShown("Operation cancelled. No files moved.")
+    self.assertEqual(2, len(names(DOWNLOADS)))
+
+  def test_nothing_there(self):
+    self.grab([])
+    self.assertShown("No matching ZIP files were found.")
+    shutil.rmtree(DOWNLOADS)
+    self.grab([])
+    self.assertShown("Download folder does not exist")
+
+  def test_new_folder_is_matched_again(self):
+    self.grab([AB, B], "y" + ENTER, "2" + ENTER)
+    self.assertEqual([AB[:-4], B[:-4]], self.unzipped("Bee"))
+    self.assertShown("Found 2 possible new author(s).", "Not moved, still in download folder: 0")
+
+  def test_custom_names(self):
+    self.grab([AB, B], "y" + ENTER, "9" + ENTER, "3" + ENTER, "a/b" + ENTER, "con" + ENTER, ENTER, "3" + ENTER, "My Name" + ENTER, "n" + ENTER)
+    self.assertShown("Invalid choice", '"a/b" cannot be used', '"con" cannot be used')
+    self.assertEqual([AB[:-4]], self.unzipped("My Name"))
+    self.assertEqual([B], names(DOWNLOADS))
+
+  def test_zips_with_only_the_code(self):
+    self.grab([CODE_1, CODE_2], "y" + ENTER, "Foo" + ENTER, "y" + ENTER, "foo" + ENTER, "y" + ENTER)
+    self.assertShown("Use the existing folder Foo?")
+    self.assertEqual([CODE_1[:-4], CODE_2[:-4]], self.unzipped("Foo"))
+
+  def test_existing_folder_refused_and_stop(self):
+    self.grab([CODE_1, CODE_2], "y" + ENTER, "alpha" + ENTER, "n" + ENTER, ENTER, "q" + ENTER)
+    self.assertShown("Skipped.", "Moved: 0")
+    self.assertEqual([CODE_1, CODE_2], names(DOWNLOADS))
+
+  def test_fully_japanese_names(self):
+    zips = ["nhentai-6 - [山田太郎] a.zip", "nhentai-7 - [鈴木] b.zip"]
+    self.grab(zips, "y" + ENTER, "1" + ENTER, "y" + ENTER, "1" + ENTER)
+    self.assertEqual(([zips[0][:-4]], [zips[1][:-4]]), (self.unzipped("山田太郎"), self.unzipped("鈴木")))
+
+  def test_zip_in_the_way(self):
+    make_zip(LIBRARY / "Alpha", CODE_1)
+    self.grab([CODE_1], "y" + ENTER, "Alpha" + ENTER, "y" + ENTER)
+    self.assertShown("[FAILED]", "already exists", "still in download folder: 1")
+
+
+class GrabByHandTest(TerminalTest):
+  def test_by_hand(self):
+    (LIBRARY / "Alpha").mkdir()
+    for name in (CODE_1, CODE_2, AB):
+      make_zip(DOWNLOADS, name)
+    make_zip(LIBRARY / "Alpha", CODE_2)
+    self.admin("2", "2-3" + ENTER, ENTER, ESC, "2-3" + ENTER, ENTER, "nobody" + ENTER, "ALPHA" + ENTER, "n", ENTER,
+               "2-3" + ENTER, ENTER, "alpha" + ENTER, "y", ENTER, ESC)
+    self.assertShown("ZIPs to move", 'No author folder named "nobody"', "Cancelled. Nothing was moved.", "already exists, will be skipped",
+                     "Moved: 1", "Failed: 1")
+    self.assertEqual([AB, CODE_2], names(DOWNLOADS))
+    self.assertIn(CODE_1[:-4], names(LIBRARY / "Alpha"))
+
+  def test_last_zip_and_no_folder(self):
+    (LIBRARY / "Alpha").mkdir()
+    make_zip(DOWNLOADS, CODE_1)
+    self.admin("2", "1" + ENTER, ENTER, "Alpha" + ENTER, "y", ENTER, ENTER)
+    self.assertShown("No nhentai ZIP files left")
+    shutil.rmtree(DOWNLOADS)
+    self.admin("2", ENTER)
+    self.assertShown("Download folder does not exist")
+
+
+class ConvertTest(TerminalTest):
+  def convert(self):
+    return self.admin("3", ENTER)
+
+  def test_convert(self):
+    book = make_manga("Alpha", "Book Chapters 1-2", 3, (1, 3))
+    odd = LIBRARY / "Beta" / "Odd"
+    odd.mkdir(parents=True)
+    for name in ("page_2.jpg", "page_10.jpg", "page_1.jpg"):
+      (odd / name).write_bytes(picture(name, "JPEG"))
+    clash = make_manga("Beta", "Clash", 2)
+    (clash / "001.webp").write_bytes(picture("clash", "WEBP"))
+    broken = make_manga("Beta", "Broken", 1)
+    (broken / "002.png").write_bytes(b"no picture")
+    (broken / "003.__webp_tmp__.webp").write_bytes(b"left over")
+    (LIBRARY / "Alpha" / "face.png").write_bytes(picture("face"))
+    make_manga("Beta", "Ready", 2, ext=".webp")
+    self.convert()
+    self.assertShown("Found 2 author folder(s), 5 chapter folder(s).", "[AUTHOR IMAGE] Alpha: 1 converted", "001.webp already exists",
+                     "(nothing to change)", "Images renamed:          ")
+    self.assertEqual(["001-chapter1.webp", "002.webp", "003-chapter2.webp"], names(book))
+    self.assertEqual(["001.webp", "002.webp", "003.webp"], names(odd))
+    self.assertEqual(["001.webp", "002.png"], names(broken))
+    self.assertIn("face.webp", names(LIBRARY / "Alpha"))
+    remembered = json.loads((PROGRAM / "webp_converted.json").read_text(encoding="utf-8"))
+    self.assertEqual((2, str(LIBRARY), ["Alpha/Book Chapters 1-2", "Beta/Odd", "Beta/Ready"]),
+                     (remembered["version"], remembered["root"], sorted(remembered["folders"])))
+
+    shutil.rmtree(odd)
+    self.convert()
+    self.assertShown("[MARKER REMOVED] Beta/Odd", "(already converted)", "Folders already marked:  2")
+
+  def test_rename_is_undone(self):
+    book = make_manga("Alpha", "Book", 3, ext=".webp", width=1)
+    with rename_fails_at("002.webp"):
+      self.convert()
+    self.assertShown("could not rename pages (the file is in use). Nothing was renamed.")
+    self.assertEqual({f"{n}.webp": f"Book/{n}" for n in (1, 2, 3)}, content(book))
+    self.convert()
+    self.assertEqual({f"00{n}.webp": f"Book/{n}" for n in (1, 2, 3)}, content(book))
+
+  def test_empty_library(self):
+    (LIBRARY / "Alpha").mkdir()
+    self.convert()
+    self.assertShown("Found 1 author folder(s), 0 chapter folder(s).")
+    self.assertEqual(["Alpha"], list({path.split("/")[1] for path in snapshot()}))

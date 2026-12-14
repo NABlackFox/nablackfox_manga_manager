@@ -1,0 +1,271 @@
+"""The author menu: unzip, merge, edit merged chapters, chapter markers, delete pages."""
+import shutil
+
+from tests.support import (
+    ENTER, ESC, LIBRARY, TRASH, TerminalTest, content, make_manga, make_zip, meta_of, names, rename_fails_at,
+    snapshot, trash_refuses,
+)
+
+ALPHA = LIBRARY / "Alpha"
+BOOK = "Book Chapters 1-3"
+
+
+class UnzipTest(TerminalTest):
+  def test_unzip(self):
+    make_zip(ALPHA, "nhentai-5 - x.zip", meta={"id": 5, "tags": []})
+    make_zip(ALPHA, "two.zip", 3)
+    make_zip(ALPHA, "bad.zip", extra="run.exe")
+    make_zip(ALPHA, "done.zip")
+    (ALPHA / "done").mkdir()
+    self.author("Alpha", "1", "y", ENTER)
+    self.assertShown("3 new", "1 already unzipped", "run.exe, which is not a page image", "Finished with 1 failure(s)")
+    self.assertEqual(["bad.zip", "done", "done.zip", "nhentai-5 - x", "two"], names(ALPHA))
+    self.assertEqual(["001.png", "002.png", "meta.json"], names(ALPHA / "nhentai-5 - x"))
+
+  def test_refused_zips(self):
+    make_zip(ALPHA, "wrong id nhentai.zip", meta={"nothing": 1})
+    make_zip(ALPHA, "nhentai-7 - x.zip", meta={"id": 8})
+    make_zip(ALPHA, "outside.zip", extra="../evil.png")
+    make_zip(ALPHA, "empty.zip", pages=0)
+    (ALPHA / "broken.zip").write_bytes(b"not a zip")
+    before = snapshot()
+    self.author("Alpha", "1", "y", ENTER)
+    self.assertShown("meta.json holds no gallery information", "meta.json is for gallery 8", "points outside its own folder",
+                     "the zip is empty", "File is not a zip file")
+    self.assertEqual(before, snapshot())
+
+  def test_cancel_and_nothing(self):
+    make_zip(ALPHA, "a.zip")
+    before = snapshot()
+    self.author("Alpha", "1", "n", ENTER)
+    self.assertShown("Cancelled. Nothing was changed.")
+    self.assertEqual(before, snapshot())
+    (ALPHA / "a.zip").unlink()
+    self.author("Alpha", "1", ENTER)
+    self.assertShown("Nothing to unzip.")
+
+
+class MergeTest(TerminalTest):
+  def test_merge(self):
+    make_manga("Alpha", "nhentai-11 - [Alpha] One [English]", 2, meta={"id": 11, "tags": [{"type": "tag", "name": "x"}]})
+    make_manga("Alpha", "nhentai-12 - [Alpha] Two", 3)
+    make_manga("Alpha", "Sub Chapters 1-2", 3, (1, 3))
+    self.author("Alpha", "2", "9" + ENTER, "x" + ENTER, "3-1" + ENTER, ENTER, "1-2" + ENTER, "2 3" + ENTER, ENTER, "y", ENTER)
+    self.assertShown("9 is out of range", '"x" is not a number', '"3-1" is not a valid range', "Pick at least one folder first",
+                     "Already added, skipped: 2", "8 pages and 4 chapter(s)", "2 gallery ids")
+    merged = ALPHA / "[Alpha] 11 One Chapters 1-4"
+    self.assertEqual([merged.name], names(ALPHA))
+    self.assertEqual({
+        "001-chapter1.png": "nhentai-11 - [Alpha] One [English]/1", "002.png": "nhentai-11 - [Alpha] One [English]/2",
+        "003-chapter2.png": "nhentai-12 - [Alpha] Two/1", "004.png": "nhentai-12 - [Alpha] Two/2", "005.png": "nhentai-12 - [Alpha] Two/3",
+        "006-chapter3.png": "Sub Chapters 1-2/1", "007.png": "Sub Chapters 1-2/2", "008-chapter4.png": "Sub Chapters 1-2/3",
+    }, content(merged))
+    self.assertEqual([11, 12], meta_of(merged)["ids"])
+    self.assertEqual(3, len(names(TRASH)))
+
+  def test_order_and_merged_name(self):
+    make_manga("Alpha", "Aa", 1)
+    make_manga("Alpha", "Bb Chapters 1-2", 2, (1, 2))
+    self.author("Alpha", "2", "2" + ENTER, "1" + ENTER, ENTER, "y", ENTER)
+    self.assertEqual(["Bb Chapters 1-3"], names(ALPHA))
+    self.assertEqual("Aa/1", content(ALPHA / "Bb Chapters 1-3")["003-chapter3.png"])
+
+  def test_nothing_changes(self):
+    make_manga("Alpha", "One", 1)
+    self.author("Alpha", "2", ENTER)
+    self.assertShown("At least two manga folders are required")
+    make_manga("Alpha", "Two", 1)
+    (ALPHA / "Empty 1").mkdir()
+    (ALPHA / "Empty 2").mkdir()
+    before = snapshot()
+    self.author("Alpha", "2", ESC)
+    self.author("Alpha", "2", "3 4" + ENTER, ENTER, "n", ENTER)
+    self.assertShown("Cancelled. Nothing was changed.")
+    self.author("Alpha", "2", "1" + ENTER, ENTER, ENTER)
+    self.assertShown("Select at least two manga")
+    self.author("Alpha", "2", "1 2" + ENTER, ENTER, ENTER)
+    self.assertShown("No image files found")
+    self.assertEqual(before, snapshot())
+    make_manga("Alpha", "One Chapters 1-2", 1)
+    before = snapshot()
+    self.author("Alpha", "2", "3 5" + ENTER, ENTER, ENTER)
+    self.assertShown('"One Chapters 1-2" already exists')
+    self.assertEqual(before, snapshot())
+
+  def test_recycle_bin_refuses(self):
+    make_manga("Alpha", "One", 1)
+    make_manga("Alpha", "Two", 1)
+    trash_refuses.add("Two")
+    self.author("Alpha", "2", "1 2" + ENTER, ENTER, "y", ENTER)
+    self.assertShown("Two (the recycle bin is full)")
+    self.assertEqual(["One Chapters 1-2", "Two"], names(ALPHA))
+
+
+class EditMergedTest(TerminalTest):
+  def setUp(self):
+    super().setUp()
+    self.book = make_manga("Alpha", BOOK, 6, (1, 3, 5), meta={"id": 1, "ids": [1, 2, 3]})
+    make_manga("Alpha", "New", 3, meta={"id": 9})
+
+  def test_add(self):
+    make_manga("Alpha", "Other Chapters 1-2", 2, (1, 2))
+    (ALPHA / "Zero").mkdir()
+    self.author("Alpha", "3", "1", "1" + ENTER, "1 2 3" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("Already merged folders", "no images, adds no chapter", "Chapters 5-6", "6 pages -> 11 pages", "4 gallery ids")
+    book = ALPHA / "Book Chapters 1-6"
+    self.assertEqual([book.name], names(ALPHA))
+    pages = content(book)
+    self.assertEqual(["New/1", "Other Chapters 1-2/1", "Other Chapters 1-2/2"],
+                     [pages[n] for n in ("007-chapter4.png", "010-chapter5.png", "011-chapter6.png")])
+    self.assertEqual([1, 2, 3, 9], meta_of(book)["ids"])
+
+  def test_insert(self):
+    self.author("Alpha", "3", "2", "1" + ENTER, "x" + ENTER, "5" + ENTER, "2" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("Enter a chapter from 1 to 4.", "become 3-4", "pages 003-006 become 006-009", "3 pages inserted as chapter 2.")
+    self.assertEqual({
+        "001-chapter1.png": BOOK + "/1", "002.png": BOOK + "/2", "003-chapter2.png": "New/1", "004.png": "New/2", "005.png": "New/3",
+        "006-chapter3.png": BOOK + "/3", "007.png": BOOK + "/4", "008-chapter4.png": BOOK + "/5", "009.png": BOOK + "/6",
+    }, content(ALPHA / "Book Chapters 1-4"))
+
+  def test_insert_two_at_the_end(self):
+    make_manga("Alpha", "Newer", 1)
+    self.author("Alpha", "3", "2", "1" + ENTER, "4" + ENTER, "1 2" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("No pages after it, nothing to shift.", "inserted as chapters 4-5")
+    self.assertIn("010-chapter5.png", names(ALPHA / "Book Chapters 1-5"))
+
+  def test_update(self):
+    self.author("Alpha", "3", "3", "1" + ENTER, "4" + ENTER, "2" + ENTER, "1 1" + ENTER, "1" + ENTER, "y", ENTER, ESC)
+    self.assertShown("Enter a chapter from 1 to 3.", "Enter exactly one number.", "chapter 2: pages 003-004", "pages 005-006 become 006-007",
+                     "Chapter 2 replaced: 2 pages -> 3 pages.")
+    pages = content(self.book)
+    self.assertEqual(("New/1", BOOK + "/5"), (pages["003-chapter2.png"], pages["006-chapter3.png"]))
+    self.assertEqual([".replaced_pages_3-4", "New"], names(TRASH))
+
+  def test_update_same_length_and_empty(self):
+    shutil.rmtree(ALPHA / "New")
+    make_manga("Alpha", "New", 2)
+    (ALPHA / "Nothing").mkdir()
+    self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, "2" + ENTER, ENTER, ESC)
+    self.assertShown("No image files found in Nothing.")
+    self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, "1" + ENTER, "y", ENTER, ESC)
+    self.assertShown("Same length, nothing to shift.")
+
+  def test_cancel_everywhere(self):
+    before = snapshot()
+    for keys in (("1", ESC), ("1", "1" + ENTER, ESC), ("1", "1" + ENTER, "1" + ENTER, ENTER, "n", ENTER),
+                 ("2", ESC), ("2", "1" + ENTER, ESC), ("2", "1" + ENTER, "1" + ENTER, ESC), ("2", "1" + ENTER, "1" + ENTER, "1" + ENTER, ENTER, ESC, ENTER),
+                 ("3", ESC), ("3", "1" + ENTER, ESC), ("3", "1" + ENTER, "1" + ENTER, ESC), ("3", "1" + ENTER, "1" + ENTER, "1" + ENTER, "n", ENTER)):
+      self.author("Alpha", "3", *keys, ESC)
+    self.assertEqual(before, snapshot())
+
+  def test_undo(self):
+    before = snapshot()
+    for keys, target in ((("1", "1" + ENTER, "1" + ENTER, ENTER, "y"), "008.png"),
+                         (("2", "1" + ENTER, "2" + ENTER, "1" + ENTER, ENTER, "y"), "008-chapter4.png"),
+                         (("3", "1" + ENTER, "2" + ENTER, "1" + ENTER, "y"), "004.png")):
+      with rename_fails_at(target):
+        self.author("Alpha", "3", *keys, ENTER, ESC)
+      self.assertShown("Failed: the file is in use", "Everything was rolled back. Nothing was changed.")
+      self.assertEqual(before, snapshot(), target)
+
+  def test_leftover_folder(self):
+    (self.book / ".splice_staging").mkdir()
+    self.author("Alpha", "3", "1", "1" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("Leftover folder from an earlier run")
+
+  def test_missing_marker(self):
+    (self.book / "003-chapter2.png").rename(self.book / "003.png")
+    self.author("Alpha", "3", "2", "1" + ENTER, "2" + ENTER, "4" + ENTER, ESC, ESC)
+    self.assertShown("Chapter 2 has no marker", "no marker")
+    self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, ESC, ESC)
+    self.assertShown("Chapter 2 has no marker")
+
+  def test_needs_folders(self):
+    shutil.rmtree(ALPHA / "New")
+    self.author("Alpha", "3", "1", ENTER, "2", ENTER, "3", ENTER, ESC)
+    self.assertShown("You need a merged folder")
+
+  def test_folder_cannot_be_renamed(self):
+    with rename_fails_at("Book Chapters 1-4"):
+      self.author("Alpha", "3", "1", "1" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("Could not rename the merged folder (the file is in use)")
+    self.assertEqual(9, len(content(self.book)))
+    make_manga("Alpha", "New", 1)
+    (ALPHA / "Book Chapters 1-5").mkdir()
+    self.author("Alpha", "3", "1", "1" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("The folder will not be renamed")
+
+  def test_thousand_pages(self):
+    big = make_manga("Alpha", "Big Chapters 1-1", 999, (1,))
+    self.author("Alpha", "3", "1", "1" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("all 999 existing pages are renamed to 4 digits")
+    self.assertFalse(big.exists())
+    pages = content(ALPHA / "Big Chapters 1-2")
+    self.assertEqual(("Big Chapters 1-1/1", "New/1"), (pages["0001-chapter1.png"], pages["1000-chapter2.png"]))
+
+
+class MarkerTest(TerminalTest):
+  def test_move_and_set(self):
+    book = make_manga("Alpha", BOOK, 6, (1, 3, 5))
+    self.author("Alpha", "4", "1" + ENTER, "9" + ENTER, "2" + ENTER, "x" + ENTER, "99" + ENTER, "5" + ENTER, "1" + ENTER, "4" + ENTER, "y",
+                "2" + ENTER, "4" + ENTER, ENTER, "2" + ENTER, "3" + ENTER, "n", "2" + ENTER, ESC, ESC)
+    self.assertShown("Enter a chapter from 1 to 3.", "Enter a page number.", "Page 99 does not exist", "must start before it", "must start after it",
+                     "Chapter 2 already starts at page 4")
+    self.assertEqual(["001-chapter1.png", "002.png", "003.png", "004-chapter2.png", "005-chapter3.png", "006.png"], names(book))
+
+  def test_first_marker(self):
+    plain = make_manga("Alpha", "Plain", 2)
+    self.author("Alpha", "4", "1" + ENTER, "1" + ENTER, "1" + ENTER, "y", ESC)
+    self.assertEqual(["001-chapter1.png", "002.png"], names(plain))
+
+  def test_undo_and_nothing(self):
+    (ALPHA / "Empty").mkdir(parents=True)
+    self.author("Alpha", "4", ENTER)
+    self.assertShown("No folder with numbered pages")
+    make_manga("Alpha", BOOK, 6, (1, 3, 5))
+    before = snapshot()
+    with rename_fails_at("004-chapter2.png"):
+      self.author("Alpha", "4", "1" + ENTER, "2" + ENTER, "4" + ENTER, "y", ENTER, ESC)
+    self.assertShown("Failed: the file is in use", "Everything was rolled back.")
+    self.assertEqual(before, snapshot())
+    self.author("Alpha", "4", ESC)
+
+
+class DeletePagesTest(TerminalTest):
+  def test_delete(self):
+    book = make_manga("Alpha", BOOK, 6, (1, 3, 5))
+    self.author("Alpha", "5", "1" + ENTER, "3" + ENTER, "5-6 3" + ENTER, ENTER, "y", "y", "y", ENTER)
+    self.assertShown("[chapter 2 marker]", "Already added, skipped: 3", "WARNING 3/3", "Removed 3 image file(s)", "3 numbered page image(s) remain")
+    self.assertEqual({"001-chapter1.png": BOOK + "/1", "002.png": BOOK + "/2", "003-chapter2.png": BOOK + "/4"}, content(book))
+    self.assertEqual([".delete_pages_staging"], names(TRASH))
+
+  def test_cancel(self):
+    make_manga("Alpha", "Plain", 3)
+    before = snapshot()
+    for keys in ((ESC,), ("1" + ENTER, ESC), ("1" + ENTER, "1" + ENTER, ENTER, "n", ENTER),
+                 ("1" + ENTER, "1" + ENTER, ENTER, "y", "n", ENTER), ("1" + ENTER, "1" + ENTER, ENTER, "y", "y", ESC, ENTER)):
+      self.author("Alpha", "5", *keys)
+    self.assertEqual(before, snapshot())
+
+  def test_undo_and_problems(self):
+    plain = make_manga("Alpha", "Plain", 4)
+    pick = ("5", "1" + ENTER, "1" + ENTER, ENTER, "y", "y", "y", ENTER)
+    before = snapshot()
+    with rename_fails_at("002.png"):
+      self.author("Alpha", *pick)
+    self.assertShown("Deletion/renumbering failed: the file is in use")
+    self.assertEqual(before, snapshot())
+    (plain / "002.jpg").write_bytes(b"x")
+    self.author("Alpha", *pick)
+    self.assertShown("appear more than once with different extensions: 2")
+    (plain / "002.jpg").unlink()
+    trash_refuses.add(".delete_pages_staging")
+    self.author("Alpha", *pick)
+    self.assertShown("could not be sent to the recycle bin", "still in the hidden folder")
+    self.author("Alpha", *pick)
+    self.assertShown("already exists. Check it before running this again.")
+
+  def test_no_pages(self):
+    (ALPHA / "Empty").mkdir(parents=True)
+    self.author("Alpha", "5", ENTER)
+    self.assertShown("No folders with numbered page images were found.")

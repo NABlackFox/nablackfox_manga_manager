@@ -1,0 +1,331 @@
+"""Every address of the web side: looking, the reader's + Chapter, the Edit page and the Admin page."""
+import http.client
+import json
+import os
+from unittest import mock
+
+from tests.support import (
+    DOWNLOADS, LIBRARY, TRASH, WebTest, content, make_manga, make_zip, manga, meta_of, names, picture, rename_fails_at,
+    snapshot, trash_refuses,
+)
+
+ALPHA = LIBRARY / "Alpha"
+BOOK = "Book Chapters 1-3"
+META = {
+    "id": 5, "title": {"english": "The Book", "japanese": "本"}, "upload_date": 1632817586, "num_favorites": 1200, "num_pages": 99,
+    "scanlator": "", "tags": [{"id": 1, "type": "tag", "name": "glasses"}, "loose", {"type": "tag", "name": "Glasses"}, 7],
+}
+
+
+class LookingTest(WebTest):
+  def setUp(self):
+    super().setUp()
+    self.folder = make_manga("Alpha", "Book", 3, (1, 3), meta=META)
+
+  def test_library_and_author(self):
+    (ALPHA / "face.png").write_bytes(picture("face"))
+    (ALPHA / "Empty").mkdir()
+    make_zip(ALPHA, "a.zip")
+    (LIBRARY / "beta").mkdir()
+    self.assertEqual([{"name": "Alpha", "count": 2, "thumb": True}, {"name": "beta", "count": 0, "thumb": False}], self.ok("/api/library"))
+    author = self.ok("/api/author?a=Alpha")
+    self.assertEqual(("Alpha", 1, ["Book"]), (author["name"], author["zips"], [m["name"] for m in author["manga"]]))
+    book = author["manga"][0]
+    self.assertEqual((3, {"id": 5, "title": "The Book", "japanese": "本", "uploaded": 1632817586, "favorites": 1200,
+                          "tags": ["tag:glasses", "tag:loose"]}), (book["pages"], book["meta"]))
+    self.assertEqual(f"{self.folder.stat().st_mtime_ns:x}", book["v"])
+
+  def test_manga(self):
+    answer = self.ok("/api/manga" + manga("Alpha", "Book"))
+    self.assertEqual(("Alpha", "Book", 99, "The Book"), (answer["author"], answer["title"], answer["meta"]["pages"], answer["meta"]["title"]))
+    self.assertEqual([{"chapter": 1, "w": 6, "h": 9}, {"chapter": None, "w": 6, "h": 9}, {"chapter": 2, "w": 6, "h": 9}], answer["pages"])
+    (self.folder / "003-chapter2.png").unlink()
+    again = self.ok("/api/manga" + manga("Alpha", "Book"))
+    self.assertNotEqual(answer["version"], again["version"])
+    self.assertEqual(2, len(again["pages"]))
+
+  def test_strange_meta(self):
+    for raw, expected in (("[]", None), ("{", None), ('{"x": 1}', None), ('{"ids": [3, 4, true, -1, 3], "title": "T"}', {"id": 3, "ids": [3, 4], "title": "T", "english": "T", "tags": None}),
+                          ('{"id": 7.0}', {"id": 7})):
+      (self.folder / "meta.json").write_text(raw, encoding="utf-8")
+      os.utime(self.folder / "meta.json", ns=(1, abs(hash(raw)) % 10 ** 15))
+      got = self.ok("/api/manga" + manga("Alpha", "Book"))["meta"]
+      self.assertEqual(None if expected is None else {k: v for k, v in expected.items() if v is not None}, got, raw)
+
+  def test_pictures(self):
+    book = manga("Alpha", "Book")
+    self.assertEqual(picture("Book/2"), self.ok("/img" + book + "&i=1"))
+    for path in ("/pthumb" + book + "&i=2", "/thumb" + book):
+      self.assertTrue(self.ok(path).startswith(b"\xff\xd8"), path)
+    for path in ("/img" + book + "&i=3", "/img" + book + "&i=-1", "/img" + book + "&i=x", "/pthumb" + book + "&i=9", "/thumb?a=Alpha",
+                 "/thumb?a=Nobody", "/thumb" + manga("Alpha", "Nothing"), "/img" + manga("..", "Book") + "&i=0"):
+      self.refused(404, path, says="Not found")
+    (ALPHA / "face.png").write_bytes(picture("face"))
+    self.assertTrue(self.ok("/thumb?a=Alpha").startswith(b"\xff\xd8"))
+
+  def test_pages_and_files(self):
+    for path, text in (("/", "library.js"), ("/author?a=Alpha", "library.js"), ("/manga", "manga.js"), ("/read", "reader.js"),
+                       ("/admin", "admin.js"), ("/edit", "edit.js")):
+      page = self.ok(path).decode()
+      self.assertIn(text, page)
+      self.assertNotIn("{{>", page)
+      for part in page.split('"/static/')[1:]:
+        self.assertTrue(self.ok("/static/" + part.split('"')[0]), part[:40])
+    for path in ("/nothing", "/static/js/nothing.js", "/static/../server.py", "/static/..%2f..%2fserver.py", "/api/nothing", "/api/author?a=Nobody",
+                 "/api/author", "/api/manga" + manga("Alpha", "Nothing")):
+      self.refused(404, path, says="Not found")
+
+  def test_who_may_ask(self):
+    for headers, status in (({"Host": "evil.example"}, 403), ({"Origin": "http://evil.example"}, 403), ({"Origin": self.url}, 200)):
+      self.assertEqual(status, self.ask("/api/library", headers=headers)[0], headers)
+      self.assertEqual(status, self.ask("/api/job/stop", {}, headers)[0], headers)
+    self.assertEqual(415, self.ask("/api/job/stop", {}, {"Content-Type": "text/plain"})[0])
+    self.refused(404, "/api/nothing", {}, "Not found")
+    self.refused(400, "/api/job/stop", b"[1]", "Expected a JSON object.")
+    self.refused(400, "/api/job/stop", b"{", "Bad request.")
+    connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+    connection.request("POST", "/api/job/stop", headers={"Content-Type": "application/json", "Content-Length": str(2 ** 30)})
+    self.assertEqual({"error": "The request is too big."}, json.loads(connection.getresponse().read()))
+    connection.close()
+
+
+class ChangingTest(WebTest):
+  def test_delete_manga(self):
+    make_manga("Alpha", "Book", 1)
+    self.refused(404, "/api/manga/delete" + manga("Alpha", "Nothing"), {}, "That manga no longer exists.")
+    trash_refuses.add("Book")
+    self.refused(500, "/api/manga/delete" + manga("Alpha", "Book"), {}, "Could not move it to the recycle bin: the recycle bin is full")
+    trash_refuses.clear()
+    self.assertEqual({"deleted": "Book"}, self.ok("/api/manga/delete" + manga("Alpha", "Book"), {}))
+    self.assertEqual(["Book"], names(TRASH))
+
+  def test_merge(self):
+    make_manga("Alpha", "One", 2, meta={"id": 1})
+    make_manga("Alpha", "Two", 1)
+    (ALPHA / "None 1").mkdir()
+    (ALPHA / "None 2").mkdir()
+    before = snapshot()
+    for wanted, says in ((None, "at least two"), (["One"], "at least two"), (["One", "One"], "only be selected once"), (["One", ".."], "Invalid"),
+                         (["One", 3], "Invalid"), (["One", "Gone"], "no longer exist"), (["None 1", "None 2"], "No image files")):
+      self.refused(400, "/api/merge/plan?a=Alpha", {"names": wanted}, says)
+      self.refused(400, "/api/merge/run?a=Alpha", {"names": wanted}, says)
+    self.refused(404, "/api/merge/plan?a=Nobody", {"names": ["One", "Two"]}, "That author folder no longer exists.")
+    self.assertEqual({"order": [{"name": "Two", "pages": 1, "chapters": 1}, {"name": "One", "pages": 2, "chapters": 1}],
+                      "chapters": 2, "output_name": "Two Chapters 1-2", "pages": 3}, self.ok("/api/merge/plan?a=Alpha", {"names": ["Two", "One"]}))
+    self.assertEqual(before, snapshot())
+    trash_refuses.add("One")
+    self.assertEqual({"output_name": "Two Chapters 1-2", "pages": 3, "chapters": 2, "gallery_ids": 1, "recycled": ["Two"],
+                      "recycle_errors": [{"name": "One", "error": "the recycle bin is full"}]}, self.ok("/api/merge/run?a=Alpha", {"names": ["Two", "One"]}))
+
+  def test_merge_copy_fails(self):
+    make_manga("Alpha", "One", 2)
+    make_manga("Alpha", "Two", 1)
+    with mock.patch("shutil.copy2", side_effect=OSError("disk full")):
+      self.refused(400, "/api/merge/run?a=Alpha", {"names": ["One", "Two"]},
+                   "Copy failed: disk full. The source folders were not touched. The half-made folder was moved to the recycle bin.")
+    self.assertEqual(["One", "Two"], names(ALPHA))
+
+  def test_one_change_at_a_time(self):
+    make_manga("Alpha", "Book", 1)
+    with self.server.jobs.change():
+      self.refused(409, "/api/manga/delete" + manga("Alpha", "Book"), {}, "Something else is still running.")
+      self.refused(409, "/api/admin/convert", {}, "Something else is still running.")
+
+
+class NewChapterTest(WebTest):
+  """The reader's + Chapter button."""
+
+  def plan_and_mark(self, name, index):
+    path = manga("Alpha", name)
+    plan = self.ok("/api/chapter/plan" + path, {"index": index})
+    self.assertEqual(plan, self.ok("/api/chapter/mark" + path, {"index": index}))
+    return plan
+
+  def test_first_markers(self):
+    make_manga("Alpha", "A", 3)
+    self.assertEqual({"lines": ["Page 1 becomes Chapter 1", "Page 3 becomes Chapter 2"], "inside": False}, self.plan_and_mark("A", 2))
+    self.assertEqual(["001-chapter1.png", "002.png", "003-chapter2.png"], names(ALPHA / "A"))
+    make_manga("Alpha", "B", 2)
+    self.assertEqual(["Page 1 becomes Chapter 1"], self.plan_and_mark("B", 0)["lines"])
+
+  def test_inside(self):
+    make_manga("Alpha", BOOK, 6, (1, 3, 5))
+    self.assertEqual({"lines": ["Page 2 is inside Chapter 1; the new chapter goes right after it", "Page 2 becomes Chapter 2",
+                                "Chapters 2-3 become Chapters 3-4"], "inside": True}, self.plan_and_mark(BOOK, 1))
+    self.assertEqual(["001-chapter1.png", "002-chapter2.png", "003-chapter3.png", "004.png", "005-chapter4.png", "006.png"], names(ALPHA / BOOK))
+    self.assertEqual(["Page 6 becomes Chapter 5"], self.plan_and_mark(BOOK, 5)["lines"])
+
+  def test_refused(self):
+    folder = make_manga("Alpha", "A", 4, (2,))
+    (folder / "cover.png").write_bytes(picture("cover"))
+    (folder / "004.jpg").write_bytes(picture("twice"))
+    (folder / "002-chapter1.png").rename(folder / "002-chapter1.png")
+    before = snapshot()
+    for index, says in ((99, "That page does not exist."), (1, "Chapter 1 already starts on this page."), (0, "A page before the first chapter"),
+                        (3, "exists more than once"), (5, "is not numbered")):
+      self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": index}, says)
+    self.refused(400, "/api/chapter/plan" + manga("Alpha", "A"), {}, "Bad request.")
+    with rename_fails_at("003-chapter2.png"):
+      self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": 2}, "Could not rename the pages (the file is in use). Nothing was changed.")
+    self.assertEqual(before, snapshot())
+
+
+class EditTest(WebTest):
+  def setUp(self):
+    super().setUp()
+    self.book = make_manga("Alpha", BOOK, 6, (1, 3, 5), meta={"id": 1})
+    make_manga("Alpha", "New", 3, meta={"id": 9})
+    make_manga("Alpha", "Other Chapters 1-2", 2, (1, 2))
+    self.at = manga("Alpha", BOOK)
+
+  def send(self, path, name=BOOK, **data):
+    at = manga("Alpha", name)
+    return self.ok("/api/edit/" + path + at, {"version": self.ok("/api/edit" + at)["version"], **data})
+
+  def refuse(self, status, says, path, **data):
+    before = snapshot()
+    self.refused(status, "/api/edit/" + path + self.at, {"version": self.ok("/api/edit" + self.at)["version"], **data}, says)
+    self.assertEqual(before, snapshot())
+
+  def test_view(self):
+    view = self.ok("/api/edit" + self.at)
+    self.assertEqual((BOOK, True, [{"chapter": 1, "starts": [1]}, {"chapter": 2, "starts": [3]}, {"chapter": 3, "starts": [5]}]),
+                     (view["title"], view["merged"], view["chapters"]))
+    self.assertEqual({"name": "003-chapter2.png", "number": 3, "chapter": 2}, view["pages"][2])
+    self.assertEqual([{"name": "New", "pages": 3, "merged": False}, {"name": "Other Chapters 1-2", "pages": 2, "merged": True}], view["others"])
+    plain = self.ok("/api/edit" + manga("Alpha", "New"))
+    self.assertEqual((False, [], [{"chapter": 1, "starts": []}]), (plain["merged"], plain["others"], plain["chapters"]))
+    self.refused(404, "/api/edit" + manga("Alpha", "Gone"), says="That manga no longer exists.")
+
+  def test_changed_meanwhile(self):
+    for path in ("marker/plan", "marker/run", "chapters/plan", "chapters/run", "delete/plan", "delete/run"):
+      self.refused(409, "/api/edit/" + path + self.at, {"version": "old"}, "Reload the page and try again.")
+
+  def test_marker(self):
+    renames = {"renames": [["003-chapter2.png", "003.png"], ["004.png", "004-chapter2.png"]]}
+    self.assertEqual(renames, self.send("marker/plan", chapter=2, start=4))
+    self.assertEqual(renames, self.send("marker/run", chapter=2, start=4))
+    self.assertIn("004-chapter2.png", names(self.book))
+    for data, status, says in (({}, 400, "Choose a chapter."), ({"chapter": 1}, 400, "Enter a page number."), ({"chapter": 9, "start": 1}, 400, "does not exist"),
+                               ({"chapter": 2, "start": 4}, 409, "already starts"), ({"chapter": 2, "start": 99}, 409, "does not exist"),
+                               ({"chapter": True, "start": 1}, 400, "Choose a chapter.")):
+      self.refuse(status, says, "marker/run", **data)
+    with rename_fails_at("003-chapter2.png"):
+      self.refuse(500, "Could not rename the pages (the file is in use). Everything was rolled back.", "marker/run", chapter=2, start=3)
+
+  def test_add(self):
+    data = {"action": "add", "names": ["New", "Other Chapters 1-2"]}
+    self.assertEqual({"lines": ["Chapter 4: New (3 pages, as pages 7-9)", "Chapters 5-6: Other Chapters 1-2 (2 pages, as pages 10-11)",
+                                "6 pages become 11 pages in total"], "name": "Book Chapters 1-6", "keeps_name": False,
+                      "recycled": ["New", "Other Chapters 1-2"]}, self.send("chapters/plan", **data))
+    self.assertEqual({"name": "Book Chapters 1-6", "warning": ""}, self.send("chapters/run", **data))
+    self.assertEqual([1, 9], meta_of(ALPHA / "Book Chapters 1-6")["ids"])
+
+  def test_insert(self):
+    data = {"action": "insert", "names": ["New"], "chapter": 2}
+    self.assertEqual(["Chapter 2: New (3 pages, as pages 3-5)", "Chapters 2-3 become chapters 3-4", "Pages 3-6 become pages 6-9",
+                      "6 pages become 9 pages in total"], self.send("chapters/plan", **data)["lines"])
+    with rename_fails_at("009.png"):
+      self.refuse(500, "the file is in use Everything was rolled back. Nothing was changed.", "chapters/run", **data)
+    trash_refuses.add("New")
+    with rename_fails_at("Book Chapters 1-4"):
+      self.assertEqual({"name": BOOK, "warning": "New could not be moved to the recycle bin (the recycle bin is full). "
+                        "The manga folder could not be renamed (the file is in use)."}, self.send("chapters/run", **data))
+    self.assertEqual("New/1", content(self.book)["003-chapter2.png"])
+
+  def test_replace(self):
+    data = {"action": "replace", "names": ["New"], "chapter": 2}
+    (self.book / "cover.png").write_bytes(picture("cover"))
+    self.assertEqual({"lines": ["Chapter 2: pages 3-4 (2 pages) are taken out", "Chapter 2: New (3 pages, as pages 3-5)", "Pages 5-6 become pages 6-7",
+                                "1 image(s) with names that are not numbers stay as they are", "6 pages become 7 pages in total"],
+                      "name": None, "keeps_name": True, "recycled": ["New"]}, self.send("chapters/plan", **data))
+    self.assertEqual({"name": BOOK, "warning": ""}, self.send("chapters/run", **data))
+
+  def test_chapters_refused(self):
+    (ALPHA / "Empty").mkdir()
+    for status, says, data in ((400, "Select at least one folder", {"action": "add"}), (400, "only be selected once", {"action": "add", "names": ["New", "New"]}),
+                               (409, "This folder no longer exists: Gone", {"action": "add", "names": ["Gone"]}), (400, "No image files", {"action": "add", "names": ["Empty"]}),
+                               (400, "Choose what to do.", {"names": ["New"]}), (409, "Enter a chapter from 1 to 4.", {"action": "insert", "names": ["New"], "chapter": 5}),
+                               (409, "Enter a chapter from 1 to 3.", {"action": "replace", "names": ["New"], "chapter": "x"}),
+                               (400, "Choose exactly one folder", {"action": "replace", "names": ["New", "Other Chapters 1-2"], "chapter": 1})):
+      self.refuse(status, says, "chapters/run", **data)
+    self.at = manga("Alpha", "New")
+    self.refuse(400, "Only a merged manga", "chapters/run", action="add", names=["Empty"])
+
+  def test_delete_pages(self):
+    self.assertEqual({"remaining": 3, "gone": [2]}, self.send("delete/plan", numbers=[3, 4, 5]))
+    for status, says, numbers in ((400, "Select at least one page.", []), (400, "Invalid page number.", ["1"]), (409, "There is no page 9", [9]),
+                                  (400, "These are all the pages.", [1, 2, 3, 4, 5, 6])):
+      self.refuse(status, says, "delete/run", numbers=numbers)
+    with rename_fails_at("003-chapter3.png"):
+      self.refuse(500, "Deleting failed: the file is in use. The old file names were put back", "delete/run", numbers=[3, 4, 5])
+    self.assertEqual({"deleted": 3, "remaining": 3, "warning": ""}, self.send("delete/run", numbers=[3, 4, 5]))
+    self.assertEqual({"001-chapter1.png": BOOK + "/1", "002.png": BOOK + "/2", "003-chapter3.png": BOOK + "/6"}, content(self.book))
+    trash_refuses.add(".delete_pages_staging")
+    self.assertIn("hidden folder .delete_pages_staging", self.send("delete/run", numbers=[1])["warning"])
+
+
+class AdminTest(WebTest):
+  A, CODE, AB = "nhentai-1 - [Alpha] a.zip", "nhentai-2.zip", "nhentai-3 - [Circle (Bee)] c.zip"
+
+  def setUp(self):
+    super().setUp()
+    make_manga("Alpha", "Book", 1)
+    for name in (self.A, self.CODE, self.AB):
+      make_zip(DOWNLOADS, name)
+
+  def test_downloads(self):
+    (ALPHA / self.A).write_bytes(b"old")
+    answer = self.ok("/api/admin/downloads")
+    self.assertEqual((str(DOWNLOADS), ["Alpha"]), (answer["source"], answer["authors"]))
+    self.assertEqual([(self.A, "Alpha", True, ["Alpha"]), (self.CODE, None, False, []), (self.AB, None, False, ["Circle", "Bee"])],
+                     [(z["name"], z["author"], z["clash"], z["names"]) for z in answer["zips"]])
+
+  def test_new_author(self):
+    self.assertEqual({"created": "My Name", "zips": [self.AB]}, self.ok("/api/admin/author", {"zip": self.AB, "name": " My Name "}))
+    for status, says, data in ((400, "Give the folder a name.", {}), (400, "cannot be empty", {"zip": self.AB, "name": " "}),
+                               (400, "cannot be used", {"zip": self.AB, "name": "a/b"}), (409, "already exists: Alpha", {"zip": self.AB, "name": "alpha!"}),
+                               (409, "not in the download folder any more", {"zip": "gone.zip", "name": "X"})):
+      self.refused(status, "/api/admin/author", data, says)
+    self.assertEqual(["Alpha", "My Name"], names(LIBRARY))
+
+  def test_grab(self):
+    for status, says, moves in ((400, "Select at least one zip.", []), (409, "not in the download folder", [{"zip": "x.zip", "author": "Alpha"}]),
+                                (409, "There is no author folder", [{"zip": self.A, "author": "Nobody"}])):
+      self.refused(status, "/api/admin/grab", {"moves": moves}, says)
+    make_zip(DOWNLOADS, "nhentai-4.zip", extra="run.exe")
+    (ALPHA / self.CODE[:-4]).mkdir()
+    (ALPHA / self.AB).write_bytes(b"old")
+    self.ok("/api/admin/grab", {"moves": [{"zip": name, "author": "Alpha"} for name in (self.A, self.CODE, self.AB, "nhentai-4.zip")]})
+    job = self.job()
+    self.assertEqual(("grab", "Moved 3, unzipped 1, could not move 1. Moved zips that were not unzipped stay in the author folder."), (job["kind"], job["summary"]))
+    self.assertEqual(["ok", "ok", "bad", "ok", "ok", "warn", "bad"], [kind for kind, _text in job["lines"]])
+    self.assertEqual([self.AB], names(DOWNLOADS))
+
+  def test_unzip(self):
+    make_zip(ALPHA, "a.zip")
+    make_zip(ALPHA, "b.zip", extra="run.exe")
+    make_zip(ALPHA, "c.zip")
+    (ALPHA / "c").mkdir()
+    waiting = self.ok("/api/admin/waiting")["authors"]
+    self.assertEqual([("Alpha", ["a.zip", "b.zip"], 1)], [(a["author"], [z["name"] for z in a["zips"]], a["already"]) for a in waiting])
+    self.refused(400, "/api/admin/unzip", {}, "Select at least one zip.")
+    self.refused(409, "/api/admin/unzip", {"zips": [{"author": "Alpha", "zip": "c.zip"}]}, "This zip is not waiting any more: c.zip")
+    self.ok("/api/admin/unzip", {"zips": [{"author": "Alpha", "zip": name} for name in ("a.zip", "b.zip")]})
+    self.assertEqual("Unzipped 1 of 2. The others were kept as they are.", self.job()["summary"])
+    self.assertEqual(["001.png", "002.png"], names(ALPHA / "a"))
+
+  def test_convert(self):
+    (ALPHA / "Book" / "x.png").write_bytes(b"broken")
+    make_manga("Alpha", "Good", 2)
+    (ALPHA / "face.png").write_bytes(picture("face"))
+    self.ok("/api/admin/convert", {})
+    job = self.job()
+    self.assertEqual("4 images converted, 1 renamed, 0 skipped, 1 failed. 1 folders changed, 0 had nothing to do.", job["summary"])
+    self.assertEqual(["ok", "warn", "bad", "ok"], [kind for kind, _text in job["lines"]])
+    self.assertEqual(["001.webp", "002.webp"], names(ALPHA / "Good"))
+
+  def test_no_downloads_folder(self):
+    DOWNLOADS.rename(DOWNLOADS.with_name("away"))
+    self.refused(404, "/api/admin/downloads", says="The download folder cannot be read")
+    DOWNLOADS.with_name("away").rename(DOWNLOADS)

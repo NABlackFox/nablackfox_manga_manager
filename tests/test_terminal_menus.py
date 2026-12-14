@@ -1,0 +1,66 @@
+"""Starting the program, choosing an author, and moving between the menus."""
+import webbrowser
+from unittest import mock
+
+from tests.support import CTRL_R, ENTER, ESC, LIBRARY, TerminalTest, main, make_manga, make_zip
+
+
+class StartTest(TerminalTest):
+  def start(self, *arguments):
+    def run():
+      with mock.patch("sys.argv", ["main.py", *arguments]):
+        main.main()
+    return run
+
+  def test_start_menu(self):
+    make_manga("Alpha", "Book", 1)
+    self.type("x2", ESC, ESC, start=self.start())          # x does nothing, 2 = manager, Esc, Esc
+    self.assertShown("What do you want to do?", "Authors", "Goodbye!")
+
+  def test_arguments(self):
+    make_manga("Alpha", "Book", 1)
+    for word in ("manage", "-m", "--manager"):
+      self.type(ESC, start=self.start(word))
+      self.assertShown("Authors", "Goodbye!")
+    for arguments, code, text in ((("-h",), 0, "Usage:"), (("download",), 0, "separate program"),
+                                  (("what",), 2, "Unknown argument: what"), (("read", "now"), 2, "Unknown argument: read now")):
+      with self.assertRaises(SystemExit) as stop:
+        self.type(start=self.start(*arguments))
+      self.assertEqual(code, stop.exception.code, text)
+
+  def test_read_mode(self):
+    make_manga("Alpha", "Book", 1)
+    with mock.patch.object(webbrowser, "open", return_value=True) as opened:
+      self.type(ENTER, start=self.start("read"))
+      self.assertShown("Read mode", "http://127.0.0.1:")
+      self.type("read" + ENTER, ENTER, ESC)
+    self.assertEqual(2, opened.call_count)
+    with mock.patch.object(webbrowser, "open", return_value=False):
+      self.type("1", ENTER, ESC, start=self.start())
+      self.assertShown("Could not open the browser automatically")
+
+
+class ManagerTest(TerminalTest):
+  def test_author_list(self):
+    for name in ("Alpha", "beta", "9 Lives", "Écu"):
+      make_manga(name, "Book", 1)
+    (LIBRARY / ".hidden").mkdir()
+    self.type("nobody" + ENTER, ENTER, '"ALPHA"' + ENTER, ESC, ESC)
+    self.assertShown("Authors", 'No author folder named "nobody"', "Author:", "Book/")
+    self.assertNotIn(".hidden", self.shown)
+
+  def test_author_menu(self):
+    make_manga("Alpha", "Book", 1)
+    make_zip(LIBRARY / "Alpha", "b.zip")
+    (LIBRARY / "Alpha" / "note.txt").write_text("x")
+    self.author("Alpha", CTRL_R, "3", ESC)
+    self.assertShown("1 folders, 1 zips", "b.zip", "note.txt", "Refreshed.", "Unzip manga", "Delete pages", "Add Missing Chapter")
+
+  def test_admin_menu(self):
+    make_manga("Alpha", "Book", 1)
+    self.admin()
+    self.assertShown("Admin menu", "Grab zip file (manual mode)", "Convert images to WebP")
+
+  def test_empty_library(self):
+    self.type()
+    self.assertShown("No author folders found")
