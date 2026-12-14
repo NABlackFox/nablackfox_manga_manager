@@ -49,24 +49,23 @@ def merged_chapter_count(folder):
 def list_merged_folders(folders):
   return [f for f in folders if merged_chapter_count(f)]
 
-def chapter_count(merged_folder, info):
-  """How many chapters the merged folder holds so far."""
-  count = merged_chapter_count(merged_folder)
-  if count:
-    return count
-  chapters = [parse_page(f)[1] for _, f in info.existing]
-  return max((c for c in chapters if c), default=0)
+def chapter_count(folder, markers):
+  """How many chapters a folder holds: the X in its name or its highest marker, whichever is higher.
 
-def build_updated_folder(merged_folder, added_chapters):
-  """Return the folder path with 'Chapters 1-X' raised by added_chapters.
+  The name can be behind (the reader adds markers without renaming the folder) and the markers can be
+  behind (a chapter that has no marker), so neither is enough alone.
+  """
+  return max(merged_chapter_count(folder) or 0, max(markers, default=0))
+
+def build_updated_folder(merged_folder, chapter_total):
+  """Return the folder path with its 'Chapters 1-X' ending changed to chapter_total.
 
   None when the name has no 'Chapters 1-X' ending or the new name is taken.
   """
-  match = re.search(r"^(.*Chapters\s+1-)(\d+)\s*$", merged_folder.name)
+  match = re.search(r"^(.*Chapters\s+1-)\d+\s*$", merged_folder.name)
   if not match:
     return None
-  prefix, count = match.groups()
-  new_folder = merged_folder.with_name(f"{prefix}{int(count) + added_chapters}")
+  new_folder = merged_folder.with_name(f"{match.group(1)}{chapter_total}")
   return None if new_folder.exists() else new_folder
 
 def has_numbered_pages(folder):
@@ -76,10 +75,8 @@ def has_numbered_pages(folder):
 def marker_chapter_count(folder, markers):
   """How many chapters 'Edit chapter marker' offers for a folder of any name.
 
-  A folder named '... Chapters 1-X' keeps its X. Any other folder offers the chapters it already has plus
-  one more, so a first marker can always be set.
+  A folder named '... Chapters 1-X' offers the chapters it holds. Any other folder offers one more, so a
+  first marker can always be set.
   """
-  named = merged_chapter_count(folder)
-  if named:
-    return max(named, max(markers, default=0))
-  return max(markers, default=0) + 1
+  count = chapter_count(folder, markers)
+  return count if merged_chapter_count(folder) else count + 1

@@ -16,7 +16,7 @@ def run_add_new_chapters(author, manga_root):
   )
   if data is None:
     return
-  folder, info = data["folder"], data["info"]
+  folder, info, count = data["folder"], data["info"], data["count"]
 
   chosen = ask_merge_order(
       author, data["candidates"], manga_root, title=TITLE, verb="added",
@@ -34,9 +34,9 @@ def run_add_new_chapters(author, manga_root):
     )
     return
 
-  plan, first_chapter = add_new_chapters.build_add_new_plan(info, folder, file_plan)
+  plan, first_chapter = add_new_chapters.build_add_new_plan(info, count, file_plan)
   added, chapter_counts = merge_manga.count_chapters(file_plan)
-  renamed_folder = merged_folder.build_updated_folder(folder, added)
+  renamed_folder = merged_folder.build_updated_folder(folder, count + added)
 
   clear_screen()
   print_header(manga_root, f"Library: {manga_root}")

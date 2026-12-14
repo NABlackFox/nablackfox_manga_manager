@@ -47,7 +47,7 @@ def run_add_missing_chapter(author, manga_root):
 
   added, chapter_counts = merge_manga.count_chapters(file_plan)
   plan = add_missing_chapter.build_add_missing_plan(info, first_chapter, start, file_plan)
-  renamed_folder = merged_folder.build_updated_folder(folder, added)
+  renamed_folder = merged_folder.build_updated_folder(folder, count + added)
 
   clear_screen()
   print_header(manga_root, f"Library: {manga_root}")

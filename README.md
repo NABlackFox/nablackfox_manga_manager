@@ -98,7 +98,7 @@ How the names work:
 
 - **Pages** are numbered `001`, `002`, `003`, ... (more digits only for 1000+ pages). The reader shows them in number order.
 - **Chapter markers** are part of a page's file name: `004-chapter2.webp` means *chapter 2 starts on page 4*. This is how a merged manga knows where each chapter begins. A folder without markers is read as one long chapter.
-- **Merged folder names** end with `Chapters 1-N`. The terminal tools read `N` (the chapter count) from that name.
+- **Merged folder names** end with `Chapters 1-N`. The terminal tools use `N` or the highest chapter marker, whichever is higher, as the chapter count.
 - **Author picture:** an image sitting directly in an author folder (not inside a manga folder) is used as the author's picture.
 - **`meta.json`** (optional) sits next to the pages and holds the gallery information (saved by the Manga Downloader): title, Japanese title, tags, likes, upload date. The reader shows it and searches it (6.8). A manga without one works exactly as before. A **merged** manga has a different form of the same file: instead of one `id` it lists the ids of all its chapters (see 6.8).
 - **Hidden folders** (names starting with a dot) are ignored everywhere.
@@ -219,7 +219,7 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 - Markers already exist: the current page becomes *last chapter number + 1*, and only if it comes **after** the last chapter's start.
 - A popup shows exactly which pages will be renamed and asks you to confirm. Only page file names change, never the folder name.
 - It refuses (with a message) if the page already starts a chapter, comes before the last marker, is not numbered like `001.png`, or its number exists twice. A wrong marker can only be fixed from the terminal (*Edit chapter marker*).
-- Note: if the folder name says `Chapters 1-X` and you add chapters beyond `X`, the terminal tools still read `X` from the name until you rename the folder.
+- Note: if the folder name says `Chapters 1-X` and you add chapters beyond `X`, the name stays as it is. The terminal tools count the new chapters anyway, and *Add New Chapters* / *Add Missing Chapter* correct the name the next time you use them.
 
 ### 6.5 Bookmarks page
 

@@ -72,7 +72,7 @@ def load_merged_folder(author, manga_root, title, merged_only=True, allow_empty=
       "info": info,
       "pages": pages,
       "markers": markers,
-      "count": merged_folder.merged_chapter_count(folder),
+      "count": merged_folder.chapter_count(folder, markers),
   }
 
 def print_new_chapters(chosen, file_plan, chapter_counts, first_chapter, plan):
