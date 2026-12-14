@@ -1,10 +1,9 @@
 """Library lookups. Names always come from real folders, never from raw request paths."""
 import hashlib
 import threading
-from pathlib import Path
 
-from terminal.admin_menu.convert_to_webp.convert_to_webp import find_first_image
-from terminal.shared.utils import list_images, list_subfolders, parse_page
+from core.files import list_images, list_subfolders
+from core.pages import parse_page
 from web.admin.jobs import ActionError
 
 try:
@@ -38,14 +37,6 @@ def require_manga(request):
 def author_thumb_source(author_folder):
   """The one image that sits directly in an author folder."""
   images = list_images(author_folder)
-  return images[0] if images else None
-
-
-def manga_thumb_source(manga_folder):
-  first = find_first_image(manga_folder)
-  if isinstance(first, Path):
-    return first
-  images = list_images(manga_folder)
   return images[0] if images else None
 
 

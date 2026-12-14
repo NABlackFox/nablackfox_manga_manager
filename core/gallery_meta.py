@@ -1,4 +1,6 @@
-"""The meta.json of a merged manga: which galleries it was made from.
+"""The meta.json of a manga: which gallery it is, or for a merged manga which galleries it was made from.
+
+This file reads the ids and writes merged files. What the web shows is cleaned up in web/library/meta.py.
 
 A downloaded manga has   {"id": 374818, "title": {...}, "tags": [...], ...}
 A merged manga has       {"id": 374818, "ids": [374818, 374819, 374820], "tags": [...], ...}

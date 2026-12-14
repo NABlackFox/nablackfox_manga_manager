@@ -4,11 +4,11 @@ import shutil
 import stat
 import zipfile
 from pathlib import PurePosixPath
-from terminal.shared.utils import DIM, GREEN, RED, RESET, YELLOW, natural_key
-from terminal.author_menu.shared import merged_meta
+from core import gallery_meta
+from core.files import IMAGE_EXTENSIONS, natural_key
+from terminal.shared.utils import DIM, GREEN, RED, RESET, YELLOW
 
 # What a manga zip may hold: page images and one meta.json. Anything else means it is not what we expect.
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"}
 # How a real image file starts. The extension is NOT trusted either way: sites often save a JPEG or WebP
 # under a .png name, which is harmless. What matters is that the bytes are an image and not something else.
 IMAGE_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM")
@@ -47,7 +47,7 @@ def _meta_problem(raw, zip_stem):
     return "meta.json has tags of the wrong kind"
   if isinstance(tags, list) and any(not isinstance(t, (dict, str)) for t in tags):
     return "meta.json has tags of the wrong kind"
-  ids = merged_meta.ids_in(meta)
+  ids = gallery_meta.ids_in(meta)
   if not ids and not (title or tags):
     return "meta.json holds no gallery information"
   named = re.match(r"nhentai-(\d+)\b", zip_stem, re.IGNORECASE)

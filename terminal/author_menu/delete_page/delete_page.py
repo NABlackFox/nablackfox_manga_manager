@@ -1,12 +1,13 @@
 from terminal.shared.utils import (
     BOLD, DIM, GREEN, RED, YELLOW, RESET,
-    list_subfolders, list_images, parse_page, natural_key,
 )
 from terminal.shared.prompts import (
     ask_single_folder, ask_merge_order, read_confirm, message_screen, pause,
 )
-import terminal.author_menu.delete_page.delete_pages as delete_pages
-import terminal.author_menu.shared.merged_folder as merged_folder
+from core.chapters.merged_folder import chapters_in_name
+from core.files import list_subfolders
+from core.manga import delete_pages
+from core.pages import MangaPages, parse_page
 
 TITLE = "Delete pages"
 
@@ -29,7 +30,7 @@ def run_delete_pages(author, manga_root):
   author_folder = manga_root / author
   folders = [
       folder for folder in list_subfolders(author_folder)
-      if any(parse_page(image) for image in list_images(folder))
+      if MangaPages(folder).numbered
   ]
   if not folders:
     message_screen(author, ["No folders with numbered page images were found."], manga_root, TITLE)
@@ -42,30 +43,19 @@ def run_delete_pages(author, manga_root):
   if folder is None:
     return
 
-  numbered = []
-  for file in list_images(folder):
-    parsed = parse_page(file)
-    if parsed:
-      numbered.append((parsed[0], file, parsed[1]))
-  numbered.sort(key=lambda item: (item[0], natural_key(item[1].name)))
-
-  page_numbers = sorted({number for number, _file, _chapter in numbered})
-  if not page_numbers:
+  manga = MangaPages(folder)
+  if not manga.numbered:
     message_screen(author, ["No numbered page images remain in this folder."], manga_root, TITLE)
     return
 
   # One row per page number, shown with the same picker the merge screen uses.
   rows = []
-  for page_number in page_numbers:
-    files = [f.name for number, f, _c in numbered if number == page_number]
-    marker = next(
-        (c for number, _f, c in numbered if number == page_number and c),
-        None,
-    )
-    label = f"Page {page_number}: {', '.join(files)}"
+  for number, files in sorted(manga.pages.items()):
+    marker = next((parse_page(file)[1] for file in files if parse_page(file)[1]), None)
+    label = f"Page {number}: {', '.join(file.name for file in files)}"
     if marker:
       label += f"  [chapter {marker} marker]"
-    rows.append(PageRow(page_number, label))
+    rows.append(PageRow(number, label))
 
   picked = ask_merge_order(
       author, rows, manga_root, prompt_label="Page",
@@ -133,7 +123,7 @@ def run_delete_pages(author, manga_root):
         f"{folder / delete_pages.STAGING_NAME}{RESET}"
     )
 
-  if merged_folder.merged_chapter_count(folder):
+  if chapters_in_name(folder):
     print(
         f"  {DIM}This is a merged folder. Chapter markers were kept on "
         "the first surviving page of each chapter where possible.{RESET}"

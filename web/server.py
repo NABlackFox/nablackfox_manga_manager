@@ -13,11 +13,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from terminal.author_menu.unzip_manga.unzip_manga import find_new_zips
-from terminal.shared.utils import list_images, list_subfolders
+from core.files import list_images, list_subfolders
+from core.pages import find_cover
 from web.admin.actions import ACTIONS, READS, Request
 from web.admin.jobs import ActionError, Jobs
 from web.library.library import (
-    author_thumb_source, find_author, find_manga, manga_thumb_source, scan_pages, version_of,
+    author_thumb_source, find_author, find_manga, scan_pages, version_of,
 )
 from web.library import meta as gallery_meta
 from web.library.thumbs import make_thumb
@@ -231,7 +232,7 @@ def make_handler(manga_root):
 
     def _thumb(self, author, manga):
       if manga:
-        source = manga_thumb_source(self._require_manga(author, manga))
+        source = find_cover(self._require_manga(author, manga))
       else:
         folder = find_author(manga_root, author or "")
         if folder is None:

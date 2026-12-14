@@ -2,7 +2,7 @@
 from config import ZIP_SOURCE_FOLDER
 from terminal.admin_menu.grab_zip_files import grab_zip_files as grab
 from terminal.author_menu.unzip_manga import unzip_manga
-from terminal.shared.utils import list_subfolders, natural_key
+from core.files import list_subfolders, natural_key
 from web.admin.jobs import ActionError, Stopped
 
 

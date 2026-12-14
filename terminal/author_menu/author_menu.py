@@ -2,9 +2,10 @@ import math
 from prompt_toolkit import prompt
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.completion import WordCompleter
+from core.files import natural_key
 from terminal.shared.utils import (
     BOLD, CYAN, DIM, GREEN, RED, YELLOW, RESET,
-    clear_screen, print_header, group_key, natural_key
+    clear_screen, print_header, group_key
 )
 from terminal.shared.prompts import read_menu_choice
 from terminal.author_menu.unzip_manga.unzip_page import run_unzip

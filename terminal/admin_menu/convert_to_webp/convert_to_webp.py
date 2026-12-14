@@ -6,10 +6,9 @@ import json
 import os
 import shutil
 
-from terminal.shared.utils import (
-    IMAGE_EXTENSIONS, PAGE_RE, GREEN, YELLOW, RED, DIM, RESET,
-    list_subfolders, natural_key, page_name,
-)
+from core.files import IMAGE_EXTENSIONS, list_subfolders, natural_key
+from core.pages import PAGE_RE, page_name
+from terminal.shared.utils import GREEN, YELLOW, RED, DIM, RESET
 
 
 TARGET_EXT = ".webp"

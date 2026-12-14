@@ -5,13 +5,12 @@ what is sent back as JSON; an ActionError becomes a message on the page.
 """
 from collections import namedtuple
 
-from send2trash import send2trash
-
-from terminal.author_menu.shared import merge_service
+from core.chapters.new_chapter import MarkError, apply_new_chapter, plan_new_chapter
+from core.files import recycle
+from core.manga import merge
 from web.admin import add_chapters, convert, edit, zips
 from web.admin.jobs import ActionError
 from web.library.library import find_author, require_manga
-from web.reader import chapters as chapter_edit
 
 # root: the library folder, query: the ?a=..&m=.. part, data: the JSON that was sent, jobs: see jobs.py
 Request = namedtuple("Request", "root query data jobs")
@@ -41,24 +40,23 @@ def job_stop(request):
 def manga_delete(request):
   """To the recycle bin (never erased)."""
   folder = require_manga(request)
-  try:
-    send2trash(str(folder))
-  except Exception as exc:
-    raise ActionError(f"Could not move it to the recycle bin: {exc}", 500) from exc
+  error = recycle(folder)
+  if error is not None:
+    raise ActionError(f"Could not move it to the recycle bin: {error}", 500)
   return {"deleted": folder.name}
 
 
 def merge_plan(request):
   try:
-    return merge_service.preview(author_of(request), request.data.get("names"))
-  except merge_service.MergeError as exc:
+    return merge.preview(author_of(request), request.data.get("names"))
+  except merge.MergeError as exc:
     raise ActionError(str(exc)) from exc
 
 
 def merge_run(request):
   try:
-    return merge_service.execute(author_of(request), request.data.get("names"))
-  except merge_service.MergeError as exc:
+    return merge.execute(author_of(request), request.data.get("names"))
+  except merge.MergeError as exc:
     raise ActionError(str(exc)) from exc
 
 
@@ -67,12 +65,12 @@ def merge_run(request):
 def _chapter(request, do_it):
   folder = require_manga(request)
   try:
-    plan = chapter_edit.plan_new_chapter(folder, int(request.data["index"]))
+    plan = plan_new_chapter(folder, int(request.data["index"]))
     if do_it:
-      chapter_edit.apply(plan)
-  except chapter_edit.MarkError as exc:
+      apply_new_chapter(plan)
+  except MarkError as exc:
     raise ActionError(str(exc), 409) from exc
-  return {"lines": plan.lines, "inside": plan.inside is not None}
+  return {"lines": plan.lines, "inside": plan.inside}
 
 
 def chapter_plan(request):

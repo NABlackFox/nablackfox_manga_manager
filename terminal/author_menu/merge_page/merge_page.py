@@ -3,14 +3,14 @@ from terminal.shared.utils import (
     clear_screen, print_header, print_title,
 )
 from terminal.shared.prompts import ask_merge_order, message_screen, read_confirm, pause
-from terminal.author_menu.shared import merge_service
+from core.files import list_subfolders
+from core.manga import merge
 
 TITLE = "Merge manga"
 
 
 def run_merge(author, manga_root):
   author_folder = manga_root / author
-  from terminal.shared.utils import list_subfolders
   folders = list_subfolders(author_folder)
   if len(folders) < 2:
     message_screen(author, ["At least two manga folders are required to merge."], manga_root, TITLE)
@@ -21,8 +21,8 @@ def run_merge(author, manga_root):
     return
 
   try:
-    preview = merge_service.preview(author_folder, [folder.name for folder in chosen])
-  except merge_service.MergeError as error:
+    preview = merge.preview(author_folder, [folder.name for folder in chosen])
+  except merge.MergeError as error:
     message_screen(author, [f"{RED}{error}{RESET}"], manga_root, TITLE)
     return
 
@@ -45,8 +45,8 @@ def run_merge(author, manga_root):
     return
 
   try:
-    result = merge_service.execute(author_folder, [item["name"] for item in preview["order"]])
-  except merge_service.MergeError as error:
+    result = merge.execute(author_folder, [item["name"] for item in preview["order"]])
+  except merge.MergeError as error:
     print(f"\n  {RED}{error}{RESET}\n")
     pause()
     return

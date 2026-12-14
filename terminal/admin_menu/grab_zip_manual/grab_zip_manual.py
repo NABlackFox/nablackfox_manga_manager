@@ -9,9 +9,10 @@ from prompt_toolkit.key_binding import KeyBindings
 from terminal.author_menu.unzip_manga.unzip_manga import auto_unzip
 from terminal.shared.prompts import ask_merge_order, message_screen, read_confirm, pause
 from terminal.author_menu.author_menu import print_author_grid
+from core.files import list_subfolders, natural_key
 from terminal.shared.utils import (
     BOLD, GREEN, RED, DIM, RESET,
-    clear_screen, print_header, print_title, list_subfolders, natural_key,
+    clear_screen, print_header, print_title,
 )
 
 TITLE = "Grab zip (manual)"

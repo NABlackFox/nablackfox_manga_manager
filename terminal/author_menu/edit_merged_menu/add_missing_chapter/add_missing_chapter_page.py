@@ -1,78 +1,60 @@
+from core.chapters.edit_merged import parse_insert, plan_insert
+from core.chapters.incoming import NoPages
+from core.chapters.merged_folder import chapter_count
 from terminal.shared.utils import BOLD, GREEN, RESET, clear_screen, print_header, print_title
-import terminal.author_menu.edit_merged_menu.add_missing_chapter.add_missing_chapter as add_missing_chapter
-import terminal.author_menu.shared.merge_manga as merge_manga
-import terminal.author_menu.shared.merged_folder as merged_folder
 from terminal.shared.prompts import ask_merge_order, ask_number, message_screen
 from terminal.author_menu.shared.screens import (
-    load_merged_folder, show_chapters, print_new_chapters, print_shift,
+    choose_merged_manga, show_chapters, print_new_chapters, print_shift,
     print_totals, print_folder_name, confirm_change, apply_and_finish
 )
 
 TITLE = "Add Missing Chapter"
 
 def run_add_missing_chapter(author, manga_root):
-  data = load_merged_folder(author, manga_root, TITLE)
-  if data is None:
+  picked = choose_merged_manga(author, manga_root, TITLE)
+  if picked is None:
     return
-  folder, info = data["folder"], data["info"]
-  pages, markers, count = data["pages"], data["markers"], data["count"]
+  manga, candidates, split = picked
+  count = chapter_count(manga)
 
-  position = ask_number(
+  first_chapter = ask_number(
       "  Chapter > ",
       lambda err: show_chapters(
-          author, folder, count, markers, manga_root, TITLE,
+          author, manga, count, manga_root, TITLE,
           f"Enter the number the new chapter gets. Chapters from that number move up "
           f"({count + 1} = add at the end).", err),
-      lambda text: add_missing_chapter.parse_position(text, count, pages, markers),
+      lambda text: parse_insert(manga, text),
   )
-  if position is None:
+  if first_chapter is None:
     return
-  first_chapter, start = position
 
   chosen = ask_merge_order(
-      author, data["candidates"], manga_root, title=TITLE, verb="inserted",
-      split=data["split"],
-      note=f"Inserting into: {GREEN}{folder.name}{RESET} starting as chapter {first_chapter}",
+      author, candidates, manga_root, title=TITLE, verb="inserted", split=split,
+      note=f"Inserting into: {GREEN}{manga.folder.name}{RESET} starting as chapter {first_chapter}",
   )
   if chosen is None:
     return
 
-  file_plan = merge_manga.build_plan(chosen)
-  if not file_plan:
-    message_screen(
-        author, ["No image files found in the selected folders."],
-        manga_root, TITLE,
-    )
+  try:
+    change = plan_insert(manga, chosen, first_chapter)
+  except NoPages as exc:
+    message_screen(author, [str(exc)], manga_root, TITLE)
     return
-
-  added, chapter_counts = merge_manga.count_chapters(file_plan)
-  plan = add_missing_chapter.build_add_missing_plan(info, first_chapter, start, file_plan)
-  renamed_folder = merged_folder.build_updated_folder(folder, count + added)
+  added = change.added
 
   clear_screen()
   print_header(manga_root, f"Library: {manga_root}")
   print_title(TITLE, author)
-  print(f"  {BOLD}In{RESET}  {GREEN}{folder.name}{RESET}\n")
-  print_new_chapters(chosen, file_plan, chapter_counts, first_chapter, plan)
+  print(f"  {BOLD}In{RESET}  {GREEN}{manga.folder.name}{RESET}\n")
+  print_new_chapters(change)
   print()
   if first_chapter <= count:
-    print(
-        f"  {BOLD}Chapters{RESET} {first_chapter}-{count} become "
-        f"{first_chapter + added}-{count + added}"
-    )
-  print_shift(plan, info)
-  print_totals(plan, info)
-  print_folder_name(renamed_folder)
+    print(f"  {BOLD}Chapters{RESET} {first_chapter}-{count} become {first_chapter + added}-{count + added}")
+  print_shift(change)
+  print_totals(change)
+  print_folder_name(change.renamed_folder)
   print(f"\n  After inserting, the {len(chosen)} new chapter folder(s) are moved to the recycle bin.\n")
 
-  if not confirm_change():
-    return
-  last_chapter = first_chapter + added - 1
-  chapters_text = (
-      f"chapter {first_chapter}" if added == 1
-      else f"chapters {first_chapter}-{last_chapter}"
-  )
-  apply_and_finish(
-      folder, plan, info, chosen, renamed_folder,
-      f"{len(file_plan)} pages inserted as {chapters_text}.",
-  )
+  if confirm_change():
+    chapters = f"chapter {first_chapter}" if added == 1 else f"chapters {first_chapter}-{first_chapter + added - 1}"
+    apply_and_finish(change, f"{len(change.incoming.pages)} pages inserted as {chapters}.")

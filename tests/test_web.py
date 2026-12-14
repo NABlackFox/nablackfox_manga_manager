@@ -78,9 +78,10 @@ class LookingTest(WebTest):
   def test_who_may_ask(self):
     for headers, status in (({"Host": "evil.example"}, 403), ({"Origin": "http://evil.example"}, 403), ({"Origin": self.url}, 200)):
       self.assertEqual(status, self.ask("/api/library", headers=headers)[0], headers)
-      self.assertEqual(status, self.ask("/api/job/stop", {}, headers)[0], headers)
-    self.assertEqual(415, self.ask("/api/job/stop", {}, {"Content-Type": "text/plain"})[0])
-    self.refused(404, "/api/nothing", {}, "Not found")
+      self.assertEqual(status, self.ask("/api/job/stop", b"", headers)[0], headers)
+    # b"": the server refuses these before it reads the body, and Windows may then cut off a body that is still being sent
+    self.assertEqual(415, self.ask("/api/job/stop", b"", {"Content-Type": "text/plain"})[0])
+    self.refused(404, "/api/nothing", b"", "Not found")
     self.refused(400, "/api/job/stop", b"[1]", "Expected a JSON object.")
     self.refused(400, "/api/job/stop", b"{", "Bad request.")
     connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
@@ -249,6 +250,10 @@ class EditTest(WebTest):
                                (409, "Enter a chapter from 1 to 3.", {"action": "replace", "names": ["New"], "chapter": "x"}),
                                (400, "Choose exactly one folder", {"action": "replace", "names": ["New", "Other Chapters 1-2"], "chapter": 1})):
       self.refuse(status, says, "chapters/run", **data)
+    (ALPHA / "Bare Chapters 1-2").mkdir()
+    self.at = manga("Alpha", "Bare Chapters 1-2")
+    self.refuse(400, "There are no numbered pages in this manga.", "chapters/run", action="insert", names=["New"], chapter=1)
+    self.assertEqual("Bare Chapters 1-3", self.send("chapters/plan", "Bare Chapters 1-2", action="add", names=["New"])["name"])
     self.at = manga("Alpha", "New")
     self.refuse(400, "Only a merged manga", "chapters/run", action="add", names=["Empty"])
 

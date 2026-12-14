@@ -1,0 +1,81 @@
+"""Delete pages from a manga, number the rest from 1 again, and keep the chapter markers right."""
+from core.files import recycle
+from core.pages import MIN_DIGITS, MangaPages, page_name, parse_page
+from core.renames import undo_on_failure
+
+STAGING_NAME = ".delete_pages_staging"     # holds the deleted pages until they are in the recycle bin
+
+
+def delete_and_renumber(folder, selected):
+  """Delete the pages with these numbers. If anything fails, every file gets its old name back.
+
+  Returns (deleted files, pages left, error or None). With an error the deleted pages could not be recycled and are
+  still in the hidden folder STAGING_NAME.
+  """
+  manga, selected = MangaPages(folder), set(selected)
+  _check(manga, selected)
+  staging = folder / STAGING_NAME
+  if staging.exists():
+    raise FileExistsError(f"{staging.name} already exists. Check it before running this again.")
+
+  deleted, kept = _split(manga, selected)
+  digits = max(MIN_DIGITS, len(str(manga.last_page)))
+  renames = [(file, file.with_name(page_name(number, digits, file.suffix, chapter)))
+             for number, (file, chapter) in enumerate(kept, start=1)]
+  try:
+    with undo_on_failure() as log:
+      staging.mkdir()
+      for file in deleted:
+        log.move(file, staging / file.name)
+      log.move_all(renames)
+  except BaseException:
+    try:
+      staging.rmdir()          # only works when it is empty: a page that could not be put back is never lost
+    except OSError:
+      pass
+    raise
+  return len(deleted), len(kept), recycle(staging)
+
+
+def emptied_chapters(manga, selected):
+  """The chapters that would lose every page. Their marker disappears too."""
+  left, chapter = {}, None
+  for number in sorted(manga.pages):
+    chapter = parse_page(manga.pages[number][0])[1] or chapter
+    if chapter:
+      left[chapter] = left.get(chapter, 0) + (number not in selected)
+  return [chapter for chapter, pages in left.items() if not pages]
+
+
+def _check(manga, selected):
+  if not manga.numbered:
+    raise ValueError("No numbered page images were found in this folder.")
+  if manga.doubles:
+    raise ValueError("Page number(s) appear more than once with different extensions: "
+                     f"{', '.join(map(str, manga.doubles))}. Fix these duplicates before deleting pages.")
+  if missing := sorted(selected - set(manga.pages)):
+    raise ValueError(f"Selected page(s) no longer exist: {', '.join(map(str, missing))}")
+  if not selected:
+    raise ValueError("Select at least one page.")
+
+
+def _split(manga, selected):
+  """(deleted files, [(kept file, chapter number or None)]).
+
+  The marker of a chapter goes to its first page that is kept. When a whole chapter is deleted, its marker is too.
+  """
+  deleted, kept = [], []
+  chapter, marked = None, set()
+  for number in sorted(manga.pages):
+    file = manga.pages[number][0]
+    marker = parse_page(file)[1]
+    if marker is not None:
+      chapter = marker
+    if number in selected:
+      deleted.append(file)
+    elif chapter is None or chapter in marked:
+      kept.append((file, None))
+    else:
+      marked.add(chapter)
+      kept.append((file, chapter))
+  return deleted, kept
