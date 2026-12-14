@@ -29,11 +29,10 @@ window.MM = (() => {
   // name: the folder name. meta: the short meta.json information from the server (or null); when there is one its
   //   title is shown instead of the folder name, and the card remembers what to search in (box.doc).
   // pages: the page count, searchable as pages:>30.
-  // href: where the card opens (default: the manga page).
   // Ask, then move a manga folder to the recycle bin. Resolves true when it was deleted.
   async function deleteManga(author, manga, shownName) {
     const label = shownName && shownName !== manga ? shownName + "\n(" + manga + ")" : manga;
-    if (!confirm("Delete this manga?\n\n" + label + "\n\nThe folder is moved to the recycle bin, and its reading progress is forgotten.")) return false;
+    if (!confirm("Delete this manga?\n\n" + label + "\n\nThe folder is moved to the recycle bin.")) return false;
     try {
       const res = await fetch("/api/manga/delete?" + mangaQuery(author, manga), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
@@ -50,16 +49,15 @@ window.MM = (() => {
     }
   }
 
-  function card({ author, manga, name, sub, progress, onDelete, href, meta, pages }) {
+  function card({ author, manga, name, sub, onDelete, meta, pages }) {
     const q = mangaQuery(author, manga);
     const shown = MM.meta.title(meta, name);
     const box = document.createElement("div");
     box.className = "card";
     box.doc = MM.meta.doc({ name, author, pages, meta });
-    box.dataset.status = progress >= 1 ? "done" : progress > 0 ? "reading" : "unread";
 
     const a = document.createElement("a");
-    a.className = "card-link"; a.href = href || "/manga?" + q;
+    a.className = "card-link"; a.href = "/manga?" + q;
 
     const cover = document.createElement("div");
     cover.className = "cover";
@@ -72,16 +70,6 @@ window.MM = (() => {
     img.onload = () => initial.remove();
     img.onerror = () => img.remove();
     cover.appendChild(img);
-    if (progress >= 1) {
-      const done = document.createElement("span");
-      done.className = "badge done"; done.textContent = "Finished";
-      cover.appendChild(done);
-    }
-    if (progress > 0) {
-      const bar = document.createElement("div");
-      bar.className = "progress"; bar.style.width = Math.min(progress, 1) * 100 + "%";
-      cover.appendChild(bar);
-    }
     a.appendChild(cover);
 
     const title = document.createElement("div");
@@ -150,17 +138,6 @@ window.MM = (() => {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    // footer: forget the reading position of every manga
-    const clearAll = $("clear-all");
-    if (clearAll) clearAll.addEventListener("click", async () => {
-      if (!confirm("Clear the reading progress of ALL manga? This cannot be undone.")) return;
-      try {
-        const res = await fetch("/api/progress/clear-all", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-        if (!res.ok) throw new Error();
-        try { localStorage.removeItem("library-cache-v3"); } catch (_) {}   // the cached library still has the old progress
-        location.reload();
-      } catch (_) { alert("Could not clear. Is read mode still running in the terminal?"); }
-    });
     // pages with a "search all manga" box that jumps to the library: "/" focuses it
     const quick = $("quick-search");
     if (quick) document.addEventListener("keydown", (e) => {

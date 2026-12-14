@@ -4,7 +4,7 @@
   const bar = $("bar"), pagesEl = $("pages"), select = $("chapters");
   const query = mangaQuery(params.get("a"), params.get("m"));
   const WIDTH_STEP = 100, WIDTH_MIN = 400, WIDTH_MAX = 2400;
-  let pages = [], els = [], chapters = [], current = 0, saveTimer = null;
+  let pages = [], els = [], chapters = [], current = 0;
   let paged = true, fitWidth = false;
 
   /* ---------- width ---------- */
@@ -127,18 +127,6 @@
     select.value = chapterOf(current);
     const max = document.documentElement.scrollHeight - window.innerHeight;
     $("progress").style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + "%";
-
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => save(pos), 700);
-  }
-
-  function save(pos) {
-    fetch("/api/progress?" + query, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ index: pos.index, fraction: pos.fraction }),
-      keepalive: true,
-    }).catch(() => {});
   }
 
   /* ---------- top bar: hide while reading down, show when scrolling up ---------- */
@@ -181,9 +169,6 @@
     select.value = chapterOf(i);
     $("progress").style.width = ((i + 1) / pages.length) * 100 + "%";
     document.title = $("title").textContent + " · " + (i + 1) + "/" + pages.length;
-
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => save({ index: i, fraction: 0 }), 500);
   }
 
   const step = (d) => showPage(current + d);
@@ -339,16 +324,14 @@
 
   getJson("/api/manga?" + query).then(async (data) => {
     build(data);
-    const saved = data.progress || {};
-    // ?p=N (from the manga page) wins over the saved position
+    // ?p=N (from the manga page) opens page N
     const wanted = parseInt(params.get("p"), 10);
-    const index = Math.min(wanted > 0 ? wanted - 1 : (saved.index || 0), els.length - 1);
-    if (wanted > 0) saved.fraction = 0;
+    const index = wanted > 0 ? Math.min(wanted, els.length) - 1 : 0;
     if (paged) { showPage(index); return; }
     if (index > 0) {
-      // load the pages above the saved spot first so the position is exact
+      // load the pages above it first so the position is exact
       await Promise.all(els.slice(0, index + 1).map(load));
-      scrollToPosition(index, saved.fraction || 0);
+      scrollToPosition(index);
     }
     onScroll();
     lastY = window.scrollY;

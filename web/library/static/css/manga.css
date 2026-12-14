@@ -17,10 +17,6 @@
 .eyebrow a:hover { text-decoration: underline; }
 .hero h1 { margin: 0 0 14px; font-size: clamp(24px, 4vw, 38px); line-height: 1.1; letter-spacing: -.015em; overflow-wrap: anywhere; }
 
-.meter { max-width: 420px; margin: 0 0 20px; }
-.meter-label { display: flex; justify-content: space-between; margin-bottom: 6px; color: var(--dim); font-size: 12px; }
-.meter-track { height: 4px; overflow: hidden; border-radius: 99px; background: var(--line); }
-.meter-fill { height: 100%; width: 0; background: var(--accent); transition: width .4s var(--ease); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .details { margin-bottom: 36px; padding-bottom: 32px; border-bottom: 1px solid var(--line); }

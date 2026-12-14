@@ -4,8 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Folder that holds main.py. Data files (reader_progress.json, webp_converted.json,
-# .reader_cache) stay here so existing progress survives the refactor.
+# Folder that holds main.py. Data files (webp_converted.json, .reader_cache) stay here.
 PROJECT_ROOT = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env")
 

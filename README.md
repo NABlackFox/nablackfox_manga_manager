@@ -5,7 +5,7 @@ A personal tool for keeping a **local manga library** tidy and reading it in you
 It has two parts that share one library folder, and it never connects to any website:
 
 - **Terminal side** (the *Manager*): collects downloaded zips, unzips, merges, edits chapters, deletes pages, converts images to WebP.
-- **Web side** (the *Reader*): a private reader that runs only on your own computer. Library, search, reading progress, a page/scroll reader.
+- **Web side** (the *Reader*): a private reader that runs only on your own computer. Library, search, a page/scroll reader.
 
 Nothing is uploaded anywhere. The reader listens on `127.0.0.1` only, so no other device can reach it.
 
@@ -107,7 +107,6 @@ Files the program creates next to `main.py` (safe to delete; they just reset wha
 
 | File | What it remembers |
 |---|---|
-| `reader_progress.json` | the page you reached in each manga, and when |
 | `webp_converted.json` | which folders the WebP converter already finished |
 | `.reader_cache/` | small preview thumbnails so the library loads fast |
 
@@ -134,7 +133,7 @@ Started **without** an argument, you get the start menu (press `1` or `2`, `Esc`
 
 ### 5.1 Read mode
 
-Starts the web reader on a free local port, opens your browser at it, and keeps it running. **Press Enter in the terminal to stop it** and go back. (The address changes each time, but your progress is stored in a file, so nothing is lost.)
+Starts the web reader on a free local port, opens your browser at it, and keeps it running. **Press Enter in the terminal to stop it** and go back. (The address changes each time.)
 
 ### 5.2 Manager: choosing an author
 
@@ -175,12 +174,10 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 ### 6.1 Library (home page)
 
 - Authors listed in sections with a **letter bar** (A–Z, `#`) to jump around. Each author shows one row with **Show more / Show less**.
-- **Continue reading** row: the manga you are in the middle of, newest first. Clicking one resumes at the exact place you stopped. It hides while you search or filter, and finished manga are left out.
 - **Search** (press `/`): filters across the whole library by title, author, tags and more (see 6.8 for tags, `-tag:`, `pages:>30` ...). `Enter` with exactly one match opens it. `Esc` clears.
 - **Tags** button (or press `t`): a panel with every tag in the library and how many manga have it. Click a tag to show only manga that have it, click again to hide the ones that do, once more to clear it. It just edits the search box, so you can also type or edit the filter by hand.
-- **Filter buttons**: All, Unread, In progress, Finished. Your choice is remembered.
-- **Random** button (or press `r`): opens a random manga from what is currently shown (pick *Unread* first to get a random unread one).
-- Each card shows the title from `meta.json` (the folder name when there is none), the page count, the likes (`♥ 13.5K`), a progress bar, and a **Finished** badge when you reached the last page.
+- **Random** button (or press `r`): opens a random manga from what is currently shown.
+- Each card shows the title from `meta.json` (the folder name when there is none), the page count and the likes (`♥ 13.5K`).
 - `/?q=something` opens the library already filtered.
 
 ### 6.2 Author page
@@ -189,12 +186,10 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 
 ### 6.3 Manga page
 
-- Cover, author, the title and Japanese title, facts (pages, chapters, ID, likes, upload date, scanlator) and your **progress meter**.
+- Cover, author, the title and Japanese title, facts (pages, chapters, ID, likes, upload date, scanlator).
 - **Tags**, grouped as Groups, Parodies, Categories, Languages and Tags. Click any tag to see every manga with it. (Only for manga that have a `meta.json`.)
-- **Start reading** / **Continue from page N**, and **From the start**.
-- **Mark as finished**: moves your saved place to the last page (asks first if you have progress).
-- **Mark as unread**: forgets your saved page.
-- **Delete**: moves the manga folder to the recycle bin after you confirm, and forgets its saved place. The same button (a trash icon, shown when you hover a cover) is on every manga card in the library and author pages, so you can remove duplicates while looking at thumbnails.
+- **Start reading**: opens the reader on page 1.
+- **Delete**: moves the manga folder to the recycle bin after you confirm. The same button (a trash icon, shown when you hover a cover) is on every manga card in the library and author pages, so you can remove duplicates while looking at thumbnails.
 - **Page preview**: thumbnails of the pages, **Load 10 more** or **Load all** (images load as you scroll).
 - **Search all manga** box (press `/`) that jumps to the library with the results.
 
@@ -205,7 +200,7 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 - **Fit screen / Fit width** (`w`) and **wider / narrower** (`+` / `-`).
 - Fullscreen (`f`), and a top bar that hides itself (`h` locks it hidden). A thin progress line shows how far you are.
 - **Info** button (`i`): title, facts and tags of the manga you are reading (only when it has a `meta.json`). A tag opens the filtered library in a new tab, so the reader keeps your place.
-- Your position is **saved automatically** as you read.
+- Your place is **not saved**: the reader opens on page 1, or on the page you clicked on the manga page.
 - **+ Chapter** (`c`): starts a new chapter on the page you are reading (details below).
 
 **+ Chapter rules** (for merged folders whose pages are numbered like `001.webp`):
@@ -219,7 +214,6 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 ### 6.6 Everywhere
 
 - Press `?` on any page to see the keyboard shortcuts for that page.
-- Footer link **Clear all reading progress**: forgets the progress of every manga (asks first).
 
 ### 6.7 Keyboard shortcuts
 
@@ -290,7 +284,6 @@ The Manager only picks up zips that are already in `ZIP_SOURCE_FOLDER` (*Admin >
 
 ## 8. Good to know
 
-- **Nothing expires.** Progress stays in its file until you change it; there is no timeout. Use *Mark as unread*, or *Clear all reading progress* in the footer, to reset.
 - **Deleted means recycle bin.** Merging and page deletion use the recycle bin, so mistakes can be undone from there. Unzipping deletes the zip only after a successful unzip.
 - **Back up the library** before the first run of *Convert images to WebP and fix page names* on a large library; it renames many files.
 - **Page names matter.** Pages are shown in the order of the numbers in their file names, so keep names like `001`, `002`, ... (the WebP converter does this for you).

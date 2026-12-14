@@ -3,17 +3,13 @@
   const { $, enc, params, groupKey, getJson } = MM;
   const author = params.get("a");
 
-  // "All" / "Unread" / "In progress" / "Finished": remembered between visits
-  const STATUSES = ["all", "unread", "reading", "done"];
-  let status = STATUSES.includes(MM.store.get("library-status")) ? MM.store.get("library-status") : "all";
-  const isFiltering = () => $("search").value.trim() !== "" || status !== "all";
+  const isFiltering = () => $("search").value.trim() !== "";
 
   // ---------- cards ----------
-  // "48 pages · ♥ 13.5K · page 12": likes come from meta.json, so only manga that have one show them
+  // "48 pages · ♥ 13.5K": likes come from meta.json, so only manga that have one show them
   const cardSub = (m) => [
     m.pages + " pages",
     m.meta && m.meta.favorites !== undefined ? "♥ " + MM.meta.compact(m.meta.favorites) : "",
-    m.read ? "page " + m.read : "",
   ].filter(Boolean).join(" · ");
 
   const mangaCards = (authorName, manga) => manga.map((m) => {
@@ -24,14 +20,12 @@
       meta: m.meta,
       pages: m.pages,
       sub: cardSub(m),
-      progress: m.read / m.pages,
       onDelete: () => {                // forget it in the cached library and the counts
         const group = shownData && shownData.find((a) => a.name === authorName);
         if (group) group.manga = group.manga.filter((x) => x.name !== m.name);
         if (shownData) writeCache(shownData);
         sections.forEach((sec) => { sec.cards = sec.cards.filter((c) => c.isConnected); });
         render();
-        if (author === null) loadRecent();
       },
     });
     if (author !== null) {
@@ -232,9 +226,6 @@
     resizeTimer = setTimeout(() => sections.forEach(applyCollapse), 120);
   });
 
-  // the "Continue reading" row is for browsing: hidden while searching or filtering, and when empty
-  const updateRecent = () => { $("recent").hidden = isFiltering() || !$("rail").children.length; };
-
   // ---------- filter + counts ----------
   // The search box understands words, tag:name, -tag:name, artist:, pages:>30 ... (see the top of meta.js).
   // Every card carries what is searched (c.doc: folder name, titles, author, tags ...).
@@ -246,8 +237,7 @@
     for (const sec of sections) {
       let visible = 0;
       for (const c of sec.cards) {
-        const match = MM.meta.matches(query, c.doc)
-          && (status === "all" || c.dataset.status === status);
+        const match = MM.meta.matches(query, c.doc);
         c.hidden = !match;
         if (match) visible++;
       }
@@ -265,7 +255,6 @@
     $("empty").textContent = isFiltering() ? "Nothing matches." : "No manga found.";
     $("empty").hidden = shown > 0 || loading;
     $("count").textContent = (isFiltering() ? shown + " / " + total : total) + " manga" + (loading ? " ..." : "");
-    updateRecent();
     if (tagPanel) tagPanel.update();
   }
 
@@ -278,7 +267,7 @@
 
   // ---------- remembered state ----------
   // Library data is cached in localStorage and shown instantly; a fresh copy is fetched in
-  // the background and the page is only rebuilt if something changed (e.g. reading progress).
+  // the background and the page is only rebuilt if something changed.
   // The scroll position is remembered per tab in sessionStorage.
   const CACHE_KEY = "library-cache-v4";
   try { localStorage.removeItem("library-cache-v2"); localStorage.removeItem("library-cache-v3"); } catch (_) {}
@@ -327,7 +316,7 @@
   }
 
   // ---------- loading the whole library ----------
-  // What is on screen right now: [{name, manga: [{name, pages, read}]}]
+  // What is on screen right now: [{name, manga: [{name, pages, meta}]}]
   let shownData = null;
 
   function showData(data) {
@@ -432,42 +421,12 @@
     restoreScroll();
   }
 
-  // ---------- continue reading ----------
-  // The manga you are in the middle of, newest first. Clicking one resumes at the exact place you stopped.
-  async function loadRecent() {
-    try {
-      const items = await getJson("/api/recent");
-      $("rail").replaceChildren(...items.map((m) => MM.card({
-        author: m.author,
-        manga: m.name,
-        name: m.name,
-        meta: m.meta,
-        pages: m.pages,
-        sub: m.author + " · page " + m.read + " / " + m.pages,
-        progress: m.read / m.pages,
-        href: "/read?" + MM.mangaQuery(m.author, m.name),
-      })));
-    } catch (_) { $("rail").replaceChildren(); }
-    updateRecent();
-  }
-
   function start() {
     const id = ++runId;
-    if (author === null) loadRecent();
     return author === null ? loadLibrary(id) : loadAuthor(id);
   }
 
-  // ---------- filter chips, random ----------
-  const chips = [...document.querySelectorAll(".chip[data-status]")];
-  function paintChips() { chips.forEach((c) => c.setAttribute("aria-pressed", c.dataset.status === status)); }
-  paintChips();
-  chips.forEach((c) => c.addEventListener("click", () => {
-    status = c.dataset.status;
-    MM.store.set("library-status", status);
-    paintChips();
-    render();
-  }));
-
+  // ---------- random ----------
   function openRandom() {
     const pool = sections.filter((s) => !s.el.hidden).flatMap((s) => s.cards.filter((c) => !c.hidden));
     if (!pool.length) return;
@@ -506,10 +465,10 @@
   MM.shortcuts([["/", "Search manga, authors and tags"], ["Enter", "Open the match (when only one is left)"],
     ["Esc", "Clear the search"], ["r", "Open a random manga from what is shown"], ["t", "Show / hide the tag filter"],
     ...MM.meta.searchHelp]);
-  // back from the reader: refresh reading progress
+  // back from another page: show what changed there (deleted, merged, new chapters)
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted) return;
-    if (author === null) { loadRecent(); revalidate(++runId); } else start();
+    if (author === null) revalidate(++runId); else start();
   });
 
   start().catch(() => {

@@ -1,6 +1,5 @@
 __pycache__/
 .env
 .reader_cache/
-reader_progress.json
 webp_converted.json
 manga/

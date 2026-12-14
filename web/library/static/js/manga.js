@@ -1,4 +1,4 @@
-/* manga.js — one manga: hero, progress, page thumbnails (/manga?a=...&m=...) */
+/* manga.js — one manga: hero, page thumbnails (/manga?a=...&m=...) */
 (() => {
   const { $, enc, params, mangaQuery, getJson } = MM;
   const author = params.get("a") || "";
@@ -7,7 +7,7 @@
   const BATCH = 10;
   let pages = [], shown = 0;
 
-  const readUrl = (page) => "/read?" + query + (page ? "&p=" + page : "");
+  const readUrl = (page) => "/read?" + query + "&p=" + page;
 
   const authorHref = "/author?a=" + enc(author);
   $("author-link").href = authorHref;
@@ -93,39 +93,7 @@
       $("tags-section").hidden = false;
     }
 
-    const saved = data.progress || {};
-    const read = $("read");
-    if (saved.index > 0) {
-      const done = Math.min(saved.index + 1, pages.length);
-      read.textContent = "Continue from page " + done;
-      read.href = readUrl(done);
-      $("restart").hidden = false;
-      $("restart").href = readUrl(1);
-      $("meter").hidden = false;
-      $("meter-text").textContent = done + " / " + pages.length;
-      requestAnimationFrame(() => { $("meter-fill").style.width = (done / pages.length) * 100 + "%"; });
-    } else {
-      read.href = readUrl(1);
-    }
-
-    // "Mark as finished" / "Mark as unread" (clears the saved place). Shown only when they would change something.
-    const hasProgress = saved.index !== undefined;
-    const isFinished = hasProgress && saved.index + 1 >= pages.length;
-    $("finish").hidden = isFinished;
-    $("reset").hidden = !hasProgress;
-    async function setProgress(action, question) {
-      if (hasProgress && !confirm(question)) return;
-      try {
-        const res = await fetch("/api/progress/" + action + "?" + query, {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
-        });
-        if (!res.ok) throw new Error();
-        location.reload();
-      } catch (_) { alert("Could not save. Is read mode still running in the terminal?"); }
-    }
-    $("finish").onclick = () => setProgress("finish", "Mark \"" + title + "\" as finished? Your saved page will be replaced.");
-    $("reset").onclick = () => setProgress("reset", "Mark \"" + title + "\" as unread? Your saved page will be forgotten.");
-
+    $("read").href = readUrl(1);
     $("delete").onclick = async () => {
       if (await MM.deleteManga(author, manga, title)) location.href = authorHref;
     };

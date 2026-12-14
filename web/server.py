@@ -11,8 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from terminal.shared.utils import list_images, list_subfolders, parse_page
-from web.reader import chapters as chapter_edit, progress
+from terminal.shared.utils import list_images, list_subfolders
+from web.reader import chapters as chapter_edit
 from web.library.library import (
     author_thumb_source, find_author, find_manga, manga_thumb_source, scan_pages,
 )
@@ -27,15 +27,6 @@ WEB_FOLDER = Path(__file__).resolve().parent
 DOMAINS = ("shared", "library", "reader")
 TEMPLATE_ROOTS = [WEB_FOLDER / d / "templates" for d in DOMAINS]
 STATIC_ROOTS = [WEB_FOLDER / d / "static" for d in DOMAINS]
-
-
-def _chapters(folder):
-  """Chapter number of every page (None when it does not start one), read from file names only.
-
-  scan_pages() also opens every image to get its size, which is far too slow when only the
-  chapters are needed. Chapters live in the file names, so this just lists the folder.
-  """
-  return [(parse_page(f) or (None, None))[1] for f in list_images(folder)]
 
 
 def _find(roots, relative):
@@ -121,8 +112,6 @@ def make_handler(manga_root):
           self._json(self._library())
         elif url.path == "/api/author":
           self._json(self._author(author))
-        elif url.path == "/api/recent":
-          self._json(self._recent())
         elif url.path == "/api/manga":
           self._json(self._manga(author, manga))
         elif url.path == "/thumb":
@@ -148,8 +137,7 @@ def make_handler(manga_root):
         return self._send(415, b"Expected JSON", "text/plain")   # a plain form post from another site cannot send this
       url = urlparse(self.path)
       query = {k: v[0] for k, v in parse_qs(url.query).items()}
-      if url.path not in ("/api/progress", "/api/progress/reset", "/api/progress/finish", "/api/progress/clear-all",
-                      "/api/chapter/plan", "/api/chapter/mark", "/api/merge/plan", "/api/merge/run",
+      if url.path not in ("/api/chapter/plan", "/api/chapter/mark", "/api/merge/plan", "/api/merge/run",
                       "/api/manga/delete"):
         return self._not_found()
       try:
@@ -178,41 +166,25 @@ def make_handler(manga_root):
             return self._json(result)
           finally:
             _merge_lock.release()
-        if url.path == "/api/progress/clear-all":
-          progress.clear_all()
-          return self._send(204, b"", "text/plain", cache=None)
         folder = self._require_manga(query.get("a"), query.get("m"))
         if url.path == "/api/manga/delete":
-          # to the recycle bin (never erased), then forget its saved place
+          # to the recycle bin (never erased)
           try:
             send2trash(str(folder))
           except Exception as exc:
             return self._send(500, json.dumps({"error": f"Could not move it to the recycle bin: {exc}"}).encode(),
                               "application/json", cache=None)
-          progress.clear(folder)
           return self._json({"deleted": folder.name})
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length))
-        if url.path in ("/api/chapter/plan", "/api/chapter/mark"):
-          # "plan" only says what would change (for the confirmation popup); "mark" does it
-          try:
-            plan = chapter_edit.plan_new_chapter(folder, int(data["index"]))
-            if url.path == "/api/chapter/mark":
-              chapter_edit.apply(plan)
-          except chapter_edit.MarkError as exc:
-            return self._send(409, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
-          return self._json({"lines": plan.lines, "inside": plan.inside is not None})
-        if url.path == "/api/progress/reset":        # back to unread
-          progress.clear(folder)
-          return self._send(204, b"", "text/plain", cache=None)
-        if url.path == "/api/progress/finish":       # jump the saved place to the last page
-          progress.save(folder, max(0, len(_chapters(folder)) - 1), 1.0)
-          return self._send(204, b"", "text/plain", cache=None)
-        count = len(scan_pages(folder))
-        index = max(0, min(int(data["index"]), count - 1))
-        fraction = max(0.0, min(float(data["fraction"]), 1.0))
-        progress.save(folder, index, fraction)
-        self._send(204, b"", "text/plain", cache=None)
+        # "plan" only says what would change (for the confirmation popup); "mark" does it
+        try:
+          plan = chapter_edit.plan_new_chapter(folder, int(data["index"]))
+          if url.path == "/api/chapter/mark":
+            chapter_edit.apply(plan)
+        except chapter_edit.MarkError as exc:
+          return self._send(409, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
+        self._json({"lines": plan.lines, "inside": plan.inside is not None})
       except LookupError:
         self._not_found()
       except (ValueError, KeyError, TypeError):
@@ -240,44 +212,17 @@ def make_handler(manga_root):
       folder = find_author(manga_root, author or "")
       if folder is None:
         raise LookupError
-      saved_all = progress.read_all()
       manga = []
       for item in list_subfolders(folder):
         images = list_images(item)
         if not images:
           continue
-        saved = saved_all.get(str(item.resolve()), {})
         manga.append({
             "name": item.name,
             "pages": len(images),
-            "read": saved.get("index") + 1 if "index" in saved else 0,
             "meta": gallery_meta.brief(gallery_meta.read(item)),     # from meta.json; None for manga without one
         })
       return {"name": folder.name, "manga": manga}
-
-    def _recent(self, limit=12):
-      """Manga you are in the middle of, most recently read first (finished ones are left out)."""
-      entries = sorted(progress.read_all().items(), key=lambda kv: kv[1].get("time", 0), reverse=True)
-      items = []
-      for key, saved in entries:
-        path = Path(key)
-        folder = find_manga(manga_root, path.parent.name, path.name)
-        if folder is None or "index" not in saved:
-          continue  # renamed or deleted since it was read
-        pages = len(list_images(folder))
-        read = saved["index"] + 1
-        if pages == 0 or read >= pages:
-          continue  # finished
-        items.append({
-            "author": folder.parent.name,
-            "name": folder.name,
-            "pages": pages,
-            "read": read,
-            "meta": gallery_meta.brief(gallery_meta.read(folder)),
-        })
-        if len(items) >= limit:
-          break
-      return items
 
     def _manga(self, author, manga):
       folder = self._require_manga(author, manga)
@@ -287,7 +232,6 @@ def make_handler(manga_root):
           "title": folder.name,
           "meta": gallery_meta.read(folder),        # the full gallery information, or None
           "pages": [{"chapter": p["chapter"], "w": p["w"], "h": p["h"]} for p in pages],
-          "progress": progress.load(folder),
       }
 
     def _thumb(self, author, manga):
