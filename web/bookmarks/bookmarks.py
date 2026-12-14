@@ -26,10 +26,6 @@ def get(folder, data=None):
   return (read_all() if data is None else data).get(str(folder.resolve()))
 
 
-def is_marked(folder, data=None):
-  return get(folder, data) is not None
-
-
 def set_marked(folder, author, manga, on, page=0):
   """Bookmark `page` (0-based index) of a manga, moving the bookmark if it already exists. on=False removes it."""
   with _lock:

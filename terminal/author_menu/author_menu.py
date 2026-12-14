@@ -52,7 +52,7 @@ def print_overview(folder):
       print(f"  {entry.name}")
   print()
 
-def print_rows(entries, columns, col_width, manga_root):
+def print_rows(entries, columns, col_width):
   rows = math.ceil(len(entries) / columns)
   for row in range(rows):
     line = "    "
@@ -84,7 +84,7 @@ def print_author_grid(authors, manga_root):
 
   for key in sorted(groups, key=lambda k: (k != "#", k)):
     print(f"  {BOLD}{CYAN}{key}{RESET}")
-    print_rows(groups[key], columns, col_width, manga_root)
+    print_rows(groups[key], columns, col_width)
     print()
 
 BACK = object()   # returned by ask_for_author when Esc is pressed

@@ -197,10 +197,6 @@ a { color: inherit; }
 .state { padding: 90px 0; text-align: center; color: var(--dim); }
 .state strong { display: block; margin-bottom: 6px; color: var(--ink); font-size: 16px; }
 
-.skeleton {
-  background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%);
-  background-size: 200% 100%; animation: shimmer 1.3s linear infinite;
-}
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 @media (max-width: 640px) {

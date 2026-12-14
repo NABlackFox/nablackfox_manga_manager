@@ -1,7 +1,6 @@
 from terminal.shared.utils import (
-    BOLD, CYAN, DIM, GREEN, RED, YELLOW, RESET,
-    clear_screen, print_header, print_title, list_subfolders,
-    list_images, parse_page, natural_key, parse_selection,
+    BOLD, DIM, GREEN, RED, YELLOW, RESET,
+    list_subfolders, list_images, parse_page, natural_key,
 )
 from terminal.shared.prompts import (
     ask_single_folder, ask_merge_order, read_confirm, message_screen, pause,
