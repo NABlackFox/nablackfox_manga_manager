@@ -13,7 +13,7 @@ window.MM = (() => {
   // "a=<author>&m=<manga>" for API / image URLs
   const mangaQuery = (author, manga) => "a=" + enc(author || "") + "&m=" + enc(manga || "");
 
-  // The first letter of a name, A-Z, or "#" for numbers and symbols (same rule as group_key in terminal/utils.py)
+  // The first letter of a name, A-Z, or "#" for numbers and symbols (same rule as _letter in terminal/author_picker.py)
   function groupKey(name) {
     const first = name.normalize("NFD")[0] || "";
     return /\p{L}/u.test(first) ? first.toUpperCase() : "#";

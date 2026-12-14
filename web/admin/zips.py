@@ -4,7 +4,8 @@ from core.files import list_subfolders, natural_key
 from core.zips.author_match import author_names, find_author_folder, group_by_author
 from core.zips.downloads import find_same_folder, folder_name_problem, list_downloaded_zips, move_zip
 from core.zips.unzip import find_new_zips, unzip_all
-from web.admin.jobs import ActionError, Stopped
+from web.shared.jobs import Stopped
+from web.shared.requests import ActionError
 
 
 def _downloaded():

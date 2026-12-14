@@ -10,15 +10,9 @@ being changed, and the other way round: see Gate.
 import threading
 from contextlib import contextmanager
 
+from web.shared.requests import ActionError
+
 MAX_LINES = 5000
-
-
-class ActionError(Exception):
-  """Something the page can show to the user as it is."""
-
-  def __init__(self, message, status=400):
-    super().__init__(message)
-    self.status = status
 
 
 class Stopped(Exception):
@@ -168,3 +162,16 @@ class Jobs:
     while not self._lock.acquire(timeout=0.3):      # short waits, so Ctrl+C still works
       pass
     self._lock.release()
+
+
+# ---------- what the page asks (see routes.py) ----------
+
+def job_status(request):
+  """The job and its lines from ?from= on. None when there was no job yet."""
+  job = request.jobs.job
+  return {"job": job.view(int(request.query.get("from", 0))) if job else None}
+
+
+def job_stop(request):
+  request.jobs.stop()
+  return {}

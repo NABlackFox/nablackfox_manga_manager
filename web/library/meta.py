@@ -18,13 +18,10 @@ cut to a sensible length, and a broken or missing file simply means "no informat
 import json
 import threading
 
-META_NAME = "meta.json"
+from core.gallery_meta import MAX_FILE_BYTES, MAX_IDS, MAX_TAGS, META_NAME
 
-MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TEXT = 400
 MAX_TAG = 120
-MAX_TAGS = 300
-MAX_IDS = 1000
 
 _lock = threading.Lock()
 _cache = {}   # file path -> ((mtime, size), normalised meta or None)

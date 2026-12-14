@@ -4,13 +4,12 @@ from core.chapters.incoming import NoPages
 from core.chapters.merged_folder import chapters_in_name
 from core.files import list_images, list_subfolders
 from core.pages import MangaPages
-from web.admin.edit import unchanged
-from web.admin.jobs import ActionError
+from web.shared.requests import ActionError, unchanged_manga
 
 
 def _plan(request):
   """Check what the page sent and turn it into a Change (see core/chapters/edit_merged.py)."""
-  folder = unchanged(request)
+  folder = unchanged_manga(request)
   action, names = request.data.get("action"), request.data.get("names")
   if chapters_in_name(folder) is None:
     raise ActionError("Only a merged manga (its name ends in Chapters 1-N) can get more chapters.")

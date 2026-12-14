@@ -2,7 +2,7 @@
 from collections import Counter
 
 from core.webp.convert import convert_library
-from web.admin.jobs import Stopped
+from web.shared.jobs import Stopped
 
 
 class JobReport:

@@ -4,8 +4,8 @@ from core.chapters.merged_folder import chapters_in_name, editable_chapter_count
 from core.manga import delete_pages
 from core.pages import MangaPages, parse_page
 from core.renames import rename_all
-from web.admin.jobs import ActionError
-from web.library.library import require_manga, version_of
+from web.admin.add_chapters import others
+from web.shared.requests import ActionError, require_manga, unchanged_manga, version_of
 
 
 def view(request):
@@ -16,23 +16,17 @@ def view(request):
   for file in manga.images:            # same order as /pthumb?i=0, 1, 2 ...
     number, chapter = parse_page(file) or (None, None)
     listed.append({"name": file.name, "number": number, "chapter": chapter})
+  merged = chapters_in_name(folder) is not None
   return {
       "title": folder.name,
       "version": version_of(folder),
-      "merged": chapters_in_name(folder) is not None,
+      "merged": merged,
       # a folder without "Chapters 1-N" offers one chapter more than it has, so a first marker can be set
       "chapters": [{"chapter": n, "starts": [number for number, _file in manga.markers.get(n, [])]}
                    for n in range(1, editable_chapter_count(manga) + 1)] if manga.numbered else [],
       "pages": listed,
+      "others": others(folder) if merged else [],       # the folders that can be put into this manga
   }
-
-
-def unchanged(request):
-  """The manga folder, if it still looks like it did when the page was loaded."""
-  folder = require_manga(request)
-  if request.data.get("version") != version_of(folder):
-    raise ActionError("This manga was changed since the page was opened. Reload the page and try again.", 409)
-  return folder
 
 
 def _whole(value, message):
@@ -44,7 +38,7 @@ def _whole(value, message):
 # ---------- chapter markers ----------
 
 def _marker(request, do_it):
-  folder = unchanged(request)
+  folder = unchanged_manga(request)
   chapter = _whole(request.data.get("chapter"), "Choose a chapter.")
   start = _whole(request.data.get("start"), "Enter a page number.")
   manga = MangaPages(folder)
@@ -75,7 +69,7 @@ def marker_run(request):
 # ---------- delete pages ----------
 
 def _delete(request, do_it):
-  folder = unchanged(request)
+  folder = unchanged_manga(request)
   numbers = request.data.get("numbers")
   if not isinstance(numbers, list) or not numbers:
     raise ActionError("Select at least one page.")
