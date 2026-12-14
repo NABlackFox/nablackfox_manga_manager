@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from terminal.author_menu.unzip_manga.unzip_manga import find_new_zips
 from terminal.shared.utils import list_images, list_subfolders
 from web.admin.actions import ACTIONS, READS, Request
 from web.admin.jobs import ActionError, Jobs
@@ -24,7 +25,7 @@ from web.library.thumbs import make_thumb
 MAX_REQUEST_BYTES = 1024 * 1024
 
 WEB_FOLDER = Path(__file__).resolve().parent
-DOMAINS = ("shared", "library", "reader")
+DOMAINS = ("shared", "library", "reader", "admin")
 TEMPLATE_ROOTS = [WEB_FOLDER / d / "templates" for d in DOMAINS]
 STATIC_ROOTS = [WEB_FOLDER / d / "static" for d in DOMAINS]
 
@@ -46,6 +47,7 @@ PAGES = {
     "/author": "library.html",
     "/manga": "manga.html",
     "/read": "reader.html",
+    "/admin": "admin.html",
 }
 
 
@@ -200,7 +202,7 @@ def make_handler(manga_root):
             "v": f"{item.stat().st_mtime_ns:x}",      # changes when the folder changes: keeps the cover fresh
             "meta": gallery_meta.brief(gallery_meta.read(item)),     # from meta.json; None for manga without one
         })
-      return {"name": folder.name, "manga": manga}
+      return {"name": folder.name, "manga": manga, "zips": len(find_new_zips(folder)[0])}
 
     def _manga(self, author, manga):
       folder = self._require_manga(author, manga)

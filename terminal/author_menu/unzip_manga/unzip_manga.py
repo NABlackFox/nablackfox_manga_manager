@@ -185,6 +185,24 @@ def unzip_zips(folder, zips):
     yield number, zip_file, error
 
 
+def unzip_moved(zip_files):
+  """Unzip zips that already sit in their author folders, one by one. Yields (zip, status, error).
+
+  status: "ok", "failed" (the zip is kept as it is) or "skipped" (a folder with its name already exists).
+  """
+  for zip_file in zip_files:
+    target = zip_file.parent / zip_file.stem
+    if target.exists():
+      yield zip_file, "skipped", None
+      continue
+    try:
+      unzip_one(zip_file, target)
+    except Exception as exc:
+      yield zip_file, "failed", exc
+    else:
+      yield zip_file, "ok", None
+
+
 def auto_unzip(zip_files, indent="  "):
   """Unzip the zips that were just moved into their author folders, and print one line for each.
 
@@ -197,17 +215,14 @@ def auto_unzip(zip_files, indent="  "):
     return 0, 0
   print(f"\n{indent}Unzipping...\n")
   done = failed = 0
-  for zip_file in zip_files:
-    target = zip_file.parent / zip_file.stem
-    if target.exists():
+  for zip_file, status, error in unzip_moved(zip_files):
+    if status == "skipped":
       print(f"{indent}{YELLOW}[SKIPPED]{RESET} {zip_file.name} {DIM}(a folder with this name already exists){RESET}")
-      continue
-    try:
-      unzip_one(zip_file, target)
+    elif status == "ok":
       print(f"{indent}{GREEN}[UNZIPPED]{RESET} {zip_file.name}")
       done += 1
-    except Exception as exc:
-      print(f"{indent}{RED}[NOT UNZIPPED]{RESET} {zip_file.name} ({exc})")
+    else:
+      print(f"{indent}{RED}[NOT UNZIPPED]{RESET} {zip_file.name} ({error})")
       failed += 1
   print(f"\n{indent}{GREEN}Unzipped: {done}{RESET}  {RED}Failed: {failed}{RESET}")
   if failed:

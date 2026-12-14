@@ -5,7 +5,7 @@ A personal tool for keeping a **local manga library** tidy and reading it in you
 It has two parts that share one library folder, and it never connects to any website:
 
 - **Terminal side** (the *Manager*): collects downloaded zips, unzips, merges, edits chapters, deletes pages, converts images to WebP.
-- **Web side** (the *Reader*): a private reader that runs only on your own computer. Library, search, a page/scroll reader.
+- **Web side**: a private reader that runs only on your own computer. Library, search, a page/scroll reader, and the Manager's functions with buttons (they use the same code, so both sides do exactly the same thing).
 
 Nothing is uploaded anywhere. The reader listens on `127.0.0.1` only, so no other device can reach it.
 
@@ -210,6 +210,15 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 - A popup shows exactly which pages will be renamed and asks you to confirm. Only page file names change, never the folder name.
 - It refuses (with a message) if the page already starts a chapter, comes before the last marker, is not numbered like `001.png`, or its number exists twice. A wrong marker can only be fixed from the terminal (*Edit chapter marker*).
 - Note: if the folder name says `Chapters 1-X` and you add chapters beyond `X`, the name stays as it is. The terminal tools count the new chapters anyway, and *Add New Chapters* / *Add Missing Chapter* correct the name the next time you use them.
+
+### 6.5 Admin page
+
+Open it with **Admin** at the top of the library. It does the same as the Admin menu in the terminal.
+
+- **Grab zip files**: lists every `nhentai*.zip` in `ZIP_SOURCE_FOLDER` with the author folder it belongs to. Ticked zips are moved and unzipped after you confirm. To choose an author yourself (the terminal's *manual mode*), type or pick another name in the box. When no folder matches, you can create one there; that moves nothing by itself.
+- **Unzip manga**: the zips that already wait in author folders, for all authors at once. An author page shows an **Unzip** button when that author has some.
+
+Long work runs in the background with a progress bar and a **Stop** button; you can close the page meanwhile. Only one change to the library runs at a time, and pressing Enter in the terminal waits until the current step is finished.
 
 ### 6.6 Everywhere
 

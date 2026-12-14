@@ -1,0 +1,62 @@
+/* =========================================================
+   admin.css — the admin page
+   ========================================================= */
+
+.dim { color: var(--dim); }
+
+/* one box per function */
+.tool, .job {
+  margin: 0 0 26px; padding: 20px 22px; scroll-margin-top: calc(var(--header-h) + 16px);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.tool-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.tool h2 { margin: 0; font-size: 18px; }
+.tool-head .btn { height: 32px; padding: 0 14px; font-size: 13px; }
+.tool > p { margin: 6px 0 0; max-width: 90ch; font-size: 13px; overflow-wrap: anywhere; }
+.tool-actions { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+.tool-actions .btn:disabled, .job .btn:disabled { opacity: .4; cursor: not-allowed; }
+.tool-actions .linklike { color: var(--dim); font-size: 13px; }
+.tool .note { margin-top: 12px; color: var(--danger); }
+.tool .note:empty { display: none; }
+
+/* rows of zips */
+.rows { display: grid; max-height: 60vh; margin: 16px 0 0; padding: 0; overflow-y: auto; scrollbar-width: thin; list-style: none; border-top: 1px solid var(--line); }
+.rows li {
+  display: grid; grid-template-columns: minmax(0, 1fr) 240px; align-items: center; gap: 4px 16px;
+  padding: 9px 4px; border-bottom: 1px solid var(--line-soft);
+}
+.rows .row-group { padding-top: 16px; font-weight: 650; }
+.rows .row-group a { color: var(--accent); text-decoration: none; }
+.rows .row-group a:hover { text-decoration: underline; }
+.rows .empty { display: block; color: var(--dim); }
+.row-name { display: flex; align-items: baseline; gap: 10px; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+.row-name input { flex: none; accent-color: var(--accent); transform: translateY(2px); }
+.row-name small { margin-left: 8px; color: var(--dim); white-space: nowrap; }
+.row-state { grid-column: 2; color: var(--danger); font-size: 12px; }
+.row-state:empty { display: none; }
+.row-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: 24px; color: var(--dim); font-size: 13px; }
+.field {
+  width: 100%; height: 34px; padding: 0 12px; background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius); font: inherit;
+}
+.field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* the running job */
+.job { border-color: var(--accent); }
+.job-head { display: flex; align-items: center; gap: 14px; }
+.job-head .btn { height: 32px; margin-left: auto; padding: 0 14px; }
+.job-now { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.job-now:empty { display: none; }
+.meter { height: 6px; margin-top: 12px; overflow: hidden; background: var(--surface-2); border-radius: 99px; }
+.meter span { display: block; width: 0; height: 100%; background: var(--accent); transition: width .3s; }
+.log { max-height: 240px; margin: 12px 0 0; padding: 0; overflow-y: auto; scrollbar-width: thin; list-style: none; font-size: 13px; }
+.log:empty { display: none; }
+.log li { padding: 3px 0; color: var(--dim); overflow-wrap: anywhere; }
+.log .ok { color: var(--ink); }
+.log .warn { color: var(--accent); }
+.log .bad { color: var(--danger); }
+
+@media (max-width: 720px) {
+  .rows li { grid-template-columns: 1fr; }
+  .row-state { grid-column: 1; }
+}

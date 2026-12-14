@@ -85,6 +85,9 @@ a { color: inherit; }
 }
 .header-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 
+.navlink { color: var(--dim); text-decoration: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.navlink:hover { color: var(--accent); }
+
 /* ---------- form controls + buttons ---------- */
 .search { position: relative; }
 .search input {
@@ -115,6 +118,14 @@ a { color: inherit; }
 .btn.ghost { background: var(--surface-2); color: var(--ink); border-color: var(--line); font-weight: 500; }
 .btn.ghost:hover { border-color: var(--accent); filter: none; }
 .btn svg { width: 16px; height: 16px; }
+
+/* small round button: filters, choices */
+.chip {
+  height: 30px; padding: 0 12px; background: var(--surface-2); color: var(--dim);
+  border: 1px solid var(--line); border-radius: 99px; font: inherit; font-size: 13px; cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.chip:hover { color: var(--ink); border-color: var(--accent); }
 
 /* keyboard shortcut overlay (press ?) */
 .help-overlay {

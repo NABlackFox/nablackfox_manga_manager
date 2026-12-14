@@ -72,12 +72,6 @@
 
 /* filter chips + random button next to the title */
 .tools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
-.chip {
-  height: 30px; padding: 0 12px; background: var(--surface-2); color: var(--dim);
-  border: 1px solid var(--line); border-radius: 99px; font: inherit; font-size: 13px; cursor: pointer;
-  transition: color .15s, border-color .15s, background .15s;
-}
-.chip:hover { color: var(--ink); border-color: var(--accent); }
 .chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .chip.action { margin-left: 8px; }
 
@@ -130,7 +124,7 @@
 .taghint { margin: 8px 0 0; color: var(--faint); font-size: 12px; }
 
 /* Merge mode: author-page-only selection and ordered merge controls */
-.author-merge-tools { margin-left: 10px; }
+.author-merge-tools { display: flex; gap: 8px; margin-left: 10px; }
 .merge-select {
   position: absolute; top: 8px; left: 8px; z-index: 3; min-height: 30px; padding: 0 10px;
   color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 99px;

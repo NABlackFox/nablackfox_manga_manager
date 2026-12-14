@@ -87,6 +87,59 @@ def find_matching_author(filename, author_folders):
     return None
 
 
+# ---------- the work itself (no printing): used by the terminal screens and by the web Admin page ----------
+
+def list_downloaded_zips(source_folder):
+    """Every nhentai*.zip in the download folder. Raises OSError when it cannot be read."""
+    return [
+        file
+        for file in source_folder.iterdir()
+        if file.is_file()
+        and file.suffix.casefold() == ".zip"
+        and file.name.casefold().startswith("nhentai")
+    ]
+
+
+def move_zip(zip_file, author_folder):
+    """Move one zip into an author folder, never over another file. Returns its new path."""
+    destination = author_folder / zip_file.name
+
+    if destination.exists():
+        raise FileExistsError(f"Destination already exists: {destination}")
+
+    shutil.move(str(zip_file), str(destination))
+    return destination
+
+
+def name_matches_candidates(folder_name, candidates):
+    """Would a folder with this name be found for these zips? (Candidate A exactly, or a whole-word prefix of B.)"""
+    normalized = normalize_name(folder_name)
+
+    if normalized == normalize_name(candidates[0]):
+        return True
+
+    if len(candidates) > 1:
+        normalized_b = normalize_name(candidates[1])
+        return normalized_b == normalized or normalized_b.startswith(normalized + " ")
+
+    return False
+
+
+def find_same_folder(manga_root, folder_name):
+    """An author folder that already has this name (ignoring capitals and punctuation), or None."""
+    normalized = normalize_name(folder_name)
+    return next(
+        (
+            folder
+            for folder in manga_root.iterdir()
+            if folder.is_dir() and normalize_name(folder.name) == normalized
+        ),
+        None,
+    )
+
+
+# ---------- terminal screens ----------
+
 def prompt_create_missing_author_folders(unmatched, manga_root):
     """Offer to create folders for unmatched authors without moving ZIPs."""
     groups = {}
@@ -172,21 +225,7 @@ def prompt_create_missing_author_folders(unmatched, manga_root):
                         )
                         continue
 
-                    normalized_custom = normalize_name(folder_name)
-                    normalized_a = normalize_name(candidates[0])
-
-                    valid_name = normalized_custom == normalized_a
-
-                    if len(candidates) > 1:
-                        normalized_b = normalize_name(candidates[1])
-                        valid_name = valid_name or (
-                            normalized_b == normalized_custom
-                            or normalized_b.startswith(
-                                normalized_custom + " "
-                            )
-                        )
-
-                    if valid_name:
+                    if name_matches_candidates(folder_name, candidates):
                         break
 
                     print(
@@ -202,17 +241,7 @@ def prompt_create_missing_author_folders(unmatched, manga_root):
                 print(f"{RED}Invalid choice. Try again.{RESET}")
                 continue
 
-            normalized_name = normalize_name(folder_name)
-
-            existing_folder = next(
-                (
-                    folder
-                    for folder in manga_root.iterdir()
-                    if folder.is_dir()
-                    and normalize_name(folder.name) == normalized_name
-                ),
-                None,
-            )
+            existing_folder = find_same_folder(manga_root, folder_name)
 
             if existing_folder:
                 print(
@@ -279,13 +308,7 @@ def grab_zip_files(manga_root):
             if folder.is_dir() and not folder.name.startswith(".")
         ]
 
-        zip_files = [
-            file
-            for file in source_folder.iterdir()
-            if file.is_file()
-            and file.suffix.casefold() == ".zip"
-            and file.name.casefold().startswith("nhentai")
-        ]
+        zip_files = list_downloaded_zips(source_folder)
 
     except OSError as exc:
         print(f"{RED}Cannot scan a folder: {exc}{RESET}")
@@ -375,16 +398,8 @@ def grab_zip_files(manga_root):
 
     for author_folder, files in matched.items():
         for zip_file in files:
-            destination = author_folder / zip_file.name
-
             try:
-                # Recheck immediately before moving.
-                if destination.exists():
-                    raise FileExistsError(
-                        f"Destination already exists: {destination}"
-                    )
-
-                shutil.move(str(zip_file), str(destination))
+                destination = move_zip(zip_file, author_folder)
 
                 print(
                     f"{GREEN}[MOVED] {zip_file.name} "

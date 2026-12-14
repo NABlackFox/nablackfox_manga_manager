@@ -1,7 +1,7 @@
 import shutil
 from pathlib import Path
 
-from terminal.admin_menu.grab_zip_files.grab_zip_files import ZIP_SOURCE_FOLDER
+from terminal.admin_menu.grab_zip_files.grab_zip_files import ZIP_SOURCE_FOLDER, list_downloaded_zips
 from prompt_toolkit import prompt
 from prompt_toolkit.completion import WordCompleter
 from prompt_toolkit.key_binding import KeyBindings
@@ -21,12 +21,7 @@ SCREEN_NAME = "Admin"
 def list_zips(source_folder):
     """Every nhentai*.zip in the download folder, whatever the rest of the name."""
     try:
-        zips = [
-            f for f in source_folder.iterdir()
-            if f.is_file()
-            and f.suffix.casefold() == ".zip"
-            and f.name.casefold().startswith("nhentai")
-        ]
+        zips = list_downloaded_zips(source_folder)
     except OSError:
         return None
     zips.sort(key=natural_key)

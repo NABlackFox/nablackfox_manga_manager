@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin</title>
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/admin.css">
+</head>
+<body>
+<header class="site-header">
+  {{> brand}}
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <span class="sep">/</span>
+    <span class="here">Admin</span>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="job" id="job" aria-live="polite" hidden>
+    <div class="job-head">
+      <strong id="job-title"></strong>
+      <span id="job-count" class="dim"></span>
+      <button class="btn ghost" id="job-stop" type="button">Stop</button>
+    </div>
+    <div class="meter" id="job-meter"><span id="job-bar"></span></div>
+    <p class="dim job-now" id="job-now"></p>
+    <ul class="log" id="job-log"></ul>
+  </section>
+
+  <section class="tool" id="grab">
+    <div class="tool-head">
+      <h2>Grab zip files</h2>
+      <button class="btn ghost" id="grab-refresh" type="button">Check again</button>
+    </div>
+    <p class="dim">Moves downloaded zips into their author folders and unzips them. The author is read from the file name; change it in the box to choose another one. <span id="grab-source"></span></p>
+    <datalist id="authors"></datalist>
+    <ul class="rows" id="grab-list"></ul>
+    <p class="note" id="grab-note"></p>
+    <div class="tool-actions">
+      <button class="btn" id="grab-run" type="button" disabled>Move and unzip</button>
+      <button class="linklike" id="grab-all" type="button" hidden>Select all</button>
+    </div>
+  </section>
+
+  <section class="tool" id="unzip">
+    <div class="tool-head"><h2>Unzip manga</h2></div>
+    <p class="dim">Zips that already sit in an author folder. Each one is checked first (only page images and a valid meta.json are accepted) and deleted after it is unzipped successfully.</p>
+    <ul class="rows" id="unzip-list"></ul>
+    <p class="note" id="unzip-note"></p>
+    <div class="tool-actions">
+      <button class="btn" id="unzip-run" type="button" disabled>Unzip</button>
+      <button class="linklike" id="unzip-all" type="button" hidden>Select all</button>
+    </div>
+  </section>
+</main>
+
+{{> footer}}
+
+<script src="/static/js/common.js"></script>
+<script src="/static/js/admin.js"></script>
+</body>
+</html>

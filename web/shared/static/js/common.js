@@ -25,6 +25,25 @@ window.MM = (() => {
     return res.json();
   }
 
+  // Ask the server to do something. Throws an Error with a message that can be shown as it is.
+  async function post(url, data) {
+    let res;
+    try {
+      res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}) });
+    } catch (_) { throw new Error("Could not reach the program. Is read mode still running in the terminal?"); }
+    let answer = {};
+    try { answer = await res.json(); } catch (_) {}
+    if (!res.ok) throw new Error(answer.error || "That did not work (" + res.status + ").");
+    return answer;
+  }
+
+  // Small builder: el("button", { className: "btn", onclick: f }, "text", otherElement ...)
+  function el(tag, props, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+
   // ---------- manga card ----------
   // name: the folder name. meta: the short meta.json information from the server (or null); when there is one its
   //   title is shown instead of the folder name, and the card remembers what to search in (box.doc).
@@ -147,5 +166,5 @@ window.MM = (() => {
     });
   });
 
-  return { $, enc, params, store, mangaQuery, groupKey, getJson, card, deleteManga, shortcuts };
+  return { $, enc, params, store, mangaQuery, groupKey, getJson, post, el, card, deleteManga, shortcuts };
 })();

@@ -413,6 +413,11 @@
       toggle.addEventListener("click", () => setMergeMode(!mergeMode));
       ui.appendChild(toggle); $("heading").parentElement.appendChild(ui);
     }
+    if ($("zips-link")) $("zips-link").remove();        // only there while this author has zips to unzip
+    if (data.zips) {
+      $("merge-toggle").before(MM.el("a", { id: "zips-link", className: "btn ghost", href: "/admin#unzip" },
+        "Unzip " + data.zips + (data.zips === 1 ? " zip" : " zips")));
+    }
 
     const sec = makeSection(null);
     fillSection(sec, data.name, data.manga);
