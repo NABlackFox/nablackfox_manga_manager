@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlparse
 from terminal.shared.utils import list_images, list_subfolders
 from web.reader import chapters as chapter_edit
 from web.library.library import (
-    author_thumb_source, find_author, find_manga, manga_thumb_source, scan_pages,
+    author_thumb_source, find_author, find_manga, manga_thumb_source, scan_pages, version_of,
 )
 from web.library import meta as gallery_meta
 from web.library.thumbs import make_thumb
@@ -220,6 +220,7 @@ def make_handler(manga_root):
         manga.append({
             "name": item.name,
             "pages": len(images),
+            "v": f"{item.stat().st_mtime_ns:x}",      # changes when the folder changes: keeps the cover fresh
             "meta": gallery_meta.brief(gallery_meta.read(item)),     # from meta.json; None for manga without one
         })
       return {"name": folder.name, "manga": manga}
@@ -230,6 +231,7 @@ def make_handler(manga_root):
       return {
           "author": author,
           "title": folder.name,
+          "version": version_of(folder),
           "meta": gallery_meta.read(folder),        # the full gallery information, or None
           "pages": [{"chapter": p["chapter"], "w": p["w"], "h": p["h"]} for p in pages],
       }

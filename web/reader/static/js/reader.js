@@ -4,7 +4,7 @@
   const bar = $("bar"), pagesEl = $("pages"), select = $("chapters");
   const query = mangaQuery(params.get("a"), params.get("m"));
   const WIDTH_STEP = 100, WIDTH_MIN = 400, WIDTH_MAX = 2400;
-  let pages = [], els = [], chapters = [], current = 0;
+  let pages = [], els = [], chapters = [], current = 0, version = "";
   let paged = true, fitWidth = false;
 
   /* ---------- width ---------- */
@@ -24,6 +24,7 @@
   /* ---------- build ---------- */
   function build(data) {
     pages = data.pages;
+    version = data.version;       // in every image address: a changed folder never shows old pictures
     const title = MM.meta.title(data.meta, data.title);     // the real title from meta.json when there is one
     $("title").textContent = title;
     document.title = title;
@@ -155,7 +156,7 @@
 
   /* ---------- page-by-page mode ---------- */
   const viewerImg = $("page-img");
-  const imgUrl = (i) => "/img?" + query + "&i=" + i;
+  const imgUrl = (i) => "/img?" + query + "&i=" + i + "&v=" + version;
 
   function showPage(i) {
     i = Math.max(0, Math.min(i, pages.length - 1));

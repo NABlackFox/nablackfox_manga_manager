@@ -5,7 +5,7 @@
   const manga = params.get("m") || "";
   const query = mangaQuery(author, manga);
   const BATCH = 10;
-  let pages = [], shown = 0;
+  let pages = [], shown = 0, version = "";      // version: changes with the pages, so old pictures are never shown
 
   const readUrl = (page) => "/read?" + query + "&p=" + page;
 
@@ -41,7 +41,7 @@
       img.alt = ""; img.decoding = "async"; img.loading = "lazy";   // "Load all" adds hundreds: only fetch what scrolls into view
       img.onload = () => box.classList.remove("loading");
       img.onerror = () => { box.classList.remove("loading"); img.remove(); };
-      img.src = "/pthumb?" + query + "&i=" + i;
+      img.src = "/pthumb?" + query + "&i=" + i + "&v=" + version;
       box.appendChild(img);
       if (pages[i].chapter) {
         const tag = document.createElement("span");
@@ -68,6 +68,7 @@
   async function start() {
     const data = await getJson("/api/manga?" + query);
     pages = data.pages;
+    version = data.version;
     const chapters = pages.filter((p) => p.chapter).length;
 
     // meta.json (when the manga has one) gives the real title, the Japanese title, a few facts and the tags
@@ -80,7 +81,7 @@
       $("alt-title").textContent = meta.japanese;
       $("alt-title").hidden = false;
     }
-    $("cover").src = "/thumb?" + query;
+    $("cover").src = "/thumb?" + query + "&v=" + version;
     $("cover").onerror = () => $("cover").remove();
 
     addFact({ value: String(pages.length), after: " pages" });

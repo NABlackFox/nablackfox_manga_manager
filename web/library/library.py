@@ -1,4 +1,5 @@
 """Library lookups. Names always come from real folders, never from raw request paths."""
+import hashlib
 import threading
 from pathlib import Path
 
@@ -37,6 +38,16 @@ def manga_thumb_source(manga_folder):
     return first
   images = list_images(manga_folder)
   return images[0] if images else None
+
+
+def version_of(folder):
+  """Short text that changes whenever the pages of a folder change (names, order or contents).
+
+  It goes into the image addresses, so the browser never shows an old picture for a page number, and edits
+  send it back, so nothing is changed in a folder that looks different from what is on the screen.
+  """
+  state = [(f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in list_images(folder)]
+  return hashlib.sha1(repr(state).encode("utf-8", "replace")).hexdigest()[:12]
 
 
 def scan_pages(folder):

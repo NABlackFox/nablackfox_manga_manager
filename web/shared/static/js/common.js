@@ -29,6 +29,7 @@ window.MM = (() => {
   // name: the folder name. meta: the short meta.json information from the server (or null); when there is one its
   //   title is shown instead of the folder name, and the card remembers what to search in (box.doc).
   // pages: the page count, searchable as pages:>30.
+  // version: changes when the folder changes, so the browser does not keep showing an old cover.
   // Ask, then move a manga folder to the recycle bin. Resolves true when it was deleted.
   async function deleteManga(author, manga, shownName) {
     const label = shownName && shownName !== manga ? shownName + "\n(" + manga + ")" : manga;
@@ -49,7 +50,7 @@ window.MM = (() => {
     }
   }
 
-  function card({ author, manga, name, sub, onDelete, meta, pages }) {
+  function card({ author, manga, name, sub, onDelete, meta, pages, version }) {
     const q = mangaQuery(author, manga);
     const shown = MM.meta.title(meta, name);
     const box = document.createElement("div");
@@ -66,7 +67,7 @@ window.MM = (() => {
     initial.textContent = (shown.trim()[0] || "?").toUpperCase();
     cover.appendChild(initial);
     const img = document.createElement("img");
-    img.loading = "lazy"; img.alt = ""; img.src = "/thumb?" + q;
+    img.loading = "lazy"; img.alt = ""; img.src = "/thumb?" + q + (version ? "&v=" + version : "");
     img.onload = () => initial.remove();
     img.onerror = () => img.remove();
     cover.appendChild(img);

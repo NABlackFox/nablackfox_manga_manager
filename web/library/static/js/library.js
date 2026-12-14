@@ -19,6 +19,7 @@
       name: m.name,
       meta: m.meta,
       pages: m.pages,
+      version: m.v,
       sub: cardSub(m),
       onDelete: () => {                // forget it in the cached library and the counts
         const group = shownData && shownData.find((a) => a.name === authorName);
