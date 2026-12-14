@@ -3,6 +3,7 @@ import webbrowser
 from unittest import mock
 
 from tests.support import CTRL_R, ENTER, ESC, LIBRARY, TerminalTest, main, make_manga, make_zip
+from terminal.shared.prompts import ask_steps
 
 
 class StartTest(TerminalTest):
@@ -33,11 +34,28 @@ class StartTest(TerminalTest):
     with mock.patch.object(webbrowser, "open", return_value=True) as opened:
       self.type(ENTER, start=self.start("read"))
       self.assertShown("Read mode", "http://127.0.0.1:")
-      self.type("read" + ENTER, ENTER, ESC)
+      self.type("read" + ENTER, ESC, ESC)                  # Esc stops reading too
     self.assertEqual(2, opened.call_count)
     with mock.patch.object(webbrowser, "open", return_value=False):
       self.type("1", ENTER, ESC, start=self.start())
       self.assertShown("Could not open the browser automatically")
+
+
+class StepsTest(TerminalTest):
+  def steps(self, *answers):
+    """Three questions that are answered with `answers`. Returns the result and which questions were asked."""
+    answers, asked = list(answers), []
+
+    def step(*before):
+      asked.append(before)
+      return answers.pop(0)
+    return ask_steps(step, step, step), asked
+
+  def test_one_step_back(self):
+    self.assertEqual(([1, 2, 3], [(), (1,), (1, 2)]), self.steps(1, 2, 3))
+    self.assertEqual((None, [()]), self.steps(None))
+    self.assertEqual((None, [(), (1,), (1, 2), (1,), ()]), self.steps(1, 2, None, None, None))
+    self.assertEqual(([1, 5, 6], [(), (1,), (1, 2), (1,), (1, 5)]), self.steps(1, 2, None, 5, 6))
 
 
 class ManagerTest(TerminalTest):

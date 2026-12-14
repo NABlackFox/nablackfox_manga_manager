@@ -1,4 +1,4 @@
-"""Read mode: start the web side, open the browser, and stop it again on Enter."""
+"""Read mode: start the web side, open the browser, and stop it again on Enter or Esc."""
 import webbrowser
 
 from terminal.shared.prompts import pause
@@ -24,7 +24,7 @@ def run_read_mode(library):
   print(f"  {DIM}+ / - width, f fullscreen, h hide the top bar.{RESET}\n")
 
   try:
-    input(f"  {DIM}Press Enter here to stop reading and go back...{RESET}")
+    pause("Press Enter or Esc here to stop reading and go back...")
   finally:
     if server.jobs.busy:
       print(f"\n  {DIM}Finishing what is still running, please wait...{RESET}")

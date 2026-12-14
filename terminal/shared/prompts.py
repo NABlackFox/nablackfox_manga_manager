@@ -1,7 +1,12 @@
-"""Everything that asks the user something. Esc always means "no" or "go back" and gives None (or False)."""
+"""Everything that asks the user something. Esc always goes one step back.
+
+A question gives None (or False) on Esc. Several questions after each other go through ask_steps, which then asks the
+one before again.
+"""
 import re
 
 from prompt_toolkit import prompt
+from prompt_toolkit.formatted_text import ANSI
 from prompt_toolkit.key_binding import KeyBindings
 
 from terminal.shared.ui import BOLD, CYAN, DIM, RED, RESET, YELLOW
@@ -11,10 +16,6 @@ ESC, REFRESH = "esc", "refresh"
 
 # ---------- keys and text ----------
 
-def pause():
-  input(f"  {DIM}Press Enter to go back...{RESET}")
-
-
 def read_text(question, completer=None):
   """Ask for a line of text. None on Esc."""
   keys = KeyBindings()
@@ -23,7 +24,7 @@ def read_text(question, completer=None):
   def _cancel(event):
     event.app.exit(result=None)
 
-  return prompt(question, key_bindings=keys, completer=completer)
+  return prompt(ANSI(question), key_bindings=keys, completer=completer)
 
 
 def read_key(choices, question="  > "):
@@ -39,20 +40,16 @@ def read_key(choices, question="  > "):
     def _pick(event, result=result):
       event.app.exit(result=result)
 
-  return prompt(question, key_bindings=keys)
+  return prompt(ANSI(question), key_bindings=keys)
 
 
-def read_confirm(question):
+def pause(text="Press Enter or Esc to go back..."):
+  read_key({"enter": None, "escape": None}, f"  {DIM}{text}{RESET}")
+
+
+def confirm(question="  Continue? (y/n) "):
+  """Ask before something is changed. False on n and on Esc."""
   return read_key({"y": True, "Y": True, "n": False, "N": False, "escape": False}, question)
-
-
-def confirm(question="  Continue? (y/n) ", cancelled="Nothing was changed."):
-  """Ask before something is changed. On no, say that nothing happened and wait for Enter."""
-  if read_confirm(question):
-    return True
-  print(f"\n  Cancelled. {cancelled}\n")
-  pause()
-  return False
 
 
 def show_message(screen, *lines):
@@ -62,6 +59,23 @@ def show_message(screen, *lines):
     print(f"  {line}")
   print()
   pause()
+
+
+def ask_steps(*steps):
+  """Ask one question after the other. Returns the list of answers, or None on Esc at the first one.
+
+  Every step is a function that gets the answers so far. When it returns None, the step before is asked again.
+  """
+  answers = []
+  while len(answers) < len(steps):
+    answer = steps[len(answers)](*answers)
+    if answer is not None:
+      answers.append(answer)
+    elif answers:
+      answers.pop()
+    else:
+      return None
+  return answers
 
 
 def ask_number(question, show, parse):
@@ -126,7 +140,7 @@ def ask_one(screen, items, question, split=None):
   def show(error):
     screen.open()
     _print_list(items, split)
-    print(f"\n  {DIM}{question}  Esc to cancel.{RESET}\n")
+    print(f"\n  {DIM}{question}  Esc to go back.{RESET}\n")
     if error:
       print(f"  {RED}{error}{RESET}\n")
 
@@ -184,7 +198,7 @@ def _show_several(screen, items, chosen, error, verb, noun, chosen_label, ordere
     print()
   order = f" in the order it should be {verb}" if ordered else ""
   print(f"  {DIM}Enter the number of each {noun}{order} (e.g. 3, or 1 4 2, or 5-9).{RESET}")
-  print(f"  {DIM}Press Enter on an empty line when you are done.  Esc to cancel.{RESET}\n")
+  print(f"  {DIM}Press Enter on an empty line when you are done.  Esc to go back.{RESET}\n")
   if note:
     print(f"  {note}\n")
   if error:

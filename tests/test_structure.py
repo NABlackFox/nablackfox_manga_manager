@@ -35,6 +35,12 @@ class StructureTest(unittest.TestCase):
       for module in imported_by(ast.parse(file.read_text(encoding="utf-8"))):
         self.assertNotEqual("terminal", module.split(".")[0], f"{file.name} imports {module}")
 
+  def test_terminal_asks_with_prompts(self):
+    for file in python_files("terminal"):
+      for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+          self.assertNotEqual("input", node.func.id, f"{file.name}, line {node.lineno}: use terminal/shared/prompts.py, it knows Esc")
+
   def test_web_uses_its_own_popup(self):
     scripts = sorted((PROJECT / "web").rglob("*.js"))
     self.assertTrue(scripts)

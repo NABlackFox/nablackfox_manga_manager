@@ -2,27 +2,35 @@
 from core.chapters.edit_merged import plan_add
 from core.chapters.incoming import NoPages
 from terminal.author_menu.edit_merged.parts import (
-    apply_and_finish, choose_merged_manga, print_folder_name, print_new_chapters, print_totals,
+    apply_and_finish, ask_merged_manga, find_folders, print_folder_name, print_new_chapters, print_totals,
 )
-from terminal.shared.prompts import ask_several, confirm, show_message
+from terminal.shared.prompts import ask_several, ask_steps, confirm, show_message
 from terminal.shared.ui import BOLD, DIM, GREEN, RESET, Screen
 
 
 def run_add_new_chapters(author, library):
   screen = Screen(library, "Add New Chapters", author)
-  picked = choose_merged_manga(screen, allow_empty=True)
-  if picked is None:
+  found = find_folders(screen)
+  if found is None:
     return
-  manga, folders, split = picked
+  answers = ask_steps(
+      lambda: ask_merged_manga(screen, *found, allow_empty=True),
+      lambda picked: ask_several(screen, picked.folders, verb="added", split=picked.split,
+                                 note=f"Adding to: {GREEN}{picked.manga.folder.name}{RESET}"),
+      lambda picked, chosen: _ask_change(screen, picked.manga, chosen),
+  )
+  if answers is not None:
+    change = answers[-1]
+    apply_and_finish(change, f"{len(change.incoming.pages)} pages added. The new chapter folders are in the recycle bin.")
 
-  chosen = ask_several(screen, folders, verb="added", split=split, note=f"Adding to: {GREEN}{manga.folder.name}{RESET}")
-  if chosen is None:
-    return
+
+def _ask_change(screen, manga, chosen):
+  """Show what will happen. Returns the Change on yes, None to choose other folders."""
   try:
     change = plan_add(manga, chosen)
   except NoPages as exc:
     show_message(screen, str(exc))
-    return
+    return None
 
   screen.open()
   print(f"  {BOLD}Adding to{RESET}\n")
@@ -38,6 +46,4 @@ def run_add_new_chapters(author, library):
   print_totals(change)
   print_folder_name(change)
   print(f"\n  After adding, the {len(chosen)} new chapter folder(s) are moved to the recycle bin.\n")
-
-  if confirm():
-    apply_and_finish(change, f"{len(change.incoming.pages)} pages added. The new chapter folders are in the recycle bin.")
+  return change if confirm() else None

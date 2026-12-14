@@ -1,7 +1,7 @@
 """Author menu > Merge manga."""
 from core.files import list_subfolders
 from core.manga import merge
-from terminal.shared.prompts import ask_several, confirm, pause, show_message
+from terminal.shared.prompts import ask_several, ask_steps, confirm, pause, show_message
 from terminal.shared.ui import BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW, Screen, counted
 
 
@@ -11,28 +11,32 @@ def run_merge(author, library):
   if len(folders) < 2:
     show_message(screen, "At least two manga folders are required to merge.")
     return
-  chosen = ask_several(screen, folders, verb="merged")
-  if chosen is None:
-    return
-
-  names = [folder.name for folder in chosen]
-  try:
-    preview = merge.preview(library / author, names)
-  except merge.MergeError as error:
-    show_message(screen, f"{RED}{error}{RESET}")
-    return
-  screen.open()
-  _print_preview(preview)
-  if not confirm():
+  answers = ask_steps(
+      lambda: ask_several(screen, folders, verb="merged"),
+      lambda chosen: _ask_merge(screen, chosen),
+  )
+  if answers is None:
     return
 
   try:
-    result = merge.execute(library / author, names)
+    result = merge.execute(library / author, [folder.name for folder in answers[0]])
   except merge.MergeError as error:
     print(f"\n  {RED}{error}{RESET}\n")
   else:
     _print_result(result)
   pause()
+
+
+def _ask_merge(screen, chosen):
+  """Show what will happen. True on yes, None to choose other folders."""
+  try:
+    preview = merge.preview(screen.library / screen.author, [folder.name for folder in chosen])
+  except merge.MergeError as error:
+    show_message(screen, f"{RED}{error}{RESET}")
+    return None
+  screen.open()
+  _print_preview(preview)
+  return confirm() or None
 
 
 def _print_preview(preview):

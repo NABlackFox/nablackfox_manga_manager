@@ -3,6 +3,7 @@ import shutil
 from collections import Counter
 
 from core.webp.convert import convert_library
+from terminal.shared.prompts import pause
 from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
 
 BAR_WIDTH = 20             # width of the progress bar, in characters
@@ -76,4 +77,5 @@ def convert_to_webp(library):
   print(f"{DIM}Folders nothing to do:   {totals['folders_clean']}{RESET}")
   print(f"{DIM}Folders already marked:  {totals['folders_marked']}{RESET}")
   print(f"{DIM}Markers removed:         {totals['markers_removed']}{RESET}")
-  input("\nPress Enter to return to the admin menu...")
+  print()
+  pause()

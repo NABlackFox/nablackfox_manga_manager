@@ -52,7 +52,7 @@ py main.py manage     # opens the terminal menus straight away
 py main.py -h         # help
 ```
 
-While the browser side is open, the terminal has to stay open too. **Press Enter in the terminal to stop it.** The address is a different one every time.
+While the browser side is open, the terminal has to stay open too. **Press Enter or Esc in the terminal to stop it.** The address is a different one every time.
 
 <details>
 <summary><b>macOS and Linux</b></summary>
@@ -246,6 +246,8 @@ Every change on this page is shown first, and undone if a rename or copy fails. 
 
 Start with `py main.py manage`. In all menus: press the number of a function, `Esc` goes back, `Ctrl+C` exits.
 
+It is the same in every question: `y` or `n` without Enter, and **`Esc` goes one step back**, to the question before. `n` does the same, so you can correct a choice before anything is changed.
+
 ```text
   Authors (4)
 
@@ -334,7 +336,7 @@ If you add or insert a folder that is itself a merged manga, it keeps all its ch
 
 | Function | What it does |
 |---|---|
-| **Grab zip file** | Finds the author of every downloaded zip, shows the plan, and moves and unzips them after you said yes. For zips without a folder it offers to create one, with a name from the file or **any name you type**. Zips with only a number in their name are asked one by one. After each new folder the remaining zips are matched again. A name you made up is not remembered for later zips |
+| **Grab zip file** | Finds the author of every downloaded zip, shows the plan, and moves and unzips them after you said yes. For zips without a folder it offers to create one, with a name from the file or **any name you type**. Zips with only a number in their name are asked one by one. `n` skips the zips of one author, `Esc` stops asking. After each new folder the remaining zips are matched again. A name you made up is not remembered for later zips |
 | **Grab zip file (manual mode)** | You pick the zips and the author yourself. Repeats until you are done |
 | **Convert images to WebP and fix page names** | The same as in the browser |
 | **Check chapter names** | The same as in the browser. It asks once for the sure ones and once for names that count too many chapters |
@@ -522,7 +524,7 @@ They type into the menus and call the web addresses like a user would, in a temp
 | `tests/test_terminal_author.py` | functions of the author menu |
 | `tests/test_terminal_admin.py` | functions of the Admin menu |
 | `tests/test_web.py` | every web address |
-| `tests/test_structure.py` | the one rule, and that the web only uses its own popup |
+| `tests/test_structure.py` | the one rule, that the web only uses its own popup, and that the terminal only asks with `prompts.py` |
 | `tests/support.py` | helpers: fake manga, typed keys, web requests |
 
 The tests do not click through the browser pages. After changing JavaScript or CSS, start `py main.py read` and look at the page.
@@ -572,14 +574,14 @@ def rename_manga(folder, name):
     raise RenameError(f"Could not rename it: {exc}") from exc
 ```
 
-**2. The terminal screen**, also a new file. `Screen` draws the top, and `prompts.py` has a function for every kind of question. They give `None` when the user presses Esc.
+**2. The terminal screen**, also a new file. `Screen` draws the top, and `prompts.py` has a function for every kind of question. They give `None` when the user presses Esc, and `ask_steps` then asks the question before again. Every step gets the answers so far.
 
 ```python
 # terminal/author_menu/rename.py
 """Author menu > Rename manga."""
 from core.files import list_subfolders
 from core.manga.rename import RenameError, rename_manga
-from terminal.shared.prompts import ask_one, read_text, show_message
+from terminal.shared.prompts import ask_one, ask_steps, read_text, show_message
 from terminal.shared.ui import Screen
 
 
@@ -589,12 +591,13 @@ def run_rename(author, library):
   if not folders:
     show_message(screen, "This author has no manga folders.")
     return
-  folder = ask_one(screen, folders, "Choose the manga to rename.")
-  if folder is None:
+  answers = ask_steps(
+      lambda: ask_one(screen, folders, "Choose the manga to rename."),
+      lambda folder: read_text("  New name > "),
+  )
+  if answers is None:
     return
-  name = read_text("  New name > ")
-  if name is None:
-    return
+  folder, name = answers
   try:
     renamed = rename_manga(folder, name)
   except RenameError as exc:
@@ -657,7 +660,7 @@ and in `web/library/static/js/manga.js`, above `$("delete").onclick`:
 
 ```python
 # tests/test_rename.py
-from tests.support import ENTER, LIBRARY, TerminalTest, WebTest, make_manga, manga, names
+from tests.support import ENTER, ESC, LIBRARY, TerminalTest, WebTest, make_manga, manga, names
 
 
 class RenameTerminalTest(TerminalTest):
@@ -666,6 +669,7 @@ class RenameTerminalTest(TerminalTest):
     self.author("Alpha", "6", "1" + ENTER, "New" + ENTER, ENTER)
     self.assertShown("Renamed to New")
     self.assertEqual(["New"], names(LIBRARY / "Alpha"))
+    self.author("Alpha", "6", "1" + ENTER, ESC, ESC)
 
 
 class RenameWebTest(WebTest):

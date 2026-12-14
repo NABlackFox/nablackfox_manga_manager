@@ -4,7 +4,7 @@ from core.files import natural_key
 from core.zips.downloads import list_downloaded_zips, move_zip
 from terminal.admin_menu.move_zips import unzip_and_print
 from terminal.author_picker import ask_author_name, find_author, list_authors, print_authors
-from terminal.shared.prompts import ask_several, confirm, pause, show_message
+from terminal.shared.prompts import ask_several, ask_steps, confirm, pause, show_message
 from terminal.shared.ui import BOLD, DIM, GREEN, RED, RESET, Screen
 
 
@@ -24,17 +24,21 @@ def grab_by_hand(library):
       show_message(screen, "No nhentai ZIP files left in the download folder.")
       return
 
-    chosen = ask_several(screen, zips, verb="moved", noun="ZIP", label="ZIP", ordered=False, chosen_label="ZIPs to move",
-                         note=f"From: {GREEN}{ZIP_SOURCE_FOLDER}{RESET}")
-    if chosen is None:
-      return
     authors = list_authors(library)
     if not authors:
       show_message(screen, "No author folders found in the library.")
       return
-    author = _ask_author(screen, authors, chosen)
-    if author is not None:             # Esc: choose other zips
-      _move(screen, chosen, library / author)
+
+    answers = ask_steps(
+        lambda: ask_several(screen, zips, verb="moved", noun="ZIP", label="ZIP", ordered=False, chosen_label="ZIPs to move",
+                            note=f"From: {GREEN}{ZIP_SOURCE_FOLDER}{RESET}"),
+        lambda chosen: _ask_author(screen, authors, chosen),
+        lambda chosen, author: _ask_move(screen, chosen, library / author),
+    )
+    if answers is None:
+      return
+    chosen, author, _ = answers
+    _move(chosen, library / author)
 
 
 def _ask_author(screen, authors, chosen):
@@ -46,7 +50,7 @@ def _ask_author(screen, authors, chosen):
       print(f"  {zip_file.name}")
     print(f"\n  {BOLD}Authors{RESET} {DIM}({len(authors)}){RESET}\n")
     print_authors(authors, screen.library)
-    print(f"\n  {DIM}Type the author name (Tab to auto-complete).  Esc to cancel.{RESET}\n")
+    print(f"\n  {DIM}Type the author name (Tab to auto-complete).  Esc to go back.{RESET}\n")
     if error:
       print(f"  {RED}{error}{RESET}\n")
 
@@ -59,16 +63,18 @@ def _ask_author(screen, authors, chosen):
     error = f'No author folder named "{text}". Try again.'
 
 
-def _move(screen, zips, author_folder):
+def _ask_move(screen, zips, author_folder):
+  """True on yes, None on no."""
   screen.open()
   print(f"  Move {len(zips)} ZIP(s) to {GREEN}{author_folder.name}{RESET} and unzip them:\n")
   for zip_file in zips:
     note = f"  {RED}(already exists, will be skipped){RESET}" if (author_folder / zip_file.name).exists() else ""
     print(f"  {zip_file.name}{note}")
   print()
-  if not confirm(cancelled="Nothing was moved."):
-    return
+  return confirm() or None
 
+
+def _move(zips, author_folder):
   moved = []
   print()
   for zip_file in zips:

@@ -30,15 +30,30 @@ class GrabTest(TerminalTest):
     make_zip(LIBRARY / "Alpha", "nhentai-8 - [Alpha] again.zip")
     (LIBRARY / "Alpha" / "nhentai-7 - [Alpha] folder").mkdir()
     self.grab(["nhentai-5 - [alpha!] a.zip", "nhentai-6 - (C94) [Some Circle (Gamma Ray)] b.zip", "nhentai-8 - [Alpha] again.zip",
-               "nhentai-7 - [Alpha] folder.zip"], "y" + ENTER)
+               "nhentai-7 - [Alpha] folder.zip"], "y")
     self.assertShown("Matched ZIP files: 4", "destination file already exists", "[SKIPPED]", "[NOT UNZIPPED]", "Moved: 4")
     self.assertEqual(["nhentai-6 - (C94) [Some Circle (Gamma Ray)] b"], self.unzipped("Gamma"))
     self.assertEqual(["nhentai-8 - [Alpha] again.zip", "other.zip"], names(DOWNLOADS))
 
   def test_cancel(self):
-    self.grab(["nhentai-5 - [Alpha] a.zip", CODE_1], "n" + ENTER)
-    self.assertShown("Operation cancelled. No files moved.")
-    self.assertEqual(2, len(names(DOWNLOADS)))
+    for name in ("nhentai-5 - [Alpha] a.zip", CODE_1):
+      make_zip(DOWNLOADS, name)
+    before = snapshot()
+    for key in ("n", ESC):
+      self.admin("1", key)             # straight back to the admin menu
+      self.assertEqual((before, 2), (snapshot(), len(names(DOWNLOADS))))
+
+  def test_esc_goes_one_step_back(self):
+    for name in (AB, CODE_1):
+      make_zip(DOWNLOADS, name)
+    before = snapshot()
+    self.grab([], "y", "3", ESC, ESC, "n", "y", ESC, "n")
+    self.assertShown("Choose the folder name:", "These file names do not say who the author is.", "Skipped.")
+    self.assertEqual((before, 2), (snapshot(), len(names(DOWNLOADS))))
+    self.grab([], "y", ESC, ESC)       # Esc at "Create a folder": the second zip is not asked any more
+    self.assertShown("Author folders created: 0", "still in download folder: 2")
+    self.assertNotIn("Skipped.", self.shown)
+    self.assertEqual(before, snapshot())
 
   def test_nothing_there(self):
     self.grab([])
@@ -48,34 +63,34 @@ class GrabTest(TerminalTest):
     self.assertShown("Download folder does not exist")
 
   def test_new_folder_is_matched_again(self):
-    self.grab([AB, B], "y" + ENTER, "2" + ENTER)
+    self.grab([AB, B], "y", "2")
     self.assertEqual([AB[:-4], B[:-4]], self.unzipped("Bee"))
     self.assertShown("Found 2 possible new author(s).", "Not moved, still in download folder: 0")
 
   def test_custom_names(self):
-    self.grab([AB, B], "y" + ENTER, "9" + ENTER, "3" + ENTER, "a/b" + ENTER, "con" + ENTER, ENTER, "3" + ENTER, "My Name" + ENTER, "n" + ENTER)
-    self.assertShown("Invalid choice", '"a/b" cannot be used', '"con" cannot be used')
+    self.grab([AB, B], "y", "93", "a/b" + ENTER, "con" + ENTER, ENTER, ESC, "3", "My Name" + ENTER, "n")      # 9 does nothing
+    self.assertShown("cannot be empty", '"a/b" cannot be used', '"con" cannot be used')
     self.assertEqual([AB[:-4]], self.unzipped("My Name"))
     self.assertEqual([B], names(DOWNLOADS))
 
   def test_zips_with_only_the_code(self):
-    self.grab([CODE_1, CODE_2], "y" + ENTER, "Foo" + ENTER, "y" + ENTER, "foo" + ENTER, "y" + ENTER)
+    self.grab([CODE_1, CODE_2], "y", "Foo" + ENTER, "y", "foo" + ENTER, "y")
     self.assertShown("Use the existing folder Foo?")
     self.assertEqual([CODE_1[:-4], CODE_2[:-4]], self.unzipped("Foo"))
 
   def test_existing_folder_refused_and_stop(self):
-    self.grab([CODE_1, CODE_2], "y" + ENTER, "alpha" + ENTER, "n" + ENTER, ENTER, "q" + ENTER)
+    self.grab([CODE_1, CODE_2], "y", "alpha" + ENTER, "n", ESC, "n", ESC)
     self.assertShown("Skipped.", "Moved: 0")
     self.assertEqual([CODE_1, CODE_2], names(DOWNLOADS))
 
   def test_fully_japanese_names(self):
     zips = ["nhentai-6 - [山田太郎] a.zip", "nhentai-7 - [鈴木] b.zip"]
-    self.grab(zips, "y" + ENTER, "1" + ENTER, "y" + ENTER, "1" + ENTER)
+    self.grab(zips, "y", "1", "y", "1")
     self.assertEqual(([zips[0][:-4]], [zips[1][:-4]]), (self.unzipped("山田太郎"), self.unzipped("鈴木")))
 
   def test_zip_in_the_way(self):
     make_zip(LIBRARY / "Alpha", CODE_1)
-    self.grab([CODE_1], "y" + ENTER, "Alpha" + ENTER, "y" + ENTER)
+    self.grab([CODE_1], "y", "Alpha" + ENTER, "y")
     self.assertShown("[FAILED]", "already exists", "still in download folder: 1")
 
 
@@ -85,9 +100,9 @@ class GrabByHandTest(TerminalTest):
     for name in (CODE_1, CODE_2, AB):
       make_zip(DOWNLOADS, name)
     make_zip(LIBRARY / "Alpha", CODE_2)
-    self.admin("2", "2-3" + ENTER, ENTER, ESC, "2-3" + ENTER, ENTER, "nobody" + ENTER, "ALPHA" + ENTER, "n", ENTER,
-               "2-3" + ENTER, ENTER, "alpha" + ENTER, "y", ENTER, ESC)
-    self.assertShown("ZIPs to move", 'No author folder named "nobody"', "Cancelled. Nothing was moved.", "already exists, will be skipped",
+    self.admin("2", "2-3" + ENTER, ENTER, ESC, "2-3" + ENTER, ENTER, "nobody" + ENTER, "ALPHA" + ENTER, "n",
+               "alpha" + ENTER, "y", ENTER, ESC)
+    self.assertShown("ZIPs to move", 'No author folder named "nobody"', "already exists, will be skipped",
                      "Moved: 1", "Failed: 1")
     self.assertEqual([AB, CODE_2], names(DOWNLOADS))
     self.assertIn(CODE_1[:-4], names(LIBRARY / "Alpha"))
@@ -145,7 +160,7 @@ class ConvertTest(TerminalTest):
 
   def test_empty_library(self):
     (LIBRARY / "Alpha").mkdir()
-    self.convert()
+    self.admin("3", ESC)
     self.assertShown("Found 1 author folder(s), 0 chapter folder(s).")
     self.assertEqual(["Alpha"], list({path.split("/")[1] for path in snapshot()}))
 

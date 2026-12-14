@@ -2,9 +2,11 @@
 from core.zips.author_match import find_author_folder, group_by_author
 from core.zips.downloads import find_same_folder, folder_name_problem
 from terminal.admin_menu.move_zips import move_and_print, unzip_and_print
+from terminal.shared.prompts import confirm, read_key, read_text
 from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
 
 LINE = "=" * 45
+STOP = "stop"
 
 
 def create_missing_authors(waiting, library):
@@ -30,13 +32,13 @@ def create_missing_authors(waiting, library):
     names, zips = group
     asked.update(zips)
 
-    answer = _ask_create(zips)
-    if answer == "q":
+    answer = _ask_author(names, zips, library)
+    if answer == STOP:
       break
-    folder, created = _ask_author_folder(names, library) if answer == "y" else (None, False)
-    if folder is None:
+    if answer is None:
       print(f"{DIM}Skipped.{RESET}")
       continue
+    folder, created = answer
     created_count += created
 
     # Match again: zips of other groups can fit the new folder too.
@@ -51,22 +53,29 @@ def create_missing_authors(waiting, library):
   print(f"{YELLOW}Not moved, still in download folder: {sum(z.exists() for z in all_zips)}{RESET}")
 
 
-def _ask_create(zips):
-  print(f"\n{DIM}{'-' * 45}{RESET}")
-  print(f"{GREEN}ZIP files for this author: {len(zips)}{RESET}")
-  for zip_file in zips:
-    print(f"  {zip_file.name}")
-  return input(
-      f"\n{YELLOW}Create a folder for these ZIPs and move them there? [y/N, q = stop asking]: {RESET}"
-  ).strip().casefold()
+def _ask_author(names, zips, library):
+  """Returns (folder, created), None to skip these zips, or STOP."""
+  while True:
+    print(f"\n{DIM}{'-' * 45}{RESET}")
+    print(f"{GREEN}ZIP files for this author: {len(zips)}{RESET}")
+    for zip_file in zips:
+      print(f"  {zip_file.name}")
+    print(f"\n{DIM}y = yes, n = skip these ZIPs, Esc = stop asking{RESET}")
+    answer = read_key({"y": True, "Y": True, "n": None, "N": None, "escape": STOP},
+                      f"{YELLOW}Create a folder for these ZIPs and move them there? (y/n) {RESET}")
+    if answer is not True:
+      return answer
+    found = _ask_author_folder(names, library)
+    if found is not None:              # Esc: ask about these zips again
+      return found
 
 
 def _ask_author_folder(names, library):
-  """Choose a name and make that folder, or use the one that exists. Returns (folder, created); (None, False) to skip."""
+  """Choose a name and make that folder, or use the one that exists. Returns (folder, created), or None on Esc."""
   while True:
     name = _ask_folder_name(names)
     if name is None:
-      return None, False
+      return None
     try:
       existing = find_same_folder(library, name)
       if existing is None:
@@ -76,48 +85,45 @@ def _ask_author_folder(names, library):
     except OSError as exc:
       print(f"{RED}[FAILED] Could not create folder: {exc}{RESET}")
       continue
-    answer = input(f"{YELLOW}Folder already exists. Use the existing folder {existing.name}? [y/N]: {RESET}")
-    if answer.strip().casefold() == "y":
+    if confirm(f"{YELLOW}Folder already exists. Use the existing folder {existing.name}? (y/n) {RESET}"):
       return existing, False
 
 
 def _ask_folder_name(names):
-  """A name from the file name, or one that is typed. None to skip."""
+  """A name from the file name, or one that is typed. None on Esc."""
   if not names:
-    print(f"{DIM}These file names do not say who the author is.{RESET}")
-    return _ask_custom_name("Folder name (Enter to skip): ")
+    print(f"\n{DIM}These file names do not say who the author is.{RESET}")
+    return _ask_custom_name()
 
-  print(f"\n{GREEN}Choose the folder name:{RESET}")
-  for number, (letter, name) in enumerate(zip("AB", names), start=1):
-    print(f"  {number}. Candidate {letter}: {name}")
-  print("  3. Enter a custom folder name")
-  print("  0. Skip")
-
+  choices = {str(number): name for number, name in enumerate(names, start=1)}
   while True:
-    choice = input("Your choice: ").strip()
-    if choice == "0":
+    print(f"\n{GREEN}Choose the folder name:{RESET}")
+    for number, name in choices.items():
+      print(f"  {number}. Candidate {'AB'[int(number) - 1]}: {name}")
+    print("  3. Enter a custom folder name")
+    print(f"{DIM}Press a number. Esc to go back.{RESET}")
+
+    name = read_key({**choices, "3": "", "escape": None}, "Your choice: ")
+    if name is None:
       return None
-    if choice in ("1", "2") and int(choice) <= len(names):
-      name = names[int(choice) - 1]
+    if name:
       problem = folder_name_problem(name)
       if not problem:
         return name
       print(f"{RED}{problem} Enter a custom name instead.{RESET}")
-    elif choice == "3":
-      name = _ask_custom_name("Enter custom folder name (Enter to go back): ")
-      if name is not None:
-        return name
     else:
-      print(f"{RED}Invalid choice. Try again.{RESET}")
+      name = _ask_custom_name()
+      if name is not None:             # Esc: show the choices again
+        return name
 
 
-def _ask_custom_name(question):
-  """Ask until the text can be a folder name. None on an empty line."""
+def _ask_custom_name():
+  """Ask until the text can be a folder name. None on Esc."""
   while True:
-    name = input(question).strip()
-    if not name:
+    name = read_text("Folder name (Esc to go back): ")
+    if name is None:
       return None
-    problem = folder_name_problem(name)
+    problem = folder_name_problem(name.strip())
     if not problem:
-      return name
+      return name.strip()
     print(f"{RED}{problem}{RESET}")

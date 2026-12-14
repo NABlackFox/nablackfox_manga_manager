@@ -5,7 +5,7 @@ from core.chapters.merged_folder import chapters_in_name
 from core.files import list_subfolders
 from core.manga.delete_pages import STAGING_NAME, delete_and_renumber
 from core.pages import MangaPages, parse_page
-from terminal.shared.prompts import ask_one, ask_several, confirm, pause, show_message
+from terminal.shared.prompts import ask_one, ask_several, ask_steps, confirm, pause, show_message
 from terminal.shared.ui import BOLD, DIM, GREEN, RED, RESET, YELLOW, Screen
 
 PageRow = namedtuple("PageRow", "number name")       # one line of the list: .name is what is shown
@@ -17,21 +17,14 @@ def run_delete_pages(author, library):
   if not folders:
     show_message(screen, "No folders with numbered page images were found.")
     return
-  folder = ask_one(screen, folders, "Choose the manga folder to delete pages from.")
-  if folder is None:
+  answers = ask_steps(
+      lambda: ask_one(screen, folders, "Choose the manga folder to delete pages from."),
+      lambda folder: _ask_pages(screen, folder),
+      lambda folder, selected: _warn_three_times(folder, selected) or None,
+  )
+  if answers is None:
     return
-  rows = _page_rows(MangaPages(folder))
-  if not rows:
-    show_message(screen, "No numbered page images remain in this folder.")
-    return
-
-  picked = ask_several(screen, rows, verb="deleted", noun="page", label="Page", ordered=False, chosen_label="Pages to delete",
-                       note=f"Deleting from: {GREEN}{folder.name}{RESET}")
-  if picked is None:
-    return
-  selected = sorted(row.number for row in picked)
-  if not _warn_three_times(folder, selected):
-    return
+  folder, selected, _ = answers
 
   try:
     deleted, remaining, recycle_error = delete_and_renumber(folder, selected)
@@ -41,6 +34,17 @@ def run_delete_pages(author, library):
   else:
     _print_result(folder, selected, deleted, remaining, recycle_error)
   pause()
+
+
+def _ask_pages(screen, folder):
+  """The chosen page numbers in order. None on Esc."""
+  rows = _page_rows(MangaPages(folder))
+  if not rows:
+    show_message(screen, "No numbered page images remain in this folder.")
+    return None
+  picked = ask_several(screen, rows, verb="deleted", noun="page", label="Page", ordered=False, chosen_label="Pages to delete",
+                       note=f"Deleting from: {GREEN}{folder.name}{RESET}")
+  return None if picked is None else sorted(row.number for row in picked)
 
 
 def _page_rows(manga):

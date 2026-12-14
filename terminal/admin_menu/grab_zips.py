@@ -7,46 +7,44 @@ from core.zips.author_match import find_author_folder
 from core.zips.downloads import list_downloaded_zips
 from terminal.admin_menu.create_authors import create_missing_authors
 from terminal.admin_menu.move_zips import move_and_print, unzip_and_print
+from terminal.shared.prompts import confirm, pause
 from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
-
-BACK = "\nPress Enter to return to the admin menu..."
 
 
 def grab_zips(library):
-  _grab(library)
-  input(BACK)
+  zips = _find_zips(library)
+  if zips:
+    # Show the complete plan before anything is moved.
+    matched, no_author, already_there = _match(zips, list_subfolders(library))
+    total = sum(map(len, matched.values()))
+    _print_plan(zips, matched, no_author, already_there, total)
+    if total:
+      if not confirm(f"\nMove these {total} ZIP file(s) to their author folders and unzip them? (y/n) "):
+        return
+      _move(matched, left=len(no_author) + len(already_there))
+    else:
+      print(f"\n{YELLOW}Nothing can be moved safely.{RESET}")
+    create_missing_authors(no_author, library)
+  print()
+  pause()
 
 
-def _grab(library):
+def _find_zips(library):
+  """The downloaded zips. Says why when there are none."""
   if not ZIP_SOURCE_FOLDER.is_dir():
     print(f"{RED}Download folder does not exist or is not accessible:\n{ZIP_SOURCE_FOLDER}{RESET}")
-    return
+    return []
   if not library.is_dir():
     print(f"{RED}Manga library folder does not exist or is not accessible:\n{library}{RESET}")
-    return
+    return []
   try:
     zips = sorted(list_downloaded_zips(ZIP_SOURCE_FOLDER), key=lambda file: file.name.casefold())
   except OSError as exc:
     print(f"{RED}Cannot scan a folder: {exc}{RESET}")
-    return
-
-  # Show the complete plan before anything is moved.
-  matched, no_author, already_there = _match(zips, list_subfolders(library))
-  total = sum(map(len, matched.values()))
-  _print_plan(zips, matched, no_author, already_there, total)
+    return []
   if not zips:
-    print(f"\n{DIM}No matching ZIP files were found.{RESET}")
-    return
-
-  if total:
-    answer = input(f"\nMove these {total} ZIP file(s) to their author folders and unzip them? [y/N]: ")
-    if answer.strip().casefold() != "y":
-      print(f"\n{YELLOW}Operation cancelled. No files moved.{RESET}")
-      return
-    _move(matched, left=len(no_author) + len(already_there))
-  else:
-    print(f"\n{YELLOW}Nothing can be moved safely.{RESET}")
-  create_missing_authors(no_author, library)
+    print(f"Download folder: {ZIP_SOURCE_FOLDER}\n\n{DIM}No matching ZIP files were found.{RESET}")
+  return zips
 
 
 def _match(zips, authors):

@@ -37,11 +37,11 @@ class UnzipTest(TerminalTest):
   def test_cancel_and_nothing(self):
     make_zip(ALPHA, "a.zip")
     before = snapshot()
-    self.author("Alpha", "1", "n", ENTER)
-    self.assertShown("Cancelled. Nothing was changed.")
+    self.author("Alpha", "1", "n")
+    self.author("Alpha", "1", ESC)
     self.assertEqual(before, snapshot())
     (ALPHA / "a.zip").unlink()
-    self.author("Alpha", "1", ENTER)
+    self.author("Alpha", "1", ESC)
     self.assertShown("Nothing to unzip.")
 
 
@@ -79,16 +79,15 @@ class MergeTest(TerminalTest):
     (ALPHA / "Empty 2").mkdir()
     before = snapshot()
     self.author("Alpha", "2", ESC)
-    self.author("Alpha", "2", "3 4" + ENTER, ENTER, "n", ENTER)
-    self.assertShown("Cancelled. Nothing was changed.")
-    self.author("Alpha", "2", "1" + ENTER, ENTER, ENTER)
+    self.author("Alpha", "2", "3 4" + ENTER, ENTER, "n", "3 4" + ENTER, ENTER, ESC, ESC)
+    self.author("Alpha", "2", "1" + ENTER, ENTER, ENTER, ESC)
     self.assertShown("Select at least two manga")
-    self.author("Alpha", "2", "1 2" + ENTER, ENTER, ENTER)
+    self.author("Alpha", "2", "1 2" + ENTER, ENTER, ENTER, ESC)
     self.assertShown("No image files found")
     self.assertEqual(before, snapshot())
     make_manga("Alpha", "One Chapters 1-2", 1)
     before = snapshot()
-    self.author("Alpha", "2", "3 5" + ENTER, ENTER, ENTER)
+    self.author("Alpha", "2", "3 5" + ENTER, ENTER, ENTER, ESC)
     self.assertShown('"One Chapters 1-2" already exists')
     self.assertEqual(before, snapshot())
 
@@ -145,18 +144,27 @@ class EditMergedTest(TerminalTest):
     shutil.rmtree(ALPHA / "New")
     make_manga("Alpha", "New", 2)
     (ALPHA / "Nothing").mkdir()
-    self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, "2" + ENTER, ENTER, ESC)
+    self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, "2" + ENTER, ENTER, ESC, ESC, ESC, ESC)
     self.assertShown("No image files found in Nothing.")
     self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, "1" + ENTER, "y", ENTER, ESC)
     self.assertShown("Same length, nothing to shift.")
 
   def test_cancel_everywhere(self):
     before = snapshot()
-    for keys in (("1", ESC), ("1", "1" + ENTER, ESC), ("1", "1" + ENTER, "1" + ENTER, ENTER, "n", ENTER),
-                 ("2", ESC), ("2", "1" + ENTER, ESC), ("2", "1" + ENTER, "1" + ENTER, ESC), ("2", "1" + ENTER, "1" + ENTER, "1" + ENTER, ENTER, ESC, ENTER),
-                 ("3", ESC), ("3", "1" + ENTER, ESC), ("3", "1" + ENTER, "1" + ENTER, ESC), ("3", "1" + ENTER, "1" + ENTER, "1" + ENTER, "n", ENTER)):
+    one = "1" + ENTER
+    for keys in (("1", ESC), ("1", one, one, ENTER, "n", ESC, ESC),          # one Esc for every question
+                 ("2", ESC), ("2", one, one, one, ENTER, ESC, ESC, ESC, ESC),
+                 ("3", ESC), ("3", one, one, one, "n", ESC, ESC, ESC)):
       self.author("Alpha", "3", *keys, ESC)
     self.assertEqual(before, snapshot())
+
+  def test_back_and_another_answer(self):
+    make_manga("Alpha", "Other Chapters 1-2", 2, (1, 2))
+    (ALPHA / "Zero").mkdir()
+    self.author("Alpha", "3", "2", "2" + ENTER, "1" + ENTER, "1" + ENTER, ENTER, "n", ESC, ESC,        # back to the merged manga
+                "1" + ENTER, "2" + ENTER, "2" + ENTER, ENTER, ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("No image files", "3 pages inserted as chapter 2.")
+    self.assertEqual(["Book Chapters 1-4", "Other Chapters 1-2", "Zero"], names(ALPHA))
 
   def test_undo(self):
     before = snapshot()
@@ -175,9 +183,9 @@ class EditMergedTest(TerminalTest):
 
   def test_missing_marker(self):
     (self.book / "003-chapter2.png").rename(self.book / "003.png")
-    self.author("Alpha", "3", "2", "1" + ENTER, "2" + ENTER, "4" + ENTER, ESC, ESC)
+    self.author("Alpha", "3", "2", "1" + ENTER, "2" + ENTER, "4" + ENTER, ESC, ESC, ESC, ESC)
     self.assertShown("Chapter 2 has no marker", "no marker")
-    self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, ESC, ESC)
+    self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, ESC, ESC, ESC)
     self.assertShown("Chapter 2 has no marker")
 
   def test_needs_folders(self):
@@ -208,14 +216,14 @@ class MarkerTest(TerminalTest):
   def test_move_and_set(self):
     book = make_manga("Alpha", BOOK, 6, (1, 3, 5))
     self.author("Alpha", "4", "1" + ENTER, "9" + ENTER, "2" + ENTER, "x" + ENTER, "99" + ENTER, "5" + ENTER, "1" + ENTER, "4" + ENTER, "y",
-                "2" + ENTER, "4" + ENTER, ENTER, "2" + ENTER, "3" + ENTER, "n", "2" + ENTER, ESC, ESC)
+                "2" + ENTER, "4" + ENTER, ENTER, "3" + ENTER, "n", ESC, "2" + ENTER, ESC, ESC, ESC)
     self.assertShown("Enter a chapter from 1 to 3.", "Enter a page number.", "Page 99 does not exist", "must start before it", "must start after it",
                      "Chapter 2 already starts at page 4")
     self.assertEqual(["001-chapter1.png", "002.png", "003.png", "004-chapter2.png", "005-chapter3.png", "006.png"], names(book))
 
   def test_first_marker(self):
     plain = make_manga("Alpha", "Plain", 2)
-    self.author("Alpha", "4", "1" + ENTER, "1" + ENTER, "1" + ENTER, "y", ESC)
+    self.author("Alpha", "4", "1" + ENTER, "1" + ENTER, "1" + ENTER, "y", ESC, ESC)
     self.assertEqual(["001-chapter1.png", "002.png"], names(plain))
 
   def test_undo_and_nothing(self):
@@ -225,7 +233,7 @@ class MarkerTest(TerminalTest):
     make_manga("Alpha", BOOK, 6, (1, 3, 5))
     before = snapshot()
     with rename_fails_at("004-chapter2.png"):
-      self.author("Alpha", "4", "1" + ENTER, "2" + ENTER, "4" + ENTER, "y", ENTER, ESC)
+      self.author("Alpha", "4", "1" + ENTER, "2" + ENTER, "4" + ENTER, "y", ENTER, ESC, ESC)
     self.assertShown("Failed: the file is in use", "Everything was rolled back.")
     self.assertEqual(before, snapshot())
     self.author("Alpha", "4", ESC)
@@ -242,8 +250,8 @@ class DeletePagesTest(TerminalTest):
   def test_cancel(self):
     make_manga("Alpha", "Plain", 3)
     before = snapshot()
-    for keys in ((ESC,), ("1" + ENTER, ESC), ("1" + ENTER, "1" + ENTER, ENTER, "n", ENTER),
-                 ("1" + ENTER, "1" + ENTER, ENTER, "y", "n", ENTER), ("1" + ENTER, "1" + ENTER, ENTER, "y", "y", ESC, ENTER)):
+    for keys in ((ESC,), ("1" + ENTER, ESC, ESC), ("1" + ENTER, "1" + ENTER, ENTER, "n", ESC, ESC),
+                 ("1" + ENTER, "1" + ENTER, ENTER, "y", "n", ESC, ESC), ("1" + ENTER, "1" + ENTER, ENTER, "y", "y", ESC, ESC, ESC)):
       self.author("Alpha", "5", *keys)
     self.assertEqual(before, snapshot())
 

@@ -6,6 +6,7 @@ never touch the real manga, the real downloads or the real recycle bin.
 The tests only use the program from the outside (typed keys and web addresses). They do not know how it is built
 inside, so they stay the same when the code is reorganised.
 """
+import asyncio
 import atexit
 import contextlib
 import hashlib
@@ -71,6 +72,7 @@ _keys = []                                     # what is typed next, one entry p
 
 
 def _next_keys(question):
+  question = getattr(question, "value", question)        # the text of an ANSI(...)
   print(question, end="")
   if not _keys:
     raise AssertionError(f"The program asked one question more than expected: {question!r}")
@@ -84,18 +86,17 @@ def _typed_prompt(question="", **options):
   keys = _next_keys(question)
   with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
     pipe.send_text(keys)
-    return _real_prompt(question, pre_run=_no_wait_after_esc, **options)
+    return _real_prompt(question, pre_run=lambda: _start_question(keys), **options)
 
 
-def _no_wait_after_esc():
-  get_app().ttimeoutlen = 0.01                 # normally half a second, to see if more keys follow
+def _start_question(keys):
+  app = get_app()
+  app.ttimeoutlen = 0.01                       # after Esc, normally half a second to see if more keys follow
 
-
-def _typed_input(question=""):
-  keys = _next_keys(question)
-  if not keys.endswith(ENTER):
-    raise AssertionError(f"{question!r} needs a line that ends with Enter, not {keys!r}")
-  return keys[:-1]
+  def give_up():
+    if app.is_running and not app.is_done:
+      app.exit(exception=AssertionError(f"The question does not react to {keys!r}"))
+  asyncio.get_running_loop().call_later(5, give_up)      # without this, a wrong key would wait forever
 
 
 prompt_toolkit.prompt = _typed_prompt
@@ -211,7 +212,7 @@ class TerminalTest(LibraryTest):
     """Type into the program, one entry per question. Returns everything that was shown."""
     _keys[:] = keys
     shown = io.StringIO()
-    with contextlib.redirect_stdout(shown), mock.patch("builtins.input", _typed_input):
+    with contextlib.redirect_stdout(shown):
       (start or _run_manager)()
     self.assertEqual([], _keys, "The program stopped asking too early:\n" + shown.getvalue()[-2000:])
     self.shown = shown.getvalue()

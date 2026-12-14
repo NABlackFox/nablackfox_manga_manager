@@ -3,31 +3,43 @@ from core.chapters.edit_merged import parse_replace, plan_replace
 from core.chapters.incoming import NoPages
 from core.chapters.merged_folder import chapter_count
 from terminal.author_menu.chapter_list import show_chapters
-from terminal.author_menu.edit_merged.parts import apply_and_finish, choose_merged_manga, print_shift, print_totals
-from terminal.shared.prompts import ask_number, ask_one, confirm, show_message
+from terminal.author_menu.edit_merged.parts import apply_and_finish, ask_merged_manga, find_folders, print_shift, print_totals
+from terminal.shared.prompts import ask_number, ask_one, ask_steps, confirm, show_message
 from terminal.shared.ui import BOLD, CYAN, DIM, GREEN, RED, RESET, Screen
 
 
 def run_update_chapter(author, library):
   screen = Screen(library, "Update Chapter", author)
-  picked = choose_merged_manga(screen)
-  if picked is None:
+  found = find_folders(screen)
+  if found is None:
     return
-  manga, folders, split = picked
+  answers = ask_steps(
+      lambda: ask_merged_manga(screen, *found),
+      lambda picked: _ask_chapter(screen, picked.manga),
+      lambda picked, chapter: ask_one(screen, picked.folders, f"Enter the number of the folder with the NEW chapter {chapter}.",
+                                      picked.split),
+      lambda picked, chapter, new_folder: _ask_change(screen, picked.manga, chapter, new_folder),
+  )
+  if answers is None:
+    return
+  _, chapter, _, change = answers
+  old_count = change.splice.end - change.splice.start + 1
+  apply_and_finish(change, f"Chapter {chapter} replaced: {old_count} pages -> {len(change.incoming.pages)} pages.")
 
+
+def _ask_chapter(screen, manga):
   hint = "Enter the chapter you want to replace."
-  chapter = ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, chapter_count(manga), hint, error),
-                       lambda text: parse_replace(manga, text))
-  if chapter is None:
-    return
-  new_folder = ask_one(screen, folders, f"Enter the number of the folder with the NEW chapter {chapter}.", split)
-  if new_folder is None:
-    return
+  return ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, chapter_count(manga), hint, error),
+                    lambda text: parse_replace(manga, text))
+
+
+def _ask_change(screen, manga, chapter, new_folder):
+  """Show what will happen. Returns the Change on yes, None to choose another folder."""
   try:
     change = plan_replace(manga, new_folder, chapter)
   except NoPages:
     show_message(screen, f"{RED}No image files found in {new_folder.name}.{RESET}")
-    return
+    return None
 
   start, end, digits = change.splice.start, change.splice.end, change.splice.digits
   old_count, new_count = end - start + 1, len(change.incoming.pages)
@@ -39,6 +51,4 @@ def run_update_chapter(author, library):
   print_shift(change)
   print_totals(change)
   print(f"\n  Afterwards the replaced pages and the folder {new_folder.name}\n  are moved to the recycle bin.\n")
-
-  if confirm():
-    apply_and_finish(change, f"Chapter {chapter} replaced: {old_count} pages -> {new_count} pages.")
+  return change if confirm() else None

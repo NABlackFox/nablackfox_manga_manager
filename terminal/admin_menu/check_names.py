@@ -1,6 +1,6 @@
 """Admin > Check chapter names: find folder names that do not fit their chapters, and rename them."""
 from core.chapters.check_names import check_library, fix
-from terminal.shared.prompts import pause, read_confirm
+from terminal.shared.prompts import confirm, pause
 from terminal.shared.ui import BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW, Screen, counted
 
 
@@ -35,7 +35,7 @@ def _offer(findings, title):
   print(f"  {BOLD}{title}{RESET}\n")
   for finding in findings:
     _print_finding(finding)
-  if not read_confirm(f"  Rename {counted(len(findings), 'folder')}? (y/n) "):
+  if not confirm(f"  Rename {counted(len(findings), 'folder')}? (y/n) "):
     print("\n  Nothing was renamed.\n")
     return
   errors = [(finding, fix(finding)) for finding in findings]

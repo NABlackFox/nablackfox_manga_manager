@@ -4,35 +4,47 @@ from core.chapters.incoming import NoPages
 from core.chapters.merged_folder import chapter_count
 from terminal.author_menu.chapter_list import show_chapters
 from terminal.author_menu.edit_merged.parts import (
-    apply_and_finish, choose_merged_manga, print_folder_name, print_new_chapters, print_shift, print_totals,
+    apply_and_finish, ask_merged_manga, find_folders, print_folder_name, print_new_chapters, print_shift, print_totals,
 )
-from terminal.shared.prompts import ask_number, ask_several, confirm, show_message
+from terminal.shared.prompts import ask_number, ask_several, ask_steps, confirm, show_message
 from terminal.shared.ui import BOLD, GREEN, RESET, Screen
 
 
 def run_add_missing_chapter(author, library):
   screen = Screen(library, "Add Missing Chapter", author)
-  picked = choose_merged_manga(screen)
-  if picked is None:
+  found = find_folders(screen)
+  if found is None:
     return
-  manga, folders, split = picked
-  count = chapter_count(manga)
+  answers = ask_steps(
+      lambda: ask_merged_manga(screen, *found),
+      lambda picked: _ask_number(screen, picked.manga),
+      lambda picked, first: ask_several(
+          screen, picked.folders, verb="inserted", split=picked.split,
+          note=f"Inserting into: {GREEN}{picked.manga.folder.name}{RESET} starting as chapter {first}"),
+      lambda picked, first, chosen: _ask_change(screen, picked.manga, first, chosen),
+  )
+  if answers is None:
+    return
+  _, first, _, change = answers
+  chapters = f"chapter {first}" if change.added == 1 else f"chapters {first}-{first + change.added - 1}"
+  apply_and_finish(change, f"{len(change.incoming.pages)} pages inserted as {chapters}.")
 
+
+def _ask_number(screen, manga):
+  count = chapter_count(manga)
   hint = f"Enter the number the new chapter gets. Chapters from that number move up ({count + 1} = add at the end)."
-  first = ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, count, hint, error),
-                     lambda text: parse_insert(manga, text))
-  if first is None:
-    return
-  chosen = ask_several(screen, folders, verb="inserted", split=split,
-                       note=f"Inserting into: {GREEN}{manga.folder.name}{RESET} starting as chapter {first}")
-  if chosen is None:
-    return
+  return ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, count, hint, error),
+                    lambda text: parse_insert(manga, text))
+
+
+def _ask_change(screen, manga, first, chosen):
+  """Show what will happen. Returns the Change on yes, None to choose other folders."""
   try:
     change = plan_insert(manga, chosen, first)
   except NoPages as exc:
     show_message(screen, str(exc))
-    return
-  added = change.added
+    return None
+  count, added = change.count, change.added
 
   screen.open()
   print(f"  {BOLD}In{RESET}  {GREEN}{manga.folder.name}{RESET}\n")
@@ -44,7 +56,4 @@ def run_add_missing_chapter(author, library):
   print_totals(change)
   print_folder_name(change)
   print(f"\n  After inserting, the {len(chosen)} new chapter folder(s) are moved to the recycle bin.\n")
-
-  if confirm():
-    chapters = f"chapter {first}" if added == 1 else f"chapters {first}-{first + added - 1}"
-    apply_and_finish(change, f"{len(change.incoming.pages)} pages inserted as {chapters}.")
+  return change if confirm() else None
