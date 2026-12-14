@@ -117,6 +117,7 @@ a { color: inherit; }
 .btn:hover { filter: brightness(1.08); }
 .btn.ghost { background: var(--surface-2); color: var(--ink); border-color: var(--line); font-weight: 500; }
 .btn.ghost:hover { border-color: var(--accent); filter: none; }
+.btn.danger { background: var(--danger); border-color: var(--danger); }
 .btn svg { width: 16px; height: 16px; }
 
 /* small round button: filters, choices */
@@ -148,6 +149,37 @@ a { color: inherit; }
   min-width: 24px; padding: 1px 7px; text-align: center; font: 12px var(--font);
   color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px;
 }
+
+/* the popup for questions and messages (dialog.js) */
+.dialog {
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; overflow: hidden;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow); font: 14px/1.5 var(--font);
+}
+.dialog:focus { outline: none; }
+.dialog::backdrop { background: rgba(0, 0, 0, .6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.dialog[open] { animation: dialog-in .16s var(--ease); }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px); } }
+.dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); }
+.dialog h2 { margin: 0; padding: 22px 24px 0; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.dialog.bad h2 { color: var(--danger); }
+.dialog-body { display: grid; gap: 14px; padding: 12px 24px 4px; overflow-y: auto; scrollbar-width: thin; white-space: pre-line; overflow-wrap: anywhere; }
+.dialog-body:empty { padding-bottom: 0; }
+.dialog-body ul, .dialog-body ol {
+  max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; scrollbar-width: thin; list-style: none; counter-reset: row;
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px;
+}
+.dialog-body li { padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
+.dialog-body li:last-child { border-bottom: 0; }
+.dialog-body ol li { counter-increment: row; }
+.dialog-body ol li::before { content: counter(row) ". "; color: var(--accent); font-weight: 650; }
+.dialog-note { margin: 0; color: var(--dim); font-size: 13px; }
+.dialog-input {
+  width: 100%; height: 38px; padding: 0 12px; background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius); font: inherit;
+}
+.dialog-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; padding: 18px 24px 22px; }
 
 /* ---------- gallery information from meta.json (manga page + reader) ---------- */
 .alt-title { margin: -8px 0 14px; color: var(--dim); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }

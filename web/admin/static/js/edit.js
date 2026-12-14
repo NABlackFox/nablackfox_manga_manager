@@ -7,14 +7,14 @@
   let busy = false;
 
   // ---------- changing something ----------
-  // ask: what the server would do -> the text of the question. Every request carries the version of the folder
+  // question: what the server would do -> the popup that asks (see dialog.js). Every request carries the version of the folder
   // that is on the screen, so the server refuses when the folder was changed somewhere else.
   async function change(path, body, question, done) {
     if (busy) return;
     busy = true; $("note").textContent = ""; document.body.classList.add("busy");
     try {
       const send = (step) => post("/api/edit/" + path + "/" + step + "?" + query, { ...body, version: data.version });
-      if (!confirm(question(await send("plan")))) return;
+      if (!await MM.ask(question(await send("plan")))) return;
       const result = await send("run");
       if (done) await done(result); else await load();
     } catch (error) {
@@ -29,8 +29,10 @@
     input.setAttribute("aria-label", "First page of chapter " + chapter);
     const button = el("button", { type: "button", className: "btn ghost" }, starts.length ? "Move" : "Set");
     const move = () => change("marker", { chapter, start: Number(input.value) },
-      (plan) => "Chapter " + chapter + " will start at page " + Number(input.value) + ".\n\nThese files are renamed:\n"
-        + plan.renames.map(([from, to]) => "• " + from + "  →  " + to).join("\n"));
+      (plan) => ({
+        title: "Start chapter " + chapter + " at page " + Number(input.value) + "?", text: "These files are renamed:",
+        list: plan.renames.map(([from, to]) => from + "  →  " + to), button: starts.length ? "Move" : "Set",
+      }));
     input.oninput = () => { button.disabled = !input.value || (starts.length === 1 && Number(input.value) === starts[0]); };
     input.onkeydown = (e) => { if (e.key === "Enter" && !button.disabled) move(); };
     button.onclick = move; input.oninput();
@@ -75,13 +77,19 @@
   $("add-action").onchange = drawAdd;
   $("add-find").oninput = drawAdd;
   $("add-run").onclick = () => change("chapters", { action: $("add-action").value, chapter: $("add-chapter").value, names: order },
-    (plan) => plan.lines.map((line) => "• " + line).join("\n")
-      + (plan.name ? "\n\nNew name: " + plan.name : plan.keeps_name ? "" : "\n\nThe folder keeps its name, because the new one is taken.")
-      + "\n\nAfterwards " + (plan.keeps_name ? "the old pages of this chapter and " : "") + "these folders are moved to the recycle bin:\n" + plan.recycled.map((n) => "• " + n).join("\n")
-      + "\n\nContinue?",
+    (plan) => {
+      const [title, button] = { add: ["Add these chapters?", "Add"], insert: ["Insert these chapters?", "Insert"],
+                                replace: ["Replace this chapter?", "Replace"] }[$("add-action").value];
+      return {
+        title, button, list: plan.lines,
+        note: (plan.name ? "New name: " + plan.name + "\n\n" : plan.keeps_name ? "" : "The folder keeps its name, because the new one is taken.\n\n")
+          + "Afterwards " + (plan.keeps_name ? "the old pages of this chapter and " : "") + "these folders are moved to the recycle bin:\n"
+          + plan.recycled.map((n) => "• " + n).join("\n"),
+      };
+    },
     async (result) => {
       order = [];
-      if (result.warning) alert(result.warning);
+      if (result.warning) await MM.tell({ title: "Done, but something is left to do", text: result.warning, bad: true });
       if (result.name !== manga) location.replace("/edit?" + mangaQuery(author, result.name));     // the folder has a new name now
       else await load();
     });
@@ -145,9 +153,12 @@
   $("pick-text").onchange = () => $("pick-text").reportValidity();
   $("pick-clear").onclick = () => { picked.clear(); lastPick = null; drawPicked(); };
   $("pick-delete").onclick = () => change("delete", { numbers: [...picked] },
-    (plan) => "Delete " + picked.size + (picked.size === 1 ? " page" : " pages") + "?\n\nPages: " + ranges(picked)
-      + (plan.gone.length ? "\n\nNothing is left of chapter " + ranges(plan.gone) + ", so its marker goes too. The other chapters keep their numbers." : "")
-      + "\n\nThe pages are moved to the recycle bin. The " + plan.remaining + " remaining pages are renumbered from 001.",
+    (plan) => ({
+      title: "Delete " + picked.size + (picked.size === 1 ? " page?" : " pages?"), button: "Delete", danger: true,
+      list: ["Pages: " + ranges(picked), ...(plan.gone.length ? ["Nothing is left of chapter " + ranges(plan.gone)
+        + ", so its marker goes too. The other chapters keep their numbers."] : [])],
+      note: "The pages are moved to the recycle bin. The " + plan.remaining + " remaining pages are renumbered from 001.",
+    }),
     async (result) => { await load(); $("note").textContent = result.warning; });
 
   // ---------- page ----------

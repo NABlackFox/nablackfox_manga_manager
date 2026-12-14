@@ -90,7 +90,9 @@
       const button = (text, onclick) => el("button", { type: "button", className: "chip", onclick }, text);
       row.append(el("div", { className: "row-more" }, zip.names.length ? "No folder for this author yet. Create one named:" : "No author name in this file name. Pick a folder, or create one:",
         ...zip.names.map((name) => button(name, () => newAuthor(zip, name))),
-        button("Another name…", () => newAuthor(zip, prompt("Name of the new author folder", zip.names[zip.names.length - 1] || "")))));
+        button("Another name…", async () => newAuthor(zip, await MM.ask({
+          title: "Name of the new author folder", text: "For " + zip.name, input: zip.names[zip.names.length - 1] || "", button: "Create folder",
+        })))));
     }
     update();
     return row;
@@ -123,9 +125,12 @@
   }
 
   const chosen = () => downloads.filter((z) => z.picked && ready(z));
-  $("grab-run").onclick = () => {
+  $("grab-run").onclick = async () => {
     const moves = chosen().map((z) => ({ zip: z.name, author: authorNamed(z.typed) }));
-    if (!confirm("Move " + plural(moves.length, "zip") + " and unzip?\n\n" + moves.map((m) => "• " + m.zip + "\n   to " + m.author).join("\n"))) return;
+    const yes = await MM.ask({
+      title: "Move " + plural(moves.length, "zip") + " and unzip?", list: moves.map((m) => m.zip + "\n→ " + m.author), button: "Move and unzip",
+    });
+    if (!yes) return;
     run("/api/admin/grab", { moves }, $("grab-note"));
   };
   $("grab-refresh").onclick = () => { $("grab-note").textContent = ""; load(); };
@@ -157,9 +162,13 @@
     already = data.authors.reduce((n, a) => n + a.already, 0);
     drawWaiting();
   }
-  $("unzip-run").onclick = () => {
+  $("unzip-run").onclick = async () => {
     const zips = waiting.filter((z) => z.picked).map((z) => ({ author: z.author, zip: z.name }));
-    if (!confirm("Unzip " + plural(zips.length, "zip") + "?\n\nEach zip is deleted after it was unzipped successfully.")) return;
+    const yes = await MM.ask({
+      title: "Unzip " + plural(zips.length, "zip") + "?", list: zips.map((z) => z.author + " / " + z.zip),
+      note: "Each zip is deleted after it was unzipped successfully.", button: "Unzip",
+    });
+    if (!yes) return;
     run("/api/admin/unzip", { zips }, $("unzip-note"));
   };
   $("unzip-all").onclick = () => {
@@ -169,8 +178,12 @@
   };
 
   // ---------- convert ----------
-  $("convert-run").onclick = () => {
-    if (!confirm("Convert every image in the library to WebP and fix page names?\n\nThis can take long the first time. The originals are deleted after each new file was checked. You can press Stop at any moment.")) return;
+  $("convert-run").onclick = async () => {
+    const yes = await MM.ask({
+      title: "Convert every image in the library to WebP and fix page names?", button: "Convert",
+      text: "This can take long the first time. The originals are deleted after each new file was checked. You can press Stop at any moment.",
+    });
+    if (!yes) return;
     run("/api/admin/convert", {}, $("convert-note"));
   };
 

@@ -249,27 +249,30 @@
     if (marking) return;
     marking = true;
     const index = current;
+    const failed = (text) => MM.tell({ title: "No chapter was added", text: text || "Could not mark a chapter here.", bad: true });
     const call = (action) => fetch("/api/chapter/" + action + "?" + query, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ index }),
     });
     try {
       const plan = await call("plan");
       const body = await plan.json();
-      if (!plan.ok) { alert(body.error || "Could not mark a chapter here."); return; }
+      if (!plan.ok) { await failed(body.error); return; }
       const head = body.inside ? "This page is in the middle of a chapter. Insert a new chapter here?"
                                : "Start a new chapter here?";
-      const ok = confirm(head + "\n\n" + body.lines.map((l) => "• " + l).join("\n")
-        + "\n\nThis renames the page files" + (body.name !== manga ? " and the folder" : "") + ". A wrong marker can be fixed on the Edit page.");
-      if (!ok) return;
+      const yes = await MM.ask({
+        title: head, list: body.lines, button: "Add chapter",
+        note: "This renames the page files" + (body.name !== manga ? " and the folder" : "") + ". A wrong marker can be fixed on the Edit page.",
+      });
+      if (!yes) return;
       const done = await call("mark");
       const result = await done.json();
-      if (!done.ok) { alert(result.error || "Could not mark the chapter."); return; }
-      if (result.warning) alert(result.warning);
+      if (!done.ok) { await failed(result.error); return; }
+      if (result.warning) await MM.tell({ title: "The folder keeps its old name", text: result.warning, bad: true });
       const there = "/read?" + mangaQuery(author, result.name) + "&p=" + (index + 1);
       if (result.name === manga) location.href = there;
       else location.replace(there);        // the folder has a new name now: the old address no longer works
     } catch (_) {
-      alert("Could not reach the reader. Is read mode still running in the terminal?");
+      await failed("Could not reach the reader. Is read mode still running in the terminal?");
     } finally { marking = false; }
   }
 

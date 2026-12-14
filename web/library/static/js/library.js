@@ -123,12 +123,21 @@
   async function runMerge() {
     if (!mergePreview || mergeSelection.length < 2) return;
     const ui = mergeElements();
-    if (!window.confirm("Merge " + mergeSelection.length + " manga in this order?\n\n" + mergeSelection.map((n, i) => (i + 1) + ". " + n).join("\n") + "\n\nOutput: " + mergePreview.output_name + "\n\nThe source folders will be moved to the recycle bin after the new folder is verified.")) return;
+    const yes = await MM.ask({
+      title: "Merge " + mergeSelection.length + " manga in this order?", list: mergeSelection, numbered: true,
+      note: "New folder: " + mergePreview.output_name + "\n\nThe source folders are moved to the recycle bin after the new folder was checked.",
+      button: "Merge",
+    });
+    if (!yes) return;
     ui.run.disabled = true; ui.preview.disabled = true; ui.summary.textContent = "Merging… Please keep this page open.";
     try {
       const result = await postMerge("/api/merge/run");
       const failures = result.recycle_errors || [];
-      window.alert("Merge complete: " + result.pages + " pages saved to " + result.output_name + "." + (failures.length ? "\n\nSome source folders could not be moved to the recycle bin: " + failures.map((x) => x.name).join(", ") : ""));
+      await MM.tell({
+        title: "Merge complete", text: result.pages + " pages saved to " + result.output_name + "."
+          + (failures.length ? "\n\nThese source folders could not be moved to the recycle bin:" : ""),
+        list: failures.map((x) => x.name),
+      });
       mergeSelection = []; mergePreview = null; mergeMode = false;
       ui.panel.hidden = true; ui.toggle.textContent = "Merge mode";
       start();

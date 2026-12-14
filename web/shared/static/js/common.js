@@ -52,7 +52,10 @@ window.MM = (() => {
   // Ask, then move a manga folder to the recycle bin. Resolves true when it was deleted.
   async function deleteManga(author, manga, shownName) {
     const label = shownName && shownName !== manga ? shownName + "\n(" + manga + ")" : manga;
-    if (!confirm("Delete this manga?\n\n" + label + "\n\nThe folder is moved to the recycle bin.")) return false;
+    const yes = await MM.ask({
+      title: "Delete this manga?", list: [label], note: "The folder is moved to the recycle bin.", button: "Delete", danger: true,
+    });
+    if (!yes) return false;
     try {
       const res = await fetch("/api/manga/delete?" + mangaQuery(author, manga), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
@@ -64,7 +67,10 @@ window.MM = (() => {
       }
       return true;
     } catch (error) {
-      alert(error.message === "Failed to fetch" ? "Could not delete. Is read mode still running in the terminal?" : error.message);
+      await MM.tell({
+        title: "The manga was not deleted", bad: true,
+        text: error.message === "Failed to fetch" ? "Could not reach the program. Is read mode still running in the terminal?" : error.message,
+      });
       return false;
     }
   }

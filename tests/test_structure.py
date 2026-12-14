@@ -1,5 +1,6 @@
 """Keeps the one rule of the project: core does the work, terminal and web only show it."""
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -33,6 +34,13 @@ class StructureTest(unittest.TestCase):
     for file in python_files("web"):
       for module in imported_by(ast.parse(file.read_text(encoding="utf-8"))):
         self.assertNotEqual("terminal", module.split(".")[0], f"{file.name} imports {module}")
+
+  def test_web_uses_its_own_popup(self):
+    scripts = sorted((PROJECT / "web").rglob("*.js"))
+    self.assertTrue(scripts)
+    for file in scripts:
+      for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), start=1):
+        self.assertIsNone(re.search(r"\b(alert|confirm|prompt)\(", line), f"{file.name}, line {number}: use MM.ask or MM.tell (dialog.js)")
 
 
 if __name__ == "__main__":

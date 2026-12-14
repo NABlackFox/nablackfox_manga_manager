@@ -468,7 +468,7 @@ terminal/        SHOWS it in the terminal
 web/             SHOWS it in the browser
   routes.py      which address calls which function
   server.py      receives and answers, nothing else
-  shared/        what all pages use: finding the manga, background jobs, common.js, base.css
+  shared/        what all pages use: finding the manga, background jobs, common.js, dialog.js (popups), base.css
   library/  reader/  admin/    the pages. Each has its Python files, templates/ and static/
 tests/           checks every function from the outside
 docs/images/     the pictures in this file
@@ -493,6 +493,8 @@ docs/images/     the pictures in this file
 | which address does what | `web/routes.py` |
 | how a page looks | its `templates/` and `static/css/`; shared colors in `web/shared/static/css/base.css` |
 | what a button in the browser does | its page's `static/js/` |
+| what a popup in the browser asks | the `MM.ask` or `MM.tell` in its page's `static/js/` |
+| how all popups look and behave | `web/shared/static/js/dialog.js`, and `.dialog` in `web/shared/static/css/base.css` |
 | the search language | `web/shared/static/js/meta.js` |
 | size of the preview pictures | `web/library/thumbs.py` |
 | settings in `.env` | `config.py` |
@@ -512,7 +514,7 @@ They type into the menus and call the web addresses like a user would, in a temp
 | `tests/test_terminal_author.py` | functions of the author menu |
 | `tests/test_terminal_admin.py` | functions of the Admin menu |
 | `tests/test_web.py` | every web address |
-| `tests/test_structure.py` | the one rule |
+| `tests/test_structure.py` | the one rule, and that the web only uses its own popup |
 | `tests/support.py` | helpers: fake manga, typed keys, web requests |
 
 The tests do not click through the browser pages. After changing JavaScript or CSS, start `py main.py read` and look at the page.
@@ -634,12 +636,12 @@ and in `web/library/static/js/manga.js`, above `$("delete").onclick`:
 
 ```js
     $("rename").onclick = async () => {
-      const name = prompt("New folder name", manga);
+      const name = await MM.ask({ title: "New folder name", input: manga, button: "Rename" });
       if (!name) return;
       try {
         const done = await MM.post("/api/manga/rename?" + query, { name });
         location.replace("/manga?" + mangaQuery(author, done.name));
-      } catch (error) { alert(error.message); }
+      } catch (error) { MM.tell({ title: "It was not renamed", text: error.message, bad: true }); }
     };
 ```
 
@@ -674,5 +676,6 @@ Some things that help with bigger functions:
 - **Renaming many files?** Do it inside `undo_on_failure()` from `core/renames.py`. If one rename fails, all the others are undone.
 - **Deleting?** Use `recycle` from `core/files.py`, so it can be restored from the recycle bin.
 - **It changes many files?** Make two functions, as in `core/chapters/edit_merged.py`: a `plan_...` that only looks and says what would happen, and an `apply_...` that does it. Then both sides can show the plan before they ask.
+- **A question or message in the browser?** `await MM.ask({ ... })` and `await MM.tell({ ... })`. What you can put in is at the top of `web/shared/static/js/dialog.js`; you need no HTML or CSS for it.
 - **It takes long?** See `core/webp/convert.py` and `web/admin/convert.py`: `core` reports every step, the terminal prints it, and the browser shows it as a job with a progress bar and a Stop button.
 - **It is for the whole library?** Then it belongs in `terminal/admin_menu/` and on the Admin page.
