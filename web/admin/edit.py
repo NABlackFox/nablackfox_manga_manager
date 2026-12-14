@@ -1,5 +1,6 @@
 """Edit page: change the chapters and pages of one manga (same code as the terminal's author menu)."""
 from terminal.author_menu.chapter_marker import chapter_marker
+from terminal.author_menu.delete_page import delete_pages
 from terminal.author_menu.shared import merged_folder
 from terminal.shared.utils import list_images, parse_page
 from web.admin.jobs import ActionError
@@ -68,3 +69,44 @@ def marker_plan(request):
 
 def marker_run(request):
   return _marker(request, do_it=True)
+
+
+# ---------- delete pages ----------
+
+def _delete(request, do_it):
+  folder = _unchanged(request)
+  numbers = request.data.get("numbers")
+  if not isinstance(numbers, list) or not numbers:
+    raise ActionError("Select at least one page.")
+  numbers = {_whole(number, "Invalid page number.") for number in numbers}
+  pages, _markers = merged_folder.read_pages(folder)
+  if missing := sorted(numbers - set(pages)):
+    raise ActionError(f"There is no page {missing[0]} in this manga.", 409)
+  if twice := sorted(number for number, files in pages.items() if len(files) > 1):
+    raise ActionError(f"Page {twice[0]} exists more than once (different extensions). Fix that before deleting pages.", 409)
+  if len(numbers) == len(list_images(folder)):
+    raise ActionError("These are all the pages. To remove the whole manga, use Delete on its own page.")
+  if do_it:
+    try:
+      deleted, remaining, recycle_error = delete_pages.delete_and_renumber(folder, numbers)
+    except (OSError, ValueError) as exc:
+      raise ActionError(f"Deleting failed: {exc}. The old file names were put back; check the folder before trying again.", 500) from exc
+    warning = (f"The pages could not be moved to the recycle bin ({recycle_error}). They are in the hidden folder "
+               f"{delete_pages.STAGING_NAME} inside this manga.") if recycle_error else ""
+    return {"deleted": deleted, "remaining": remaining, "warning": warning}
+
+  # the chapters that lose every page (their marker goes too)
+  left, chapter = {}, None
+  for number in sorted(pages):
+    chapter = parse_page(pages[number][0])[1] or chapter
+    if chapter:
+      left[chapter] = left.get(chapter, 0) + (number not in numbers)
+  return {"remaining": len(pages) - len(numbers), "gone": [n for n, count in left.items() if not count]}
+
+
+def delete_plan(request):
+  return _delete(request, do_it=False)
+
+
+def delete_run(request):
+  return _delete(request, do_it=True)

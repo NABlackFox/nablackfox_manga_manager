@@ -33,7 +33,13 @@
 
   <section id="pages">
     <h2 class="section-title">Pages <span id="pages-count"></span></h2>
+    <p class="dim pick-hint">Click pages to select them for deletion. Shift-click selects everything in between.</p>
     <div class="thumbs" id="grid"></div>
+    <div class="pick-bar" id="pick-bar" hidden>
+      <label>Pages <input type="text" class="field" id="pick-text" placeholder="2, 5-7" autocomplete="off"></label>
+      <button class="btn" id="pick-delete" type="button">Delete</button>
+      <button class="linklike" id="pick-clear" type="button">Select none</button>
+    </div>
   </section>
 </main>
 <div class="state" id="msg" hidden></div>

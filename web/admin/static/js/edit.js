@@ -43,9 +43,64 @@
     const img = el("img", { alt: "", decoding: "async", loading: "lazy", src: "/pthumb?" + query + "&i=" + i + "&v=" + data.version });
     const box = el("div", { className: "thumb-box" }, img);
     if (page.chapter) box.append(el("span", { className: "chapter-tag" }, "Chapter " + page.chapter));
-    const tile = el("div", { className: "thumb", title: page.name }, box, el("div", { className: "num" }, page.number === null ? page.name : String(page.number)));
+    const tile = el("button", { type: "button", className: "thumb pick", title: page.name, disabled: page.number === null }, box,
+      el("div", { className: "num" }, page.number === null ? page.name : String(page.number)));
+    tile.dataset.n = page.number;
+    tile.onclick = (e) => {
+      const on = !picked.has(page.number);
+      const from = e.shiftKey && lastPick !== null ? Math.min(lastPick, page.number) : page.number;
+      const to = e.shiftKey && lastPick !== null ? Math.max(lastPick, page.number) : page.number;
+      data.pages.forEach(({ number: n }) => { if (n !== null && n >= from && n <= to) on ? picked.add(n) : picked.delete(n); });
+      lastPick = page.number;
+      drawPicked();
+    };
     return tile;
   }
+
+  // ---------- deleting pages ----------
+  const picked = new Set();        // page numbers
+  let lastPick = null;             // for Shift-click
+
+  // [2, 5, 6, 7] -> "2, 5-7"
+  function ranges(numbers) {
+    const out = [];
+    for (const n of [...numbers].sort((a, b) => a - b)) {
+      const last = out[out.length - 1];
+      if (last && last[1] === n - 1) last[1] = n; else out.push([n, n]);
+    }
+    return out.map(([a, b]) => a === b ? a : a + "-" + b).join(", ");
+  }
+
+  function drawPicked(keepText) {
+    document.querySelectorAll("#grid .pick").forEach((tile) => tile.setAttribute("aria-pressed", String(picked.has(Number(tile.dataset.n)) && !tile.disabled)));
+    $("pick-bar").hidden = !data.pages.some((p) => p.number !== null);
+    if (!keepText) { $("pick-text").value = ranges(picked); $("pick-text").setCustomValidity(""); }
+    $("pick-delete").disabled = !picked.size;
+    $("pick-delete").textContent = picked.size ? "Delete " + picked.size + (picked.size === 1 ? " page" : " pages") : "Delete";
+    $("pick-clear").hidden = !picked.size;
+  }
+
+  // "2, 5-7" typed by hand; anything else selects nothing, so a typing mistake can never delete something
+  $("pick-text").oninput = () => {
+    const known = new Set(data.pages.map((p) => p.number)), wanted = new Set();
+    let wrong = "";
+    for (const part of $("pick-text").value.split(/[\s,]+/).filter(Boolean)) {
+      const m = part.match(/^(\d+)(?:-(\d+))?$/), from = m && Number(m[1]), to = m && Number(m[2] || m[1]);
+      if (!m || from > to || !known.has(from) || !known.has(to)) { wrong = '"' + part + '" is not a page of this manga.'; break; }
+      for (let n = from; n <= to; n++) if (known.has(n)) wanted.add(n);
+    }
+    picked.clear(); lastPick = null;
+    if (!wrong) wanted.forEach((n) => picked.add(n));
+    $("pick-text").setCustomValidity(wrong);
+    drawPicked(true);
+  };
+  $("pick-text").onchange = () => $("pick-text").reportValidity();
+  $("pick-clear").onclick = () => { picked.clear(); lastPick = null; drawPicked(); };
+  $("pick-delete").onclick = () => change("delete", { numbers: [...picked] },
+    (plan) => "Delete " + picked.size + (picked.size === 1 ? " page" : " pages") + "?\n\nPages: " + ranges(picked)
+      + (plan.gone.length ? "\n\nNothing is left of chapter " + ranges(plan.gone) + ", so its marker goes too. The other chapters keep their numbers." : "")
+      + "\n\nThe pages are moved to the recycle bin. The " + plan.remaining + " remaining pages are renumbered from 001.",
+    async (result) => { await load(); $("note").textContent = result.warning; });
 
   // ---------- page ----------
   function draw() {
@@ -55,6 +110,7 @@
     if (!data.chapters.length) $("chapter-list").append(el("li", { className: "empty" }, "The pages of this manga are not numbered 001, 002, ... Use Admin > Convert to WebP and fix page names first."));
     $("pages-count").textContent = data.pages.length;
     $("grid").replaceChildren(...data.pages.map(pageTile));
+    picked.clear(); lastPick = null; drawPicked();       // the numbers may mean other pages now
     $("main").hidden = false;
   }
 

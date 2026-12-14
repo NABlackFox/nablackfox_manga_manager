@@ -227,6 +227,7 @@ Long work runs in the background with a progress bar and a **Stop** button; you 
 Open it with **Edit** on a manga page. It shows where every chapter starts and all pages with their numbers.
 
 - **Chapters** (the terminal's *Edit chapter marker*): type the page where a chapter should start and press *Move* (or *Set* when it has no marker yet). The file renames are shown before anything happens, and are undone if one fails.
+- **Delete pages**: click the pages to delete (Shift-click for a whole range) or type them (`2, 5-7`). One question shows what will happen, including chapters that would lose every page. Deleted pages go to the recycle bin, the rest is renumbered from `001`, and chapter markers stay with their chapters.
 
 If the folder was changed somewhere else in the meantime (another tab, the terminal), an edit is refused and asks you to reload, so it can never hit the wrong page.
 

@@ -99,6 +99,8 @@ ACTIONS = {
     "/api/admin/convert": (convert.start_convert, False),
     "/api/edit/marker/plan": (edit.marker_plan, False),
     "/api/edit/marker/run": (edit.marker_run, True),
+    "/api/edit/delete/plan": (edit.delete_plan, False),
+    "/api/edit/delete/run": (edit.delete_run, True),
     "/api/manga/delete": (manga_delete, True),
     "/api/merge/plan": (merge_plan, False),
     "/api/merge/run": (merge_run, True),
