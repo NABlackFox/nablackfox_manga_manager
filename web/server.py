@@ -13,7 +13,6 @@ from urllib.parse import parse_qs, urlparse
 
 from terminal.shared.utils import list_images, list_subfolders, parse_page
 from web.bookmarks import bookmarks
-from web.favorites import favorites
 from web.reader import chapters as chapter_edit, progress
 from web.library.library import (
     author_thumb_source, find_author, find_manga, manga_thumb_source, scan_pages,
@@ -26,7 +25,7 @@ from send2trash import send2trash
 _merge_lock = threading.Lock()
 
 WEB_FOLDER = Path(__file__).resolve().parent
-DOMAINS = ("shared", "library", "reader", "bookmarks", "favorites")
+DOMAINS = ("shared", "library", "reader", "bookmarks")
 TEMPLATE_ROOTS = [WEB_FOLDER / d / "templates" for d in DOMAINS]
 STATIC_ROOTS = [WEB_FOLDER / d / "static" for d in DOMAINS]
 
@@ -72,7 +71,6 @@ PAGES = {
     "/author": "library.html",
     "/manga": "manga.html",
     "/bookmarks": "bookmarks.html",
-    "/favorites": "favorites.html",
     "/read": "reader.html",
 }
 
@@ -142,8 +140,6 @@ def make_handler(manga_root):
           self._json(self._author(author))
         elif url.path == "/api/bookmarks":
           self._json(self._bookmarks())
-        elif url.path == "/api/favorites":
-          self._json(self._favorites())
         elif url.path == "/api/recent":
           self._json(self._recent())
         elif url.path == "/api/manga":
@@ -173,7 +169,7 @@ def make_handler(manga_root):
       query = {k: v[0] for k, v in parse_qs(url.query).items()}
       if url.path not in ("/api/progress", "/api/bookmark", "/api/progress/reset", "/api/progress/finish", "/api/progress/clear-all",
                       "/api/chapter/plan", "/api/chapter/mark", "/api/merge/plan", "/api/merge/run",
-                      "/api/manga/delete", "/api/favorite"):
+                      "/api/manga/delete"):
         return self._not_found()
       try:
         if url.path in ("/api/merge/plan", "/api/merge/run"):
@@ -214,14 +210,9 @@ def make_handler(manga_root):
                               "application/json", cache=None)
           progress.clear(folder)
           bookmarks.set_marked(folder, folder.parent.name, folder.name, False)
-          favorites.set_favorite(folder, folder.parent.name, folder.name, False)
           return self._json({"deleted": folder.name})
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length))
-        if url.path == "/api/favorite":
-          on = bool(data["on"])
-          favorites.set_favorite(folder, folder.parent.name, folder.name, on)
-          return self._json({"favorite": on})
         if url.path in ("/api/chapter/plan", "/api/chapter/mark"):
           # "plan" only says what would change (for the confirmation popup); "mark" does it
           try:
@@ -282,7 +273,6 @@ def make_handler(manga_root):
         raise LookupError
       saved_all = progress.read_all()
       marked = bookmarks.read_all()
-      loved = favorites.read_all()
       manga = []
       for item in list_subfolders(folder):
         images = list_images(item)
@@ -294,7 +284,6 @@ def make_handler(manga_root):
             "pages": len(images),
             "read": saved.get("index") + 1 if "index" in saved else 0,
             "bookmarked": _bookmark_info(item, marked[str(item.resolve())]) if str(item.resolve()) in marked else None,
-            "favorite": str(item.resolve()) in loved,
             "meta": gallery_meta.brief(gallery_meta.read(item)),     # from meta.json; None for manga without one
         })
       return {"name": folder.name, "manga": manga}
@@ -313,28 +302,6 @@ def make_handler(manga_root):
             "pages": len(list_images(folder)),
             "read": saved.get("index") + 1 if "index" in saved else 0,
             "bookmarked": _bookmark_info(folder, entry),
-            "favorite": favorites.is_favorite(folder),
-            "meta": gallery_meta.brief(gallery_meta.read(folder)),
-        })
-      return items
-
-    def _favorites(self):
-      saved_all = progress.read_all()
-      marked = bookmarks.read_all()
-      items = []
-      for entry in sorted(favorites.read_all().values(), key=lambda e: e.get("added", 0), reverse=True):
-        folder = find_manga(manga_root, entry.get("author"), entry.get("manga"))
-        if folder is None:
-          continue  # renamed or deleted since it was marked
-        saved = saved_all.get(str(folder.resolve()), {})
-        mark = marked.get(str(folder.resolve()))
-        items.append({
-            "author": folder.parent.name,
-            "name": folder.name,
-            "pages": len(list_images(folder)),
-            "read": saved.get("index") + 1 if "index" in saved else 0,
-            "bookmarked": _bookmark_info(folder, mark) if mark else None,
-            "favorite": True,
             "meta": gallery_meta.brief(gallery_meta.read(folder)),
         })
       return items
@@ -360,7 +327,6 @@ def make_handler(manga_root):
             "pages": pages,
             "read": read,
             "bookmarked": _bookmark_info(folder, mark) if mark else None,
-            "favorite": favorites.is_favorite(folder),
             "meta": gallery_meta.brief(gallery_meta.read(folder)),
         })
         if len(items) >= limit:
@@ -377,7 +343,6 @@ def make_handler(manga_root):
           "pages": [{"chapter": p["chapter"], "w": p["w"], "h": p["h"]} for p in pages],
           "progress": progress.load(folder),
           "bookmarked": (_bookmark_info(folder, entry) if (entry := bookmarks.get(folder)) else None),
-          "favorite": favorites.is_favorite(folder),
       }
 
     def _thumb(self, author, manga):
