@@ -167,7 +167,7 @@ It works for every manga whose pages are numbered like `001.webp`. A question sh
 - This page is after the start of the last chapter: it becomes the next chapter.
 - This page is inside an earlier chapter: the new chapter comes right after that one, and all later chapters move up by one.
 - It refuses, with the reason, when the page already starts a chapter, stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed on the Edit page.
-- Only page names change, **not the folder name**. When the folder says `Chapters 1-3` and you add a fourth, the name stays as it is. The chapter is counted anyway, and the name is corrected the next time you add or insert chapters.
+- The folder name follows: `Book Chapters 1-3` becomes `Book Chapters 1-4`, and a folder without that ending gets it (`Book` becomes `Book Chapters 1-2`). The rest of the name never changes. The name stays as it is when there is only one chapter, when it already counts enough chapters, or when another folder has the new name; the chapter is added anyway.
 </details>
 
 ### Admin: get new manga into the library

@@ -13,11 +13,14 @@ def chapter_mark(request):
 
 
 def _chapter(request, do_it):
-  folder = require_manga(request)
+  """name: what the folder is called after this, warning: what did not work although the chapter was added."""
+  folder, rename_error = require_manga(request), None
   try:
     plan = plan_new_chapter(folder, int(request.data["index"]))
     if do_it:
-      apply_new_chapter(plan)
+      rename_error = apply_new_chapter(plan)
   except MarkError as exc:
     raise ActionError(str(exc), 409) from exc
-  return {"lines": plan.lines, "inside": plan.inside}
+  renamed = plan.renamed_folder is not None and rename_error is None
+  return {"lines": plan.lines, "inside": plan.inside, "name": (plan.renamed_folder if renamed else folder).name,
+          "warning": f"The chapter was added, but the folder could not be renamed ({rename_error})." if rename_error else ""}

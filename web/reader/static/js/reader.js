@@ -2,7 +2,8 @@
 (() => {
   const { $, params, store, mangaQuery, getJson } = MM;
   const bar = $("bar"), pagesEl = $("pages"), select = $("chapters");
-  const query = mangaQuery(params.get("a"), params.get("m"));
+  const author = params.get("a"), manga = params.get("m");
+  const query = mangaQuery(author, manga);
   const WIDTH_STEP = 100, WIDTH_MIN = 400, WIDTH_MAX = 2400;
   let pages = [], els = [], chapters = [], current = 0, version = "";
   let paged = true, fitWidth = false;
@@ -258,12 +259,15 @@
       const head = body.inside ? "This page is in the middle of a chapter. Insert a new chapter here?"
                                : "Start a new chapter here?";
       const ok = confirm(head + "\n\n" + body.lines.map((l) => "• " + l).join("\n")
-        + "\n\nThis renames the page files. A wrong marker can be fixed on the Edit page.");
+        + "\n\nThis renames the page files" + (body.name !== manga ? " and the folder" : "") + ". A wrong marker can be fixed on the Edit page.");
       if (!ok) return;
       const done = await call("mark");
       const result = await done.json();
       if (!done.ok) { alert(result.error || "Could not mark the chapter."); return; }
-      location.href = "/read?" + query + "&p=" + (index + 1);
+      if (result.warning) alert(result.warning);
+      const there = "/read?" + mangaQuery(author, result.name) + "&p=" + (index + 1);
+      if (result.name === manga) location.href = there;
+      else location.replace(there);        // the folder has a new name now: the old address no longer works
     } catch (_) {
       alert("Could not reach the reader. Is read mode still running in the terminal?");
     } finally { marking = false; }

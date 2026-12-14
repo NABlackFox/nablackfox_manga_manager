@@ -11,8 +11,8 @@ def chapters_in_name(folder):
 def chapter_count(manga):
   """How many chapters a manga (MangaPages) holds: the N in its name or its highest marker, whichever is higher.
 
-  The name can be behind (the reader adds markers without renaming the folder) and the markers can be behind
-  (a chapter that has no marker), so neither is enough alone.
+  The name can be behind (a marker was set by hand, or the folder could not be renamed) and the markers can be
+  behind (a chapter that has no marker), so neither is enough alone.
   """
   return max(chapters_in_name(manga.folder) or 0, max(manga.markers, default=0))
 
@@ -26,12 +26,15 @@ def editable_chapter_count(manga):
   return count if chapters_in_name(manga.folder) else count + 1
 
 
+def name_for(name, chapters):
+  """The folder name with its "Chapters 1-N" ending changed, or added when there is none. The rest stays as it is."""
+  match = re.search(r"^(.*Chapters\s+1-)\d+\s*$", name)
+  return f"{match.group(1)}{chapters}" if match else f"{name} Chapters 1-{chapters}"
+
+
 def renamed_for(folder, chapters):
-  """The folder path with its "Chapters 1-N" ending changed. None without that ending, or when the name is taken."""
-  match = re.search(r"^(.*Chapters\s+1-)\d+\s*$", folder.name)
-  if not match:
-    return None
-  new_folder = folder.with_name(f"{match.group(1)}{chapters}")
+  """The folder path with the name for this many chapters. None when that name is taken."""
+  new_folder = folder.with_name(name_for(folder.name, chapters))
   return None if new_folder.exists() else new_folder
 
 

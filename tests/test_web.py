@@ -138,23 +138,53 @@ class NewChapterTest(WebTest):
 
   def plan_and_mark(self, name, index):
     path = manga("Alpha", name)
+    before = snapshot()
     plan = self.ok("/api/chapter/plan" + path, {"index": index})
+    self.assertEqual(before, snapshot())
     self.assertEqual(plan, self.ok("/api/chapter/mark" + path, {"index": index}))
     return plan
 
   def test_first_markers(self):
     make_manga("Alpha", "A", 3)
-    self.assertEqual({"lines": ["Page 1 becomes Chapter 1", "Page 3 becomes Chapter 2"], "inside": False}, self.plan_and_mark("A", 2))
-    self.assertEqual(["001-chapter1.png", "002.png", "003-chapter2.png"], names(ALPHA / "A"))
+    self.assertEqual({"lines": ["Page 1 becomes Chapter 1", "Page 3 becomes Chapter 2", 'The folder becomes "A Chapters 1-2"'],
+                      "inside": False, "name": "A Chapters 1-2", "warning": ""}, self.plan_and_mark("A", 2))
+    self.assertEqual(["A Chapters 1-2"], names(ALPHA))
+    self.assertEqual(["001-chapter1.png", "002.png", "003-chapter2.png"], names(ALPHA / "A Chapters 1-2"))
     make_manga("Alpha", "B", 2)
-    self.assertEqual(["Page 1 becomes Chapter 1"], self.plan_and_mark("B", 0)["lines"])
+    self.assertEqual({"lines": ["Page 1 becomes Chapter 1"], "inside": False, "name": "B", "warning": ""}, self.plan_and_mark("B", 0))
+    self.assertEqual("B Chapters 1-2", self.plan_and_mark("B", 1)["name"])          # one chapter was marked already
 
   def test_inside(self):
     make_manga("Alpha", BOOK, 6, (1, 3, 5))
     self.assertEqual({"lines": ["Page 2 is inside Chapter 1; the new chapter goes right after it", "Page 2 becomes Chapter 2",
-                                "Chapters 2-3 become Chapters 3-4"], "inside": True}, self.plan_and_mark(BOOK, 1))
-    self.assertEqual(["001-chapter1.png", "002-chapter2.png", "003-chapter3.png", "004.png", "005-chapter4.png", "006.png"], names(ALPHA / BOOK))
-    self.assertEqual(["Page 6 becomes Chapter 5"], self.plan_and_mark(BOOK, 5)["lines"])
+                                "Chapters 2-3 become Chapters 3-4", 'The folder becomes "Book Chapters 1-4"'],
+                      "inside": True, "name": "Book Chapters 1-4", "warning": ""}, self.plan_and_mark(BOOK, 1))
+    self.assertEqual(["001-chapter1.png", "002-chapter2.png", "003-chapter3.png", "004.png", "005-chapter4.png", "006.png"],
+                     names(ALPHA / "Book Chapters 1-4"))
+    self.assertEqual(["Page 6 becomes Chapter 5", 'The folder becomes "Book Chapters 1-5"'], self.plan_and_mark("Book Chapters 1-4", 5)["lines"])
+    self.assertEqual(["Book Chapters 1-5"], names(ALPHA))
+
+  def test_folder_name_keeps_the_rest(self):
+    make_manga("Alpha", "nhentai-12 - [Alpha] Long Title", 3)
+    self.assertEqual("nhentai-12 - [Alpha] Long Title Chapters 1-2", self.plan_and_mark("nhentai-12 - [Alpha] Long Title", 1)["name"])
+
+  def test_folder_name_stays(self):
+    make_manga("Alpha", "Ahead Chapters 1-5", 4, (1, 2))                              # chapters 3-5 have no marker
+    self.assertEqual({"lines": ["Page 4 becomes Chapter 3"], "inside": False, "name": "Ahead Chapters 1-5", "warning": ""},
+                     self.plan_and_mark("Ahead Chapters 1-5", 3))
+    make_manga("Alpha", "A", 2)
+    make_manga("Alpha", "A Chapters 1-2", 1)
+    answer = self.plan_and_mark("A", 1)
+    self.assertEqual(('The folder keeps its name, because "A Chapters 1-2" already exists', "A"), (answer["lines"][-1], answer["name"]))
+    self.assertEqual(["001-chapter1.png", "002-chapter2.png"], names(ALPHA / "A"))
+    self.assertEqual(["001.png"], names(ALPHA / "A Chapters 1-2"))
+
+  def test_folder_rename_fails(self):
+    make_manga("Alpha", "A", 2)
+    with rename_fails_at("A Chapters 1-2"):
+      answer = self.ok("/api/chapter/mark" + manga("Alpha", "A"), {"index": 1})
+    self.assertEqual(("A", "The chapter was added, but the folder could not be renamed (the file is in use)."), (answer["name"], answer["warning"]))
+    self.assertEqual(["001-chapter1.png", "002-chapter2.png"], names(ALPHA / "A"))
 
   def test_refused(self):
     folder = make_manga("Alpha", "A", 4, (2,))
