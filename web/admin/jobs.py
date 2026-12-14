@@ -3,6 +3,9 @@
 Everything that changes the library goes through `Jobs`: a short change holds the lock while it runs, a long one
 (unzipping, converting) runs as a job that the page follows with /api/job. Two changes can therefore never
 touch the same files together, and close() waits for the running one before the reader stops.
+
+Windows refuses to rename or delete a file that is being read. So a page picture is only read while no file is
+being changed, and the other way round: see Gate.
 """
 import threading
 from contextlib import contextmanager
@@ -20,6 +23,55 @@ class ActionError(Exception):
 
 class Stopped(Exception):
   """Raised inside a job when the user pressed Stop (or the reader is closing)."""
+
+
+class Gate:
+  """Many may read at once, but nobody reads while files are being changed."""
+
+  def __init__(self):
+    self._state = threading.Condition()
+    self._reading = self._waiting = 0
+    self._changing = False
+
+  @contextmanager
+  def reading(self):
+    with self._state:
+      self._waiting += 1
+      try:
+        self._state.wait_for(lambda: not self._changing)
+      finally:
+        self._waiting -= 1
+      self._reading += 1
+      self._state.notify_all()
+    try:
+      yield
+    finally:
+      with self._state:
+        self._reading -= 1
+        self._state.notify_all()
+
+  @contextmanager
+  def changing(self):
+    with self._state:
+      self._changing = True
+      self._state.wait_for(lambda: self._reading == 0)
+    try:
+      yield
+    finally:
+      with self._state:
+        self._changing = False
+        self._state.notify_all()
+
+  def breathe(self):
+    """Inside changing(), at a safe moment of long work: let everybody who is waiting read first."""
+    with self._state:
+      if not self._waiting:
+        return
+      self._changing = False
+      self._state.notify_all()
+      self._state.wait_for(lambda: self._waiting == 0, timeout=1)
+      self._changing = True
+      self._state.wait_for(lambda: self._reading == 0)
 
 
 class Job:
@@ -57,6 +109,7 @@ class Jobs:
     self._closing = False
     self._count = 0
     self.job = None
+    self.gate = Gate()
 
   @property
   def busy(self):
@@ -73,7 +126,8 @@ class Jobs:
     """Hold the library for one short change."""
     self._take()
     try:
-      yield
+      with self.gate.changing():
+        yield
     finally:
       self._lock.release()
 

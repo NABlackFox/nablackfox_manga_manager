@@ -9,8 +9,8 @@ from web.admin.jobs import Stopped
 class JobReport:
   """Turns the steps of convert_library into job progress. Folders with nothing to do are only counted."""
 
-  def __init__(self, job):
-    self.job = job
+  def __init__(self, job, gate):
+    self.job, self.gate = job, gate
 
   def marker_removed(self, key):
     pass                       # only bookkeeping: a folder that was finished once and is gone now
@@ -26,10 +26,12 @@ class JobReport:
 
   def marked(self, index, total, key):
     self.job.check()
+    self.gate.breathe()
     self.job.step(index, total, key)
 
   def progress(self, index, total, key, done, count):
     self.job.check()           # between two images: the same safe place as Ctrl+C in the terminal
+    self.gate.breathe()        # you can keep reading while it runs
     self.job.step(index - 1, total, f"{key}  ({done} / {count})" if count else key)
 
   def folder_done(self, index, total, key, converted, renamed, skipped, failed):
@@ -41,10 +43,13 @@ class JobReport:
 
 
 def start_convert(request):
+  gate = request.jobs.gate
+
   def work(job):
     totals, stopped = Counter(), ""
     try:
-      webp.convert_library(request.root, JobReport(job), totals)
+      with gate.changing():
+        webp.convert_library(request.root, JobReport(job, gate), totals)
     except Stopped:
       stopped = "Stopped. The folders finished so far are remembered. "
     text = f"{stopped}{totals['converted']} images converted, {totals['renamed']} renamed"

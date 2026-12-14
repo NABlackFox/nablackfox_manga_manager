@@ -115,19 +115,21 @@ def make_handler(manga_root):
         elif url.path.startswith("/static/"):
           self._static(url.path[len("/static/"):])
         elif url.path == "/api/library":
-          self._json(self._library())
+          self._read(self._library)
         elif url.path == "/api/author":
-          self._json(self._author(author))
+          self._read(self._author, author)
         elif url.path == "/api/manga":
-          self._json(self._manga(author, manga))
-        elif url.path in READS:
+          self._read(self._manga, author, manga)
+        elif url.path == "/api/job":        # must answer while files are being changed
           self._json(READS[url.path](Request(manga_root, query, {}, self.server.jobs)))
+        elif url.path in READS:
+          self._read(READS[url.path], Request(manga_root, query, {}, self.server.jobs))
         elif url.path == "/thumb":
-          self._thumb(author, manga)
+          self._picture(self._thumb, author, manga)
         elif url.path == "/pthumb":
-          self._page_thumb(author, manga, query.get("i", ""))
+          self._picture(self._page_thumb, author, manga, query.get("i", ""))
         elif url.path == "/img":
-          self._image(author, manga, query.get("i", ""))
+          self._picture(self._image, author, manga, query.get("i", ""))
         else:
           self._not_found()
       except ConnectionError:
@@ -171,6 +173,17 @@ def make_handler(manga_root):
         self._error(ActionError(f"That did not work: {exc}", 500))
 
     # ----- data -----
+    # Files are only read inside the gate (see jobs.py). Sending comes after it, so a slow browser blocks nobody.
+
+    def _read(self, get, *args):
+      with self.server.jobs.gate.reading():
+        payload = get(*args)
+      self._json(payload)
+
+    def _picture(self, get, *args):
+      with self.server.jobs.gate.reading():
+        body, kind = get(*args)
+      self._send(200, body, kind, "max-age=3600")
 
     def _require_manga(self, author, manga):
       folder = find_manga(manga_root, author, manga)
@@ -226,14 +239,14 @@ def make_handler(manga_root):
         source = author_thumb_source(folder)
       if source is None:
         raise LookupError
-      self._send(200, make_thumb(source), "image/jpeg", "max-age=3600")
+      return make_thumb(source), "image/jpeg"
 
     def _page_thumb(self, author, manga, index):
       files = [p["file"] for p in scan_pages(self._require_manga(author, manga))]
       i = int(index)
       if not 0 <= i < len(files):
         raise LookupError
-      self._send(200, make_thumb(files[i]), "image/jpeg", "max-age=3600")
+      return make_thumb(files[i]), "image/jpeg"
 
     def _image(self, author, manga, index):
       files = [p["file"] for p in scan_pages(self._require_manga(author, manga))]
@@ -242,7 +255,7 @@ def make_handler(manga_root):
         raise LookupError
       file = files[i]
       kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-      self._send(200, file.read_bytes(), kind, "max-age=3600")
+      return file.read_bytes(), kind
 
   return Handler
 
