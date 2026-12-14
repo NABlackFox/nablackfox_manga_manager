@@ -48,6 +48,7 @@ PAGES = {
     "/manga": "manga.html",
     "/read": "reader.html",
     "/admin": "admin.html",
+    "/edit": "edit.html",
 }
 
 

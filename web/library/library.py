@@ -5,6 +5,7 @@ from pathlib import Path
 
 from terminal.admin_menu.convert_to_webp.convert_to_webp import find_first_image
 from terminal.shared.utils import list_images, list_subfolders, parse_page
+from web.admin.jobs import ActionError
 
 try:
   from PIL import Image
@@ -24,6 +25,14 @@ def find_manga(manga_root, author, name):
   if author_folder is None:
     return None
   return next((f for f in list_subfolders(author_folder) if f.name == name), None)
+
+
+def require_manga(request):
+  """The manga folder a request is about (?a=author&m=manga)."""
+  folder = find_manga(request.root, request.query.get("a"), request.query.get("m"))
+  if folder is None:
+    raise ActionError("That manga no longer exists.", 404)
+  return folder
 
 
 def author_thumb_source(author_folder):

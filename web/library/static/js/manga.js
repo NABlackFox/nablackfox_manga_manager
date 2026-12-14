@@ -95,6 +95,7 @@
     }
 
     $("read").href = readUrl(1);
+    $("edit").href = "/edit?" + query;
     $("delete").onclick = async () => {
       if (await MM.deleteManga(author, manga, title)) location.href = authorHref;
     };
@@ -104,6 +105,9 @@
     $("pages-count").textContent = pages.length;
     addCards(BATCH);
   }
+
+  // back from the edit page or the reader: show what changed there
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 
   MM.shortcuts([["/", "Search all manga"]]);
   $("load10").onclick = () => addCards(BATCH);

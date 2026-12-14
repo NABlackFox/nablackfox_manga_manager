@@ -8,9 +8,9 @@ from collections import namedtuple
 from send2trash import send2trash
 
 from terminal.author_menu.shared import merge_service
-from web.admin import convert, zips
+from web.admin import convert, edit, zips
 from web.admin.jobs import ActionError
-from web.library.library import find_author, find_manga
+from web.library.library import find_author, require_manga
 from web.reader import chapters as chapter_edit
 
 # root: the library folder, query: the ?a=..&m=.. part, data: the JSON that was sent, jobs: see jobs.py
@@ -21,13 +21,6 @@ def author_of(request):
   folder = find_author(request.root, request.query.get("a") or "")
   if folder is None:
     raise ActionError("That author folder no longer exists.", 404)
-  return folder
-
-
-def manga_of(request):
-  folder = find_manga(request.root, request.query.get("a"), request.query.get("m"))
-  if folder is None:
-    raise ActionError("That manga no longer exists.", 404)
   return folder
 
 
@@ -47,7 +40,7 @@ def job_stop(request):
 
 def manga_delete(request):
   """To the recycle bin (never erased)."""
-  folder = manga_of(request)
+  folder = require_manga(request)
   try:
     send2trash(str(folder))
   except Exception as exc:
@@ -72,7 +65,7 @@ def merge_run(request):
 # ---------- reader: + Chapter ----------
 
 def _chapter(request, do_it):
-  folder = manga_of(request)
+  folder = require_manga(request)
   try:
     plan = chapter_edit.plan_new_chapter(folder, int(request.data["index"]))
     if do_it:
@@ -94,6 +87,7 @@ READS = {
     "/api/job": job_status,
     "/api/admin/downloads": zips.downloads,
     "/api/admin/waiting": zips.waiting,
+    "/api/edit": edit.view,
 }
 
 # address: (function, does it change the library?)  A change runs alone; one that starts a job takes its own turn.
@@ -103,6 +97,8 @@ ACTIONS = {
     "/api/admin/grab": (zips.start_grab, False),
     "/api/admin/unzip": (zips.start_unzip, False),
     "/api/admin/convert": (convert.start_convert, False),
+    "/api/edit/marker/plan": (edit.marker_plan, False),
+    "/api/edit/marker/run": (edit.marker_run, True),
     "/api/manga/delete": (manga_delete, True),
     "/api/merge/plan": (merge_plan, False),
     "/api/merge/run": (merge_run, True),

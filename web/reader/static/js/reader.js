@@ -242,7 +242,7 @@
   }
 
   // Start a new chapter on the page being read. The server decides the chapter number and checks it is allowed;
-  // we ask first (popup), then reload so the chapter list shows the new marker. Fixing a mistake is a terminal job.
+  // we ask first (popup), then reload so the chapter list shows the new marker. Mistakes are fixed on the edit page.
   let marking = false;
   async function markChapter() {
     if (marking) return;
@@ -258,7 +258,7 @@
       const head = body.inside ? "This page is in the middle of a chapter. Insert a new chapter here?"
                                : "Start a new chapter here?";
       const ok = confirm(head + "\n\n" + body.lines.map((l) => "• " + l).join("\n")
-        + "\n\nThis renames the page files. A wrong marker can only be fixed from the terminal.");
+        + "\n\nThis renames the page files. A wrong marker can be fixed on the Edit page.");
       if (!ok) return;
       const done = await call("mark");
       const result = await done.json();

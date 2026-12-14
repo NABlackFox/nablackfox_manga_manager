@@ -2,7 +2,7 @@
 
 This reuses the terminal's marker code on purpose (same file naming, same rename-with-undo), so the web
 and the terminal always agree. It only does one thing: start a new chapter on the page you are reading.
-Fixing a wrong marker still goes through the terminal. Only page file names change, never the folder name.
+A wrong marker is fixed on the edit page or in the terminal. Only page file names change, never the folder name.
 Works on any folder, whatever it is called.
 
 When the page sits in the middle of a chapter, the new chapter is squeezed in after it and every later chapter
@@ -30,7 +30,7 @@ def plan_new_chapter(folder, index):
   - markers exist and the page is after the last chapter's start: it becomes the last chapter number + 1
   - markers exist and the page is in the middle of two chapters: it becomes the next chapter number and every
     later chapter moves up by one (plan.inside is set so the reader can ask for a confirmation)
-  - before the first marker: refused (use the terminal)
+  - before the first marker: refused (use the edit page)
   """
   files = list_images(folder)
   if not 0 <= index < len(files):
@@ -64,7 +64,7 @@ def plan_new_chapter(folder, index):
   else:
     for chapter, entries in markers.items():
       if len(entries) > 1:
-        raise MarkError(f"Chapter {chapter} has more than one marker. Fix it in the terminal first.")
+        raise MarkError(f"Chapter {chapter} has more than one marker. Fix it on the Edit page first.")
     starts = {chapter: entries[0][0] for chapter, entries in markers.items()}
     if number in starts.values():
       raise MarkError("A chapter already starts on this page.")
@@ -73,7 +73,7 @@ def plan_new_chapter(folder, index):
       raise MarkError(
           f"Chapter {min(starts, key=starts.get)} already starts at page "
           f"{position(markers[min(starts, key=starts.get)][0][1])}. "
-          "A page before the first chapter cannot be marked here. Use the terminal.")
+          "A page before the first chapter cannot be marked here. Use the Edit page.")
     current = max(before, key=lambda chapter: starts[chapter])    # the chapter this page is in
     new_chapter = current + 1
     later = sorted((chapter for chapter in markers if chapter > current), reverse=True)

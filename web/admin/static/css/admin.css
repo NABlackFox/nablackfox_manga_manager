@@ -60,3 +60,16 @@
   .rows li { grid-template-columns: 1fr; }
   .row-state { grid-column: 1; }
 }
+
+/* ---------- edit page ---------- */
+.edit-title { margin: 0 0 20px; font-size: clamp(20px, 3vw, 28px); line-height: 1.25; overflow-wrap: anywhere; }
+#note { margin: 0 0 20px; padding: 12px 16px; background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); border-radius: var(--radius); }
+#note:empty { display: none; }
+body.busy { cursor: progress; }
+body.busy main { opacity: .6; pointer-events: none; }
+.chapter-rows li { grid-template-columns: 110px auto auto minmax(0, 1fr); justify-content: start; }
+.chapter-rows label { color: var(--dim); }
+.chapter-rows .field { width: 110px; margin-left: 6px; }
+.chapter-rows .btn { height: 34px; padding: 0 14px; font-size: 13px; }
+.chapter-rows .btn:disabled { visibility: hidden; }
+.chapter-rows .row-state { grid-column: auto; }

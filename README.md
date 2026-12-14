@@ -77,7 +77,7 @@ Manga/                                  <- MANGA_ROOT
 │   ├── author.webp                     <- optional: an image directly here is the author's picture
 │   ├── nhentai-325605 - Some Title.zip <- zip waiting to be unzipped (Unzip manga)
 │   ├── nhentai-430708 - Another Title/ <- an unzipped chapter: pages + meta.json
-│   │   ├── meta.json                   <- optional: title, tags, likes ... (see 6.8)
+│   │   ├── meta.json                   <- optional: title, tags, likes ... (see 6.9)
 │   │   ├── 001.webp
 │   │   ├── 002.webp
 │   │   └── 003.webp
@@ -100,7 +100,7 @@ How the names work:
 - **Chapter markers** are part of a page's file name: `004-chapter2.webp` means *chapter 2 starts on page 4*. This is how a merged manga knows where each chapter begins. A folder without markers is read as one long chapter.
 - **Merged folder names** end with `Chapters 1-N`. The terminal tools use `N` or the highest chapter marker, whichever is higher, as the chapter count.
 - **Author picture:** an image sitting directly in an author folder (not inside a manga folder) is used as the author's picture.
-- **`meta.json`** (optional) sits next to the pages and holds the gallery information (saved by the Manga Downloader): title, Japanese title, tags, likes, upload date. The reader shows it and searches it (6.8). A manga without one works exactly as before. A **merged** manga has a different form of the same file: instead of one `id` it lists the ids of all its chapters (see 6.8).
+- **`meta.json`** (optional) sits next to the pages and holds the gallery information (saved by the Manga Downloader): title, Japanese title, tags, likes, upload date. The reader shows it and searches it (6.9). A manga without one works exactly as before. A **merged** manga has a different form of the same file: instead of one `id` it lists the ids of all its chapters (see 6.9).
 - **Hidden folders** (names starting with a dot) are ignored everywhere.
 
 Files the program creates next to `main.py` (safe to delete; they just reset what they remember):
@@ -146,7 +146,7 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 | # | Function | What it does |
 |---|---|---|
 | 1 | **Unzip manga** | Finds every `.zip` in the author folder that is not unzipped yet and unzips each into a folder with the zip's name (a single wrapper folder inside the zip is removed). A zip is deleted only after it unzipped successfully; failed zips are kept so you can try again. Before unzipping, every zip is **checked**: it may hold only page images (whose real bytes must be an image; a JPEG saved as .png is fine) and one `meta.json` that is valid, well-formed and belongs to the gallery in the zip's name. Anything else (programs, scripts, links, password protection, paths that escape the folder, absurd sizes) is refused, nothing is unzipped, and the zip is kept untouched. Asks before doing anything. |
-| 2 | **Merge manga** | Pick several chapter folders **in the order you want**. Copies all pages into one new folder, numbered continuously from `001`, and marks the first page of every chapter (`001-chapter1`, `0xx-chapter2`, ...). The folder name is built from the first chapter's name plus `Chapters 1-N` (`nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is). It also writes a `meta.json` in the new folder with the ids of all the chapters and the tags of the first one (see 6.8). The source folders go to the recycle bin only after the copy is checked and that file is saved. Warns if the output folder already exists. The same merge service is also used by the web library's Merge mode. |
+| 2 | **Merge manga** | Pick several chapter folders **in the order you want**. Copies all pages into one new folder, numbered continuously from `001`, and marks the first page of every chapter (`001-chapter1`, `0xx-chapter2`, ...). The folder name is built from the first chapter's name plus `Chapters 1-N` (`nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is). It also writes a `meta.json` in the new folder with the ids of all the chapters and the tags of the first one (see 6.9). The source folders go to the recycle bin only after the copy is checked and that file is saved. Warns if the output folder already exists. The same merge service is also used by the web library's Merge mode. |
 | 3 | **Edit Merged Chapters** | Opens the sub-menu below. |
 | 4 | **Edit chapter marker** | Pick a merged folder, a chapter number and the page where that chapter should start. Shows the exact file renames first, asks to confirm, and rolls everything back if a rename fails. This is how a wrong marker is fixed. |
 | 5 | **Delete pages** | Pick pages to delete by number (`2`, `1 3 5` or `4-7`). Three separate confirmations. Deleted pages go to the recycle bin, the remaining pages are renumbered from `001`, and chapter markers stay with their chapters. |
@@ -174,7 +174,7 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 ### 6.1 Library (home page)
 
 - Authors listed in sections with a **letter bar** (A–Z, `#`) to jump around. Each author shows one row with **Show more / Show less**.
-- **Search** (press `/`): filters across the whole library by title, author, tags and more (see 6.8 for tags, `-tag:`, `pages:>30` ...). `Enter` with exactly one match opens it. `Esc` clears.
+- **Search** (press `/`): filters across the whole library by title, author, tags and more (see 6.9 for tags, `-tag:`, `pages:>30` ...). `Enter` with exactly one match opens it. `Esc` clears.
 - **Tags** button (or press `t`): a panel with every tag in the library and how many manga have it. Click a tag to show only manga that have it, click again to hide the ones that do, once more to clear it. It just edits the search box, so you can also type or edit the filter by hand.
 - **Random** button (or press `r`): opens a random manga from what is currently shown.
 - Each card shows the title from `meta.json` (the folder name when there is none), the page count and the likes (`♥ 13.5K`).
@@ -189,6 +189,7 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 - Cover, author, the title and Japanese title, facts (pages, chapters, ID, likes, upload date, scanlator).
 - **Tags**, grouped as Groups, Parodies, Categories, Languages and Tags. Click any tag to see every manga with it. (Only for manga that have a `meta.json`.)
 - **Start reading**: opens the reader on page 1.
+- **Edit**: opens the edit page (6.6).
 - **Delete**: moves the manga folder to the recycle bin after you confirm. The same button (a trash icon, shown when you hover a cover) is on every manga card in the library and author pages, so you can remove duplicates while looking at thumbnails.
 - **Page preview**: thumbnails of the pages, **Load 10 more** or **Load all** (images load as you scroll).
 - **Search all manga** box (press `/`) that jumps to the library with the results.
@@ -208,7 +209,7 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 - No chapter markers yet: the first page becomes Chapter 1 and the current page Chapter 2 (just Chapter 1 if you are on the first page).
 - Markers already exist: the current page becomes *last chapter number + 1*, and only if it comes **after** the last chapter's start.
 - A popup shows exactly which pages will be renamed and asks you to confirm. Only page file names change, never the folder name.
-- It refuses (with a message) if the page already starts a chapter, comes before the last marker, is not numbered like `001.png`, or its number exists twice. A wrong marker can only be fixed from the terminal (*Edit chapter marker*).
+- It refuses (with a message) if the page already starts a chapter, comes before the last marker, is not numbered like `001.png`, or its number exists twice. A wrong marker can be fixed on the edit page (6.6) or in the terminal (*Edit chapter marker*).
 - Note: if the folder name says `Chapters 1-X` and you add chapters beyond `X`, the name stays as it is. The terminal tools count the new chapters anyway, and *Add New Chapters* / *Add Missing Chapter* correct the name the next time you use them.
 
 ### 6.5 Admin page
@@ -221,11 +222,19 @@ Open it with **Admin** at the top of the library. It does the same as the Admin 
 
 Long work runs in the background with a progress bar and a **Stop** button; you can close the page meanwhile. Only one change to the library runs at a time, and pressing Enter in the terminal waits until the current step is finished.
 
-### 6.6 Everywhere
+### 6.6 Edit page
+
+Open it with **Edit** on a manga page. It shows where every chapter starts and all pages with their numbers.
+
+- **Chapters** (the terminal's *Edit chapter marker*): type the page where a chapter should start and press *Move* (or *Set* when it has no marker yet). The file renames are shown before anything happens, and are undone if one fails.
+
+If the folder was changed somewhere else in the meantime (another tab, the terminal), an edit is refused and asks you to reload, so it can never hit the wrong page.
+
+### 6.7 Everywhere
 
 - Press `?` on any page to see the keyboard shortcuts for that page.
 
-### 6.7 Keyboard shortcuts
+### 6.8 Keyboard shortcuts
 
 | Where | Key | Action |
 |---|---|---|
@@ -247,7 +256,7 @@ Long work runs in the background with a progress bar and a **Stop** button; you 
 | Reader | `h` | lock the top bar hidden |
 | Any page | `?` | show / hide the shortcut list |
 
-### 6.8 Search language and `meta.json`
+### 6.9 Search language and `meta.json`
 
 The search box on the library and author pages understands these. Several words can be combined; **all** of them must match.
 
