@@ -53,4 +53,4 @@
   .hero h1 { margin-bottom: 10px; }
 }
 
-.btn.danger:hover { border-color: #e5484d; color: #e5484d; }
+.btn.ghost.danger:hover { border-color: #e5484d; color: #e5484d; }
