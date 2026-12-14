@@ -1,14 +1,15 @@
 """Admin page: grab downloaded zips into the author folders and unzip them (same code as the terminal)."""
 from config import ZIP_SOURCE_FOLDER
-from terminal.admin_menu.grab_zip_files import grab_zip_files as grab
-from terminal.author_menu.unzip_manga import unzip_manga
 from core.files import list_subfolders, natural_key
+from core.zips.author_match import author_names, find_author_folder, group_by_author
+from core.zips.downloads import find_same_folder, folder_name_problem, list_downloaded_zips, move_zip
+from core.zips.unzip import find_new_zips, unzip_all
 from web.admin.jobs import ActionError, Stopped
 
 
 def _downloaded():
   try:
-    return sorted(grab.list_downloaded_zips(ZIP_SOURCE_FOLDER), key=natural_key)
+    return sorted(list_downloaded_zips(ZIP_SOURCE_FOLDER), key=natural_key)
   except OSError as exc:
     raise ActionError(f"The download folder cannot be read: {ZIP_SOURCE_FOLDER}", 404) from exc
 
@@ -27,13 +28,13 @@ def downloads(request):
   authors = list_subfolders(request.root)
   zips = []
   for file in _downloaded():
-    author = grab.find_matching_author(file.name, authors)
+    author = find_author_folder(file.name, authors)
     zips.append({
         "name": file.name,
         "size": _size(file),
         "author": author.name if author else None,
         "clash": bool(author and (author / file.name).exists()),     # that author already has a zip with this name
-        "names": grab.extract_author_candidates(file.name),          # what a new author folder could be called
+        "names": author_names(file.name),          # what a new author folder could be called
     })
   return {"source": str(ZIP_SOURCE_FOLDER), "authors": [f.name for f in authors], "zips": zips}
 
@@ -42,7 +43,7 @@ def waiting(request):
   """The zips that sit in author folders and are not unzipped yet."""
   found = []
   for author in list_subfolders(request.root):
-    new, done = unzip_manga.find_new_zips(author)
+    new, done = find_new_zips(author)
     if new or done:
       found.append({"author": author.name, "zips": [{"name": z.name, "size": _size(z)} for z in new], "already": done})
   return {"authors": found}
@@ -56,13 +57,13 @@ def create_author(request):
   if not isinstance(name, str) or not isinstance(zip_name, str):
     raise ActionError("Give the folder a name.")
   name = name.strip()
-  problem = grab.folder_name_problem(name)
+  problem = folder_name_problem(name)
   if problem:
     raise ActionError(problem)
-  files = next((g["files"] for g in grab.group_by_author(_downloaded()) if zip_name in [f.name for f in g["files"]]), None)
+  files = next((zips for _names, zips in group_by_author(_downloaded()) if zip_name in [f.name for f in zips]), None)
   if files is None:
     raise ActionError(f"The zip is not in the download folder any more: {zip_name}", 409)
-  same = grab.find_same_folder(request.root, name)
+  same = find_same_folder(request.root, name)
   if same is not None or (request.root / name).exists():
     raise ActionError(f"The folder already exists: {same.name if same else name}", 409)
   (request.root / name).mkdir()
@@ -71,7 +72,7 @@ def create_author(request):
 
 def _unzip(job, files, done, total):
   """Unzip files one by one. Yields every zip that was unzipped (so a Stop keeps the count)."""
-  results = unzip_manga.unzip_moved(files)
+  results = unzip_all(files)
   for file in files:
     job.check()
     job.step(done, total, f"Unzipping {file.name}")
@@ -110,7 +111,7 @@ def start_grab(request):
         job.check()
         job.step(number, total, f"Moving {file.name}")
         try:
-          moved.append(grab.move_zip(file, author))
+          moved.append(move_zip(file, author))
           job.say("ok", f"Moved  {file.name}  to  {author.name}")
         except OSError as exc:
           failed += 1
@@ -135,7 +136,7 @@ def start_unzip(request):
   files = []
   for item in wanted:
     author = authors.get(item["author"])
-    new = {z.name: z for z in unzip_manga.find_new_zips(author)[0]} if author else {}
+    new = {z.name: z for z in find_new_zips(author)[0]} if author else {}
     if item["zip"] not in new:
       raise ActionError(f'This zip is not waiting any more: {item["zip"]}', 409)
     if new[item["zip"]] not in files:

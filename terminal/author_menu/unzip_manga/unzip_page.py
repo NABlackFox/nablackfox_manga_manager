@@ -1,6 +1,6 @@
 from terminal.shared.utils import BOLD, DIM, GREEN, RED, RESET, clear_screen, print_header
 from terminal.shared.prompts import read_confirm, pause
-import terminal.author_menu.unzip_manga.unzip_manga as unzip_manga
+from core.zips.unzip import find_new_zips, unzip_all
 
 def ask_continue(zips):
   print(f"  {BOLD}Ready to unzip{RESET}\n")
@@ -14,7 +14,7 @@ def run_unzip(author, manga_root):
   print_header(manga_root, f"Library: {manga_root}")
   print(f"  {BOLD}Unzip manga{RESET} {DIM}-{RESET} {GREEN}{author}{RESET}\n")
   folder = manga_root / author
-  to_unzip, skipped = unzip_manga.find_new_zips(folder)
+  to_unzip, skipped = find_new_zips(folder)
 
   print(
       f"  Found {BOLD}{len(to_unzip) + skipped}{RESET} zip(s):"
@@ -29,8 +29,10 @@ def run_unzip(author, manga_root):
   else:
     print()
     failed = []
-    for number, zip_file, error in unzip_manga.unzip_zips(folder, to_unzip):
+    for number, (zip_file, status, error) in enumerate(unzip_all(to_unzip), start=1):
       progress = f"[{number}/{len(to_unzip)}]"
+      if status == "skipped":
+        error = "a folder with this name already exists"
       if error is None:
         print(f"  {progress} {GREEN}OK{RESET}      {zip_file.name}")
       else:

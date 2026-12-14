@@ -1,23 +1,20 @@
+"""Check a downloaded zip, unzip it into its own folder, then delete the zip.
+
+A zip is only unzipped when it holds nothing but page pictures and one valid meta.json.
+"""
 import json
 import re
 import shutil
 import stat
 import zipfile
 from pathlib import PurePosixPath
+
 from core import gallery_meta
 from core.files import IMAGE_EXTENSIONS, natural_key
-from terminal.shared.utils import DIM, GREEN, RED, RESET, YELLOW
 
-# What a manga zip may hold: page images and one meta.json. Anything else means it is not what we expect.
 # How a real image file starts. The extension is NOT trusted either way: sites often save a JPEG or WebP
 # under a .png name, which is harmless. What matters is that the bytes are an image and not something else.
 IMAGE_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM")
-
-
-def looks_like_image(head):
-  return head.startswith(IMAGE_SIGNATURES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
-
-
 IGNORED = {"thumbs.db", ".ds_store", "desktop.ini"}      # harmless junk some tools add: skipped, not extracted
 MAX_FILES = 5000
 MAX_FILE_BYTES = 100 * 1024 ** 2
@@ -27,6 +24,10 @@ MAX_META_BYTES = 2 * 1024 ** 2
 
 class UnsafeZip(ValueError):
   """The zip is not a plain manga zip. Nothing was unzipped and the zip is kept."""
+
+
+def looks_like_image(head):
+  return head.startswith(IMAGE_SIGNATURES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")
 
 
 def _meta_problem(raw, zip_stem):
@@ -112,45 +113,24 @@ def check_zip(zf, zip_stem):
   return wanted
 
 
-def list_zips(folder):
-  """Return the zip files in a folder, sorted by the number in the name."""
-  try:
-    zips = [f for f in folder.iterdir() if f.is_file() and f.suffix.lower() == ".zip"]
-  except OSError:
-    return []
-  zips.sort(key=natural_key)
-  return zips
-
 def find_new_zips(folder):
-  """Return (zips still to unzip, number already unzipped)."""
-  zips = list_zips(folder)
-  to_unzip = [z for z in zips if not (folder / z.stem).exists()]
-  return to_unzip, len(zips) - len(to_unzip)
+  """(zips in an author folder that still have to be unzipped, how many are unzipped already)."""
+  try:
+    zips = sorted((f for f in folder.iterdir() if f.is_file() and f.suffix.lower() == ".zip"), key=natural_key)
+  except OSError:
+    return [], 0
+  new = [file for file in zips if not (folder / file.stem).exists()]
+  return new, len(zips) - len(new)
 
-def extract_flat(zf, output_folder, infos=None):
-  """Extract an open zip into output_folder (only `infos` when given: the entries check_zip approved)."""
-  infos = infos if infos is not None else [i for i in zf.infolist() if i.filename.strip("/")]
-  all_parts = [PurePosixPath(i.filename).parts for i in infos]
 
-  if any(".." in parts or PurePosixPath(i.filename).is_absolute()
-         for parts, i in zip(all_parts, infos)):
-    raise ValueError("zip contains an unsafe path")
-
-  roots = {parts[0] for parts in all_parts}
-  has_top_level_file = any(
-      len(parts) == 1 and not i.is_dir() for parts, i in zip(all_parts, infos)
-  )
-  skip = 1 if len(roots) == 1 and not has_top_level_file else 0
+def _extract(zf, entries, output_folder):
+  """Write the entries that check_zip approved into output_folder. One folder around everything is left out."""
+  paths = [PurePosixPath(entry.filename).parts for entry in entries]
+  one_folder = len({parts[0] for parts in paths}) == 1 and all(len(parts) > 1 for parts in paths)
 
   output_folder.mkdir(parents=True, exist_ok=True)
-  for info, parts in zip(infos, all_parts):
-    parts = parts[skip:]
-    if not parts:
-      continue
-    target = output_folder.joinpath(*parts)
-    if info.is_dir():
-      target.mkdir(parents=True, exist_ok=True)
-      continue
+  for info, parts in zip(entries, paths):
+    target = output_folder.joinpath(*(parts[1:] if one_folder else parts))
     target.parent.mkdir(parents=True, exist_ok=True)
     with zf.open(info) as source, open(target, "wb") as destination:
       # a zip can lie about its sizes: never write more than it declared
@@ -161,32 +141,23 @@ def extract_flat(zf, output_folder, infos=None):
           raise UnsafeZip(f"{info.filename} is bigger than the zip said")
         destination.write(chunk)
 
-def unzip_one(zip_file, output_folder):
-  """Check a zip, unzip it into its own folder (meta.json stays: the reader and the downloader use it), then delete the zip.
 
-  A zip that fails the check is left alone (and any half-made folder removed).
+def unzip_one(zip_file, output_folder):
+  """Check a zip, unzip it into output_folder, then delete the zip.
+
+  When anything goes wrong the zip is left alone and the half-made folder is removed.
   """
   try:
     with zipfile.ZipFile(zip_file) as zf:
-      extract_flat(zf, output_folder, check_zip(zf, zip_file.stem))
+      _extract(zf, check_zip(zf, zip_file.stem), output_folder)
   except BaseException:
     shutil.rmtree(output_folder, ignore_errors=True)
     raise
   zip_file.unlink()
 
-def unzip_zips(folder, zips):
-  """Unzip each zip into its own folder inside `folder`, one by one."""
-  for number, zip_file in enumerate(zips, start=1):
-    try:
-      unzip_one(zip_file, folder / zip_file.stem)
-      error = None
-    except Exception as exc:
-      error = exc
-    yield number, zip_file, error
 
-
-def unzip_moved(zip_files):
-  """Unzip zips that already sit in their author folders, one by one. Yields (zip, status, error).
+def unzip_all(zip_files):
+  """Unzip every zip next to itself, one by one. Yields (zip, status, error) after each one.
 
   status: "ok", "failed" (the zip is kept as it is) or "skipped" (a folder with its name already exists).
   """
@@ -201,30 +172,3 @@ def unzip_moved(zip_files):
       yield zip_file, "failed", exc
     else:
       yield zip_file, "ok", None
-
-
-def auto_unzip(zip_files, indent="  "):
-  """Unzip the zips that were just moved into their author folders, and print one line for each.
-
-  Used by both Grab zip functions. Only these zips are touched (not other zips waiting in the folder).
-  A zip that fails the safety check is kept as it is, so the Manager's Unzip manga can show it again.
-  Returns (unzipped, failed).
-  """
-  zip_files = list(zip_files)
-  if not zip_files:
-    return 0, 0
-  print(f"\n{indent}Unzipping...\n")
-  done = failed = 0
-  for zip_file, status, error in unzip_moved(zip_files):
-    if status == "skipped":
-      print(f"{indent}{YELLOW}[SKIPPED]{RESET} {zip_file.name} {DIM}(a folder with this name already exists){RESET}")
-    elif status == "ok":
-      print(f"{indent}{GREEN}[UNZIPPED]{RESET} {zip_file.name}")
-      done += 1
-    else:
-      print(f"{indent}{RED}[NOT UNZIPPED]{RESET} {zip_file.name} ({error})")
-      failed += 1
-  print(f"\n{indent}{GREEN}Unzipped: {done}{RESET}  {RED}Failed: {failed}{RESET}")
-  if failed:
-    print(f"{indent}{DIM}Failed zips stay in the author folder, untouched. Look at them before trying Unzip manga again.{RESET}")
-  return done, failed

@@ -1,12 +1,13 @@
 import shutil
 from pathlib import Path
 
-from terminal.admin_menu.grab_zip_files.grab_zip_files import ZIP_SOURCE_FOLDER, list_downloaded_zips
+from config import ZIP_SOURCE_FOLDER
+from core.zips.downloads import list_downloaded_zips
 from prompt_toolkit import prompt
 from prompt_toolkit.completion import WordCompleter
 from prompt_toolkit.key_binding import KeyBindings
 
-from terminal.author_menu.unzip_manga.unzip_manga import auto_unzip
+from terminal.admin_menu.move_zips import unzip_and_print
 from terminal.shared.prompts import ask_merge_order, message_screen, read_confirm, pause
 from terminal.author_menu.author_menu import print_author_grid
 from core.files import list_subfolders, natural_key
@@ -135,6 +136,6 @@ def grab_zip_manual(manga_root):
                 failed += 1
 
         print(f"\n  {GREEN}Moved: {moved}{RESET}  {RED}Failed: {failed}{RESET}")
-        auto_unzip(moved_files)
+        unzip_and_print(moved_files, indent="  ")
         print()
         pause()

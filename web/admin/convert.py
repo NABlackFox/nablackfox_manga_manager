@@ -1,8 +1,7 @@
 """Admin page: convert images to WebP and fix page names, as a background job (same code as the terminal)."""
 from collections import Counter
 
-from terminal.admin_menu.convert_to_webp import convert_to_webp as webp
-from terminal.shared.utils import RED
+from core.webp.convert import convert_library
 from web.admin.jobs import Stopped
 
 
@@ -21,8 +20,11 @@ class JobReport:
   def author_image(self, name, count):
     self.job.say("ok", f"{name}: author picture converted")
 
-  def issue(self, color, text):
-    self.job.say("bad" if color == RED else "warn", text.strip())
+  def issue(self, kind, text):
+    self.job.say(kind, text)
+
+  def not_remembered(self, text):
+    self.job.say("bad", text)
 
   def marked(self, index, total, key):
     self.job.check()
@@ -34,12 +36,13 @@ class JobReport:
     self.gate.breathe()        # you can keep reading while it runs
     self.job.step(index - 1, total, f"{key}  ({done} / {count})" if count else key)
 
-  def folder_done(self, index, total, key, converted, renamed, skipped, failed):
+  def folder_done(self, index, total, key, result):
     self.job.step(index, total, key)
-    if skipped or failed:
-      self.job.say("warn", f"{key}: {converted} converted, {renamed} renamed, {skipped} skipped, {failed} failed")
-    elif converted or renamed:
-      self.job.say("ok", f"{key}: {converted} converted, {renamed} renamed")
+    done = f"{key}: {result.converted} converted, {result.renamed} renamed"
+    if result.skipped or result.failed:
+      self.job.say("warn", f"{done}, {result.skipped} skipped, {result.failed} failed")
+    elif result.converted or result.renamed:
+      self.job.say("ok", done)
 
 
 def start_convert(request):
@@ -49,7 +52,7 @@ def start_convert(request):
     totals, stopped = Counter(), ""
     try:
       with gate.changing():
-        webp.convert_library(request.root, JobReport(job, gate), totals)
+        convert_library(request.root, JobReport(job, gate), totals)
     except Stopped:
       stopped = "Stopped. The folders finished so far are remembered. "
     text = f"{stopped}{totals['converted']} images converted, {totals['renamed']} renamed"

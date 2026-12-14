@@ -12,9 +12,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from terminal.author_menu.unzip_manga.unzip_manga import find_new_zips
 from core.files import list_images, list_subfolders
 from core.pages import find_cover
+from core.zips.unzip import find_new_zips
 from web.admin.actions import ACTIONS, READS, Request
 from web.admin.jobs import ActionError, Jobs
 from web.library.library import (
