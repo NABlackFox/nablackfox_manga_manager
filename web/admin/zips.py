@@ -1,14 +1,9 @@
 """Admin page: grab downloaded zips into the author folders and unzip them (same code as the terminal)."""
-import re
-
 from config import ZIP_SOURCE_FOLDER
 from terminal.admin_menu.grab_zip_files import grab_zip_files as grab
 from terminal.author_menu.unzip_manga import unzip_manga
 from terminal.shared.utils import list_subfolders, natural_key
 from web.admin.jobs import ActionError, Stopped
-
-FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)
 
 
 def _downloaded():
@@ -56,23 +51,22 @@ def waiting(request):
 # ---------- changing ----------
 
 def create_author(request):
-  """A new author folder for one zip. Like in the terminal, no zip is moved by this."""
+  """A new author folder for one zip, with any name. Moves nothing; returns the zips of the same author too."""
   zip_name, name = request.data.get("zip"), request.data.get("name")
   if not isinstance(name, str) or not isinstance(zip_name, str):
     raise ActionError("Give the folder a name.")
   name = name.strip()
-  candidates = grab.extract_author_candidates(zip_name)
-  if not name or FORBIDDEN.search(name) or name[0] == "." or name[-1] == "." or RESERVED.fullmatch(name) or len(name) > 120:
-    raise ActionError(f'"{name}" cannot be used as a folder name.')
-  fits = bool(candidates) and grab.normalize_name(name) and grab.name_matches_candidates(name, candidates)
-  if not fits and name not in candidates:
-    raise ActionError("That name would not match this zip next time. Use the first name exactly, "
-                      "or the first whole words of the second one.")
-  same = grab.find_same_folder(request.root, name) if grab.normalize_name(name) else None
+  problem = grab.folder_name_problem(name)
+  if problem:
+    raise ActionError(problem)
+  files = next((g["files"] for g in grab.group_by_author(_downloaded()) if zip_name in [f.name for f in g["files"]]), None)
+  if files is None:
+    raise ActionError(f"The zip is not in the download folder any more: {zip_name}", 409)
+  same = grab.find_same_folder(request.root, name)
   if same is not None or (request.root / name).exists():
     raise ActionError(f"The folder already exists: {same.name if same else name}", 409)
   (request.root / name).mkdir()
-  return {"created": name}
+  return {"created": name, "zips": [f.name for f in files]}
 
 
 def _unzip(job, files, done, total):

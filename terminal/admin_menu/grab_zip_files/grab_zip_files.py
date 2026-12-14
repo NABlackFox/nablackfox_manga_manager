@@ -7,10 +7,15 @@ from config import ZIP_SOURCE_FOLDER
 from terminal.author_menu.unzip_manga.unzip_manga import auto_unzip
 from terminal.shared.utils import GREEN, YELLOW, RED, DIM, RESET
 
+FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)
+
 
 def normalize_name(name):
     """Normalize text for case-insensitive, punctuation-tolerant matching."""
-    return " ".join(re.findall(r"[a-z0-9]+", name.casefold()))
+    folded = name.casefold()
+    # A name without any a-z or 0-9 (fully Japanese) is compared as a whole, or all of those would look the same.
+    return " ".join(re.findall(r"[a-z0-9]+", folded) or folded.split())
 
 
 def extract_author_candidates(filename):
@@ -111,18 +116,42 @@ def move_zip(zip_file, author_folder):
     return destination
 
 
-def name_matches_candidates(folder_name, candidates):
-    """Would a folder with this name be found for these zips? (Candidate A exactly, or a whole-word prefix of B.)"""
-    normalized = normalize_name(folder_name)
+def folder_name_problem(name):
+    """Why this cannot be a folder name, or "" when it can. The name does not have to match any zip."""
+    if not name:
+        return "The folder name cannot be empty."
+    if (
+        FORBIDDEN.search(name)
+        or name[0] == "."
+        or name[-1] == "."
+        or RESERVED.fullmatch(name)
+        or len(name) > 120
+    ):
+        return f'"{name}" cannot be used as a folder name.'
+    return ""
 
-    if normalized == normalize_name(candidates[0]):
-        return True
 
-    if len(candidates) > 1:
-        normalized_b = normalize_name(candidates[1])
-        return normalized_b == normalized or normalized_b.startswith(normalized + " ")
+def group_by_author(zip_files):
+    """Put the zips of one author together: [{"candidates": [names], "files": [zips]}].
 
-    return False
+    A zip without an author in its name is a group of its own, because each can be
+    another author. Those come last and have no candidates.
+    """
+    named = {}
+    unnamed = []
+
+    for zip_file in zip_files:
+        candidates = extract_author_candidates(zip_file.name)
+
+        if not candidates:
+            unnamed.append({"candidates": [], "files": [zip_file]})
+            continue
+
+        key = tuple(normalize_name(name) for name in candidates)
+        named.setdefault(key, {"candidates": candidates, "files": []})
+        named[key]["files"].append(zip_file)
+
+    return [*named.values(), *unnamed]
 
 
 def find_same_folder(manga_root, folder_name):
@@ -140,42 +169,134 @@ def find_same_folder(manga_root, folder_name):
 
 # ---------- terminal screens ----------
 
+def ask_folder_name(candidates):
+    """Let the user choose the name of an author folder. None to skip."""
+    if not candidates:
+        print(f"{DIM}These file names do not say who the author is.{RESET}")
+        return ask_custom_name("Folder name (Enter to skip): ")
+
+    print(f"\n{GREEN}Choose the folder name:{RESET}")
+    print(f"  1. Candidate A: {candidates[0]}")
+
+    if len(candidates) > 1:
+        print(f"  2. Candidate B: {candidates[1]}")
+
+    print("  3. Enter a custom folder name")
+    print("  0. Skip")
+
+    while True:
+        choice = input("Your choice: ").strip()
+
+        if choice == "0":
+            return None
+
+        if choice in ("1", "2") and int(choice) <= len(candidates):
+            name = candidates[int(choice) - 1]
+            problem = folder_name_problem(name)
+            if not problem:
+                return name
+            print(f"{RED}{problem} Enter a custom name instead.{RESET}")
+
+        elif choice == "3":
+            name = ask_custom_name("Enter custom folder name (Enter to go back): ")
+            if name is not None:
+                return name
+
+        else:
+            print(f"{RED}Invalid choice. Try again.{RESET}")
+
+
+def ask_custom_name(question):
+    """Ask until the text can be a folder name. None on an empty line."""
+    while True:
+        name = input(question).strip()
+        if not name:
+            return None
+        problem = folder_name_problem(name)
+        if not problem:
+            return name
+        print(f"{RED}{problem}{RESET}")
+
+
+def ask_author_folder(candidates, manga_root):
+    """Choose a name and make that folder, or use the one that exists. Returns (folder, created); (None, False) to skip."""
+    while True:
+        name = ask_folder_name(candidates)
+        if name is None:
+            return None, False
+
+        try:
+            existing_folder = find_same_folder(manga_root, name)
+
+            if existing_folder is None:
+                (manga_root / name).mkdir()
+                print(f"{GREEN}[CREATED] Folder: {name}{RESET}")
+                return manga_root / name, True
+
+        except OSError as exc:
+            print(f"{RED}[FAILED] Could not create folder: {exc}{RESET}")
+            continue
+
+        answer = input(
+            f"{YELLOW}Folder already exists. Use the existing folder "
+            f"{existing_folder.name}? [y/N]: {RESET}"
+        ).strip().casefold()
+
+        if answer == "y":
+            return existing_folder, False
+
+
+def move_and_unzip(zip_files, author_folder):
+    """Move zips into one author folder and unzip them, one line for each. Returns how many were moved."""
+    moved_files = []
+
+    for zip_file in zip_files:
+        try:
+            moved_files.append(move_zip(zip_file, author_folder))
+            print(
+                f"{GREEN}[MOVED] {zip_file.name} "
+                f"-> {author_folder.name}{RESET}"
+            )
+        except (OSError, shutil.Error) as exc:
+            print(f"{RED}[FAILED] {zip_file.name}: {exc}{RESET}")
+
+    auto_unzip(moved_files, indent="")
+    return len(moved_files)
+
+
 def prompt_create_missing_author_folders(unmatched, manga_root):
-    """Offer to create folders for unmatched authors without moving ZIPs."""
-    groups = {}
+    """Offer an author folder for the zips that match none, and move the zips there.
 
-    for zip_file, reason in unmatched:
-        if reason != "no matching author":
-            continue
+    After every folder the zips that are left are matched again, so nothing that
+    fits the new folder is asked about a second time.
+    """
+    waiting = [
+        zip_file
+        for zip_file, reason in unmatched
+        if reason == "no matching author"
+    ]
 
-        candidates = extract_author_candidates(zip_file.name)
-
-        if not candidates:
-            continue
-
-        key = tuple(normalize_name(name) for name in candidates)
-
-        if key not in groups:
-            groups[key] = {
-                "candidates": candidates,
-                "files": [],
-            }
-
-        groups[key]["files"].append(zip_file)
-
-    if not groups:
+    if not waiting:
         return
 
     print(f"\n{YELLOW}{'=' * 45}{RESET}")
     print(f"{YELLOW}CREATE MISSING AUTHOR FOLDERS{RESET}")
-    print(f"{YELLOW}Found {len(groups)} possible new author(s).{RESET}")
+    print(f"{YELLOW}Found {len(group_by_author(waiting))} possible new author(s).{RESET}")
     print(f"{YELLOW}{'=' * 45}{RESET}")
 
-    created_count = 0
+    created_count = moved_count = 0
+    asked = set()
 
-    for group in groups.values():
-        candidates = group["candidates"]
+    while True:
+        group = next(
+            (g for g in group_by_author(waiting) if g["files"][0] not in asked),
+            None,
+        )
+        if group is None:
+            break
+
         files = group["files"]
+        asked.update(files)
 
         print(f"\n{DIM}{'-' * 45}{RESET}")
         print(f"{GREEN}ZIP files for this author: {len(files)}{RESET}")
@@ -184,101 +305,37 @@ def prompt_create_missing_author_folders(unmatched, manga_root):
             print(f"  {zip_file.name}")
 
         answer = input(
-            f"\n{YELLOW}Create a folder for these ZIPs? [y/N]: {RESET}"
+            f"\n{YELLOW}Create a folder for these ZIPs and move them there? "
+            f"[y/N, q = stop asking]: {RESET}"
         ).strip().casefold()
 
-        if answer != "y":
+        if answer == "q":
+            break
+
+        author_folder, created = None, False
+        if answer == "y":
+            author_folder, created = ask_author_folder(group["candidates"], manga_root)
+
+        if author_folder is None:
             print(f"{DIM}Skipped.{RESET}")
             continue
 
-        print(f"\n{GREEN}Choose the folder name:{RESET}")
-        print(f"  1. Candidate A: {candidates[0]}")
+        created_count += created
 
-        if len(candidates) > 1:
-            print(f"  2. Candidate B: {candidates[1]}")
+        # Match again: zips of other groups can fit the new folder too.
+        fitting = [
+            zip_file
+            for zip_file in waiting
+            if zip_file in files
+            or find_matching_author(zip_file.name, [author_folder])
+        ]
+        moved_count += move_and_unzip(fitting, author_folder)
+        waiting = [zip_file for zip_file in waiting if zip_file not in fitting]
 
-        print("  3. Enter a custom folder name")
-        print("  0. Skip")
-
-        while True:
-            choice = input("Your choice: ").strip()
-
-            if choice == "0":
-                print(f"{DIM}Skipped.{RESET}")
-                break
-
-            if choice == "1":
-                folder_name = candidates[0]
-
-            elif choice == "2" and len(candidates) > 1:
-                folder_name = candidates[1]
-
-            elif choice == "3":
-                while True:
-                    folder_name = input(
-                        "Enter custom folder name: "
-                    ).strip()
-
-                    if not folder_name:
-                        print(
-                            f"{RED}Folder name cannot be empty.{RESET}"
-                        )
-                        continue
-
-                    if name_matches_candidates(folder_name, candidates):
-                        break
-
-                    print(
-                        f"{RED}That name won't match these ZIPs "
-                        f"on the next run.{RESET}"
-                    )
-                    print(
-                        f"{DIM}Use Candidate A exactly, or a whole-word "
-                        f"prefix of Candidate B.{RESET}"
-                    )
-
-            else:
-                print(f"{RED}Invalid choice. Try again.{RESET}")
-                continue
-
-            existing_folder = find_same_folder(manga_root, folder_name)
-
-            if existing_folder:
-                print(
-                    f"{YELLOW}Folder already exists: "
-                    f"{existing_folder.name}{RESET}"
-                )
-                print(
-                    f"{DIM}No folder created for this author.{RESET}"
-                )
-                break
-
-            try:
-                (manga_root / folder_name).mkdir()
-                print(f"{GREEN}[CREATED] Folder: {folder_name}{RESET}")
-                print(f"{DIM}ZIP files have NOT been moved.{RESET}")
-                created_count += 1
-
-            except OSError as exc:
-                print(
-                    f"{RED}[FAILED] Could not create folder: "
-                    f"{exc}{RESET}"
-                )
-
-            break
-
-    if created_count:
-        print(f"\n{GREEN}{'=' * 45}{RESET}")
-        print(f"{GREEN}Created {created_count} author folder(s).{RESET}")
-        print(
-            f"{YELLOW}NEXT STEP: Run Grab ZIP File again "
-            f"from the Admin menu.{RESET}"
-        )
-        print(
-            f"{DIM}The ZIPs will be checked again and moved only "
-            f"if they match. Nothing moves automatically.{RESET}"
-        )
-        print(f"{GREEN}{'=' * 45}{RESET}")
+    left = sum(zip_file.exists() for zip_file, _reason in unmatched)
+    print(f"\n{GREEN}Author folders created: {created_count}{RESET}")
+    print(f"{GREEN}Moved: {moved_count}{RESET}")
+    print(f"{YELLOW}Not moved, still in download folder: {left}{RESET}")
 
 
 def grab_zip_files(manga_root):

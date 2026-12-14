@@ -63,9 +63,11 @@
     if (name === null || !name.trim()) return;
     $("grab-note").textContent = "";
     try {
-      // the server finds the other zips of this author; this one is filled in even when its name cannot be matched
-      zip.typed = (await post("/api/admin/author", { zip: zip.name, name })).created;
-      zip.picked = true;
+      // the name can be anything, so the zips of this author are filled in here; others that fit it are matched by the server
+      const { created, zips } = await post("/api/admin/author", { zip: zip.name, name });
+      for (const z of downloads) {
+        if (z === zip || (zips.includes(z.name) && !authorNamed(z.typed))) { z.typed = created; z.picked = true; }
+      }
       await loadDownloads();
       updateButtons();
     } catch (error) { $("grab-note").textContent = error.message; }
@@ -84,11 +86,11 @@
     check.onchange = () => { zip.picked = check.checked; updateButtons(); };
     input.oninput = () => { zip.typed = input.value; zip.picked = ready(zip); update(); updateButtons(); };
     const row = el("li", {}, el("label", { className: "row-name" }, check, el("span", {}, zip.name, el("small", {}, size(zip.size)))), input, state);
-    if (!zip.author && !authorNamed(zip.typed) && zip.names.length) {
+    if (!zip.author && !authorNamed(zip.typed)) {
       const button = (text, onclick) => el("button", { type: "button", className: "chip", onclick }, text);
-      row.append(el("div", { className: "row-more" }, "No folder for this author yet. Create one named:",
+      row.append(el("div", { className: "row-more" }, zip.names.length ? "No folder for this author yet. Create one named:" : "No author name in this file name. Pick a folder, or create one:",
         ...zip.names.map((name) => button(name, () => newAuthor(zip, name))),
-        button("Another name…", () => newAuthor(zip, prompt("Name of the new author folder", zip.names[zip.names.length - 1])))));
+        button("Another name…", () => newAuthor(zip, prompt("Name of the new author folder", zip.names[zip.names.length - 1] || "")))));
     }
     update();
     return row;
