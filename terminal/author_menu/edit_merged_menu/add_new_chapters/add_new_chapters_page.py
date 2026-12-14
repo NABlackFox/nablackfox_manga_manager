@@ -35,7 +35,8 @@ def run_add_new_chapters(author, manga_root):
     return
 
   plan, first_chapter = add_new_chapters.build_add_new_plan(info, folder, file_plan)
-  renamed_folder = merged_folder.build_updated_folder(folder, len(chosen))
+  added, chapter_counts = merge_manga.count_chapters(file_plan)
+  renamed_folder = merged_folder.build_updated_folder(folder, added)
 
   clear_screen()
   print_header(manga_root, f"Library: {manga_root}")
@@ -50,7 +51,7 @@ def run_add_new_chapters(author, manga_root):
     print(f"  {DIM}{info.ignored} image(s) with non-numeric names are ignored.{RESET}")
 
   print(f"\n  {BOLD}Chapters to add{RESET}\n")
-  print_new_chapters(chosen, file_plan, first_chapter, plan)
+  print_new_chapters(chosen, file_plan, chapter_counts, first_chapter, plan)
   print_totals(plan, info)
   print_folder_name(renamed_folder)
   print(f"\n  After adding, the {len(chosen)} new chapter folder(s) are moved to the recycle bin.\n")

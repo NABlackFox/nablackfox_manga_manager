@@ -11,10 +11,10 @@ def parse_position(text, count, pages, markers):
   chapter = int(text)
   return chapter, chapter_ranges.insert_position(chapter, count, pages, markers)
 
-def build_add_missing_plan(info, first_chapter, start, file_plan, folder_count):
-  """Plan for putting folder_count chapter folders in at `start`.
+def build_add_missing_plan(info, first_chapter, start, file_plan):
+  """Plan for putting the chapters of file_plan in at `start`.
 
-  The chapters that follow move up by folder_count (markers and pages).
+  The chapters that follow move up by the number of new chapters (markers and pages).
   """
-  new_pages = chapter_ranges.mark_new_pages(file_plan, first_chapter)
-  return splice.build_splice_plan(info, start, start - 1, new_pages, folder_count)
+  new_pages, counts = chapter_ranges.mark_merged_pages(file_plan, first_chapter)
+  return splice.build_splice_plan(info, start, start - 1, new_pages, sum(counts.values()))

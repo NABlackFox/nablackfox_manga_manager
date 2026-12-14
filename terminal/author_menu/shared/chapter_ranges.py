@@ -29,34 +29,18 @@ def insert_position(chapter, count, pages, markers):
     return max(pages) + 1
   return chapter_start(chapter, markers)
 
-def mark_new_pages(plan, first_chapter):
-  """[(file, label)] -> [(file, chapter number or None)].
-
-  The first page of every folder (label change) gets the chapter number.
-  """
-  result = []
-  chapter = first_chapter - 1
-  last_label = None
-  for file, label in plan:
-    marker = None
-    if label != last_label:
-      chapter += 1
-      marker = chapter
-      last_label = label
-    result.append((file, marker))
-  return result
-
-def mark_merged_pages(plan):
+def mark_merged_pages(plan, first_chapter=1):
   """[(file, label)] -> ([(file, chapter number or None)], {label: chapter count}).
 
-  Used when merging folders into one. Chapters are counted from the chapter markers in the files
-  (e.g. 007-chapter2.png), never from folder names, so folders that were already merged (or merged
-  by hand) keep their chapters. The first page of every folder always starts a chapter, and so does
-  every page that carries a marker. Chapters are numbered 1, 2, 3 ... across the whole result.
+  Used when merging folders into one and when adding folders to a merged one. Chapters are counted
+  from the chapter markers in the files (e.g. 007-chapter2.png), never from folder names, so folders
+  that were already merged (or merged by hand) keep their chapters. The first page of every folder
+  always starts a chapter, and so does every page that carries a marker. Chapters are numbered from
+  first_chapter on, across all folders.
   """
   result = []
   counts = {}
-  chapter = 0
+  chapter = first_chapter - 1
   last_label = None
   for file, label in plan:
     parsed = parse_page(file)

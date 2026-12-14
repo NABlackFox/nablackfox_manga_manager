@@ -75,20 +75,30 @@ def load_merged_folder(author, manga_root, title, merged_only=True, allow_empty=
       "count": merged_folder.merged_chapter_count(folder),
   }
 
-def print_new_chapters(chosen, file_plan, first_chapter, plan):
-  """List the new chapters with their page counts and page ranges."""
+def print_new_chapters(chosen, file_plan, chapter_counts, first_chapter, plan):
+  """List the new folders with the chapters, page counts and page ranges they get.
+
+  chapter_counts is {folder name: chapters} from merge_manga.count_chapters.
+  """
   per_folder = {}
   for _file, label in file_plan:
     per_folder[label] = per_folder.get(label, 0) + 1
   w = plan.width
   page = plan.start
-  for offset, item in enumerate(chosen):
+  chapter = first_chapter
+  for item in chosen:
     amount = per_folder.get(item.name, 0)
+    if not amount:
+      print(f"  {CYAN}{item.name}{RESET} {DIM}(no images, adds no chapter){RESET}")
+      continue
+    chapters = chapter_counts[item.name]
+    label = f"Chapter {chapter}" if chapters == 1 else f"Chapters {chapter}-{chapter + chapters - 1}"
     print(
-        f"  {YELLOW}Chapter {first_chapter + offset}{RESET}  {CYAN}{item.name}{RESET}"
+        f"  {YELLOW}{label}{RESET}  {CYAN}{item.name}{RESET}"
         f" {DIM}({amount} page{'' if amount == 1 else 's'}, pages {page:0{w}d}-{page + amount - 1:0{w}d}){RESET}"
     )
     page += amount
+    chapter += chapters
 
 def print_shift(plan, info):
   """Say how the pages after the change move."""

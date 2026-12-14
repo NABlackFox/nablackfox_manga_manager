@@ -158,8 +158,8 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 
 | # | Function | What it does |
 |---|---|---|
-| 1 | **Add New Chapters** | Puts new chapter folders after the last page of a merged manga. Their ids are added to its `meta.json`. |
-| 2 | **Add Missing Chapter** | Inserts a chapter in the middle; the chapters after it shift. |
+| 1 | **Add New Chapters** | Puts new chapter folders after the last page of a merged manga. A folder that is already merged keeps all its chapters (counted from its page markers). Their ids are added to its `meta.json`. |
+| 2 | **Add Missing Chapter** | Inserts a chapter in the middle; the chapters after it shift. An already merged folder keeps all its chapters here too. |
 | 3 | **Update Chapter** | Replaces a chapter with a longer or shorter version; the pages after it shift. |
 
 ### 5.4 Admin menu

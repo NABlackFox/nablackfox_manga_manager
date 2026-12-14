@@ -45,21 +45,20 @@ def run_add_missing_chapter(author, manga_root):
     )
     return
 
-  plan = add_missing_chapter.build_add_missing_plan(
-      info, first_chapter, start, file_plan, len(chosen)
-  )
-  renamed_folder = merged_folder.build_updated_folder(folder, len(chosen))
+  added, chapter_counts = merge_manga.count_chapters(file_plan)
+  plan = add_missing_chapter.build_add_missing_plan(info, first_chapter, start, file_plan)
+  renamed_folder = merged_folder.build_updated_folder(folder, added)
 
   clear_screen()
   print_header(manga_root, f"Library: {manga_root}")
   print_title(TITLE, author)
   print(f"  {BOLD}In{RESET}  {GREEN}{folder.name}{RESET}\n")
-  print_new_chapters(chosen, file_plan, first_chapter, plan)
+  print_new_chapters(chosen, file_plan, chapter_counts, first_chapter, plan)
   print()
   if first_chapter <= count:
     print(
         f"  {BOLD}Chapters{RESET} {first_chapter}-{count} become "
-        f"{first_chapter + len(chosen)}-{count + len(chosen)}"
+        f"{first_chapter + added}-{count + added}"
     )
   print_shift(plan, info)
   print_totals(plan, info)
@@ -68,9 +67,9 @@ def run_add_missing_chapter(author, manga_root):
 
   if not confirm_change():
     return
-  last_chapter = first_chapter + len(chosen) - 1
+  last_chapter = first_chapter + added - 1
   chapters_text = (
-      f"chapter {first_chapter}" if len(chosen) == 1
+      f"chapter {first_chapter}" if added == 1
       else f"chapters {first_chapter}-{last_chapter}"
   )
   apply_and_finish(
