@@ -3,4 +3,5 @@ __pycache__/
 .venv/
 .reader_cache/
 webp_converted.json
-manga/
+# the library folder next to main.py, not core/manga
+/manga/
