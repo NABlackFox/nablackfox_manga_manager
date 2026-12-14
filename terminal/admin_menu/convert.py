@@ -3,7 +3,7 @@ import shutil
 from collections import Counter
 
 from core.webp.convert import convert_library
-from terminal.shared.utils import DIM, GREEN, RED, RESET, YELLOW
+from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
 
 BAR_WIDTH = 20             # width of the progress bar, in characters
 COLORS = {"warn": YELLOW, "bad": RED}

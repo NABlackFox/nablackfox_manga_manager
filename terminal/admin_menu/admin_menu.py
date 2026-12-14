@@ -1,46 +1,21 @@
-from terminal.shared.prompts import read_menu_choice
+"""Admin menu: functions for the whole library."""
 from terminal.admin_menu.convert import convert_to_webp
-from terminal.admin_menu.grab_zips import grab_zip_files
-from terminal.admin_menu.grab_by_hand import grab_zip_manual
+from terminal.admin_menu.grab_by_hand import grab_by_hand
+from terminal.admin_menu.grab_zips import grab_zips
+from terminal.shared.menu import MenuItem, run_menu
+from terminal.shared.ui import BOLD, RESET, Screen
 
-from terminal.shared.utils import (
-    BOLD, DIM, YELLOW, RESET,
-    clear_screen, print_header,
-)
-
-
-FUNCTIONS = {
-    "1": "Grab zip file",
-    "2": "Grab zip file (manual mode)",
-    "3": "Convert images to WebP and fix page names",
-}
+# Every function is called with (library)
+ITEMS = [
+    MenuItem("Grab zip file", grab_zips),
+    MenuItem("Grab zip file (manual mode)", grab_by_hand),
+    MenuItem("Convert images to WebP and fix page names", convert_to_webp),
+]
 
 
-def run_admin_menu(manga_root):
-    while True:
-        clear_screen()
-        print_header(manga_root, f"Library: {manga_root}")
+def run_admin_menu(library):
+  def show_top():
+    Screen(library).open()
+    print(f"  {BOLD}Admin menu{RESET}\n")
 
-        print(f"  {BOLD}Admin menu{RESET}\n")
-
-        for key, name in FUNCTIONS.items():
-            print(f"  {YELLOW}{key}{RESET}  {name}")
-
-        print(
-            f"\n  {DIM}Press 1-{len(FUNCTIONS)} to choose, "
-            f"Esc to return, Ctrl+C to exit.{RESET}\n"
-        )
-
-        choice = read_menu_choice(FUNCTIONS)
-
-        if choice == "esc":
-            return
-
-        if choice == "1":
-            grab_zip_files(manga_root)
-
-        elif choice == "2":
-            grab_zip_manual(manga_root)
-
-        elif choice == "3":
-            convert_to_webp(manga_root)
+  run_menu(ITEMS, show_top, "Esc to return, Ctrl+C to exit.", library)

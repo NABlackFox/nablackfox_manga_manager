@@ -4,15 +4,15 @@ from collections import defaultdict
 from config import ZIP_SOURCE_FOLDER
 from core.files import list_subfolders
 from core.zips.author_match import find_author_folder
-from core.zips.downloads import list_downloaded_zips, move_zip
+from core.zips.downloads import list_downloaded_zips
 from terminal.admin_menu.create_authors import create_missing_authors
-from terminal.admin_menu.move_zips import unzip_and_print
-from terminal.shared.utils import DIM, GREEN, RED, RESET, YELLOW
+from terminal.admin_menu.move_zips import move_and_print, unzip_and_print
+from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
 
 BACK = "\nPress Enter to return to the admin menu..."
 
 
-def grab_zip_files(library):
+def grab_zips(library):
   _grab(library)
   input(BACK)
 
@@ -86,15 +86,10 @@ def _print_plan(zips, matched, no_author, already_there, total):
 
 def _move(matched, left):
   print("\nMoving files...\n")
-  moved, failed = [], 0
+  moved = []
   for author, zips in matched.items():
-    for zip_file in zips:
-      try:
-        moved.append(move_zip(zip_file, author))
-        print(f"{GREEN}[MOVED] {zip_file.name} -> {author.name}{RESET}")
-      except OSError as exc:
-        print(f"{RED}[FAILED] {zip_file.name}: {exc}{RESET}")
-        failed += 1
+    moved += move_and_print(zips, author)
+  failed = sum(map(len, matched.values())) - len(moved)
   unzip_and_print(moved)
 
   print("\n" + "=" * 45)

@@ -1,24 +1,22 @@
+"""Read mode: start the web side, open the browser, and stop it again on Enter."""
 import webbrowser
 
-from terminal.shared.utils import BOLD, DIM, RED, RESET, clear_screen, print_header
+from terminal.shared.prompts import pause
+from terminal.shared.ui import BOLD, DIM, RED, RESET, Screen
 from web.server import start_server
 
-TITLE = "Read mode"
 
-
-def run_read_mode(manga_root):
+def run_read_mode(library):
   try:
-    server, url = start_server(manga_root)
+    server, url = start_server(library)
   except Exception as exc:
-    clear_screen()
-    print_header(manga_root, f"Library: {manga_root}")
+    Screen(library).open()
     print(f"  {RED}Could not start the reader: {exc}{RESET}\n")
-    input(f"  {DIM}Press Enter to go back...{RESET}")
+    pause()
     return
 
-  clear_screen()
-  print_header(manga_root, f"Library: {manga_root}")
-  print(f"  {BOLD}{TITLE}{RESET}\n")
+  Screen(library).open()
+  print(f"  {BOLD}Read mode{RESET}\n")
   print(f"  {url}\n")
   if not webbrowser.open(url):
     print(f"  {DIM}Could not open the browser automatically. Open the address above.{RESET}\n")

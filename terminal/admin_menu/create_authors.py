@@ -1,8 +1,8 @@
 """The second half of Grab zip file: make author folders for the zips that match none, and move the zips there."""
 from core.zips.author_match import find_author_folder, group_by_author
-from core.zips.downloads import find_same_folder, folder_name_problem, move_zip
-from terminal.admin_menu.move_zips import unzip_and_print
-from terminal.shared.utils import DIM, GREEN, RED, RESET, YELLOW
+from core.zips.downloads import find_same_folder, folder_name_problem
+from terminal.admin_menu.move_zips import move_and_print, unzip_and_print
+from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
 
 LINE = "=" * 45
 
@@ -41,7 +41,9 @@ def create_missing_authors(waiting, library):
 
     # Match again: zips of other groups can fit the new folder too.
     fitting = [z for z in waiting if z in zips or find_author_folder(z.name, [folder])]
-    moved_count += _move_and_unzip(fitting, folder)
+    moved = move_and_print(fitting, folder)
+    unzip_and_print(moved)
+    moved_count += len(moved)
     waiting = [z for z in waiting if z not in fitting]
 
   print(f"\n{GREEN}Author folders created: {created_count}{RESET}")
@@ -119,15 +121,3 @@ def _ask_custom_name(question):
     if not problem:
       return name
     print(f"{RED}{problem}{RESET}")
-
-
-def _move_and_unzip(zips, folder):
-  moved = []
-  for zip_file in zips:
-    try:
-      moved.append(move_zip(zip_file, folder))
-      print(f"{GREEN}[MOVED] {zip_file.name} -> {folder.name}{RESET}")
-    except OSError as exc:
-      print(f"{RED}[FAILED] {zip_file.name}: {exc}{RESET}")
-  unzip_and_print(moved)
-  return len(moved)

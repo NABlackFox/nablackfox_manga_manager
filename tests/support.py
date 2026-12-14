@@ -200,13 +200,19 @@ class LibraryTest(unittest.TestCase):
     trash_refuses.clear()
 
 
+def _run_manager():
+  """Start like "py main.py manage"."""
+  with mock.patch("sys.argv", ["main.py", "manage"]):
+    main.main()
+
+
 class TerminalTest(LibraryTest):
   def type(self, *keys, start=None):
     """Type into the program, one entry per question. Returns everything that was shown."""
     _keys[:] = keys
     shown = io.StringIO()
     with contextlib.redirect_stdout(shown), mock.patch("builtins.input", _typed_input):
-      (start or main.run_manager)()
+      (start or _run_manager)()
     self.assertEqual([], _keys, "The program stopped asking too early:\n" + shown.getvalue()[-2000:])
     self.shown = shown.getvalue()
     return self.shown

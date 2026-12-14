@@ -49,6 +49,17 @@ class ManagerTest(TerminalTest):
     self.assertShown("Authors", 'No author folder named "nobody"', "Author:", "Book/")
     self.assertNotIn(".hidden", self.shown)
 
+  def test_many_authors(self):
+    for number in range(12):
+      (LIBRARY / f"Author {number}").mkdir()
+    (LIBRARY / ("An author with a name that is much too long for the screen " * 2).strip()).mkdir()
+    self.type(ESC)
+    self.assertShown("...", "(0)")
+    (LIBRARY / ("An author with a name that is much too long for the screen " * 2).strip()).rmdir()
+    self.type(ESC)
+    row = next(line for line in self.shown.splitlines() if "Author 0" in line)
+    self.assertLess(row.index("Author 0"), row.index("Author 1"))
+
   def test_author_menu(self):
     make_manga("Alpha", "Book", 1)
     make_zip(LIBRARY / "Alpha", "b.zip")
