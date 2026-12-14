@@ -35,7 +35,7 @@ def prepare(author_folder, folders):
   if not plan:
     raise MergeError("No image files found in the selected manga folders.")
   chapter_total, chapter_counts = merge_manga.count_chapters(plan)
-  output_name = merge_manga.build_merged_name(folders[0].name, chapter_total) or "merged_output"
+  output_name = merge_manga.build_merged_name(folders[0].name, chapter_total)
   output_folder = author_folder / output_name
   if any(is_inside(output_folder, folder) for folder in folders):
     raise MergeError(f'The output folder name matches one of the selected folders: "{output_name}".')

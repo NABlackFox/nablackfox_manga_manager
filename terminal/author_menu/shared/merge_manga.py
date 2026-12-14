@@ -16,7 +16,8 @@ def build_merged_name(first_name, chapter_count):
       r"^nhentai-(\d+)\s*-\s*[^\[]*(\[[^\]]*\])\s*(.*)$", first_name
   )
   if not match:
-    return None
+    # any other name is kept as it is, so the result can always be recognised
+    return f"{first_name} {chapters}"
 
   code, author, rest = match.groups()
   rest = re.split(r"[\[{]", rest, maxsplit=1)[0]
