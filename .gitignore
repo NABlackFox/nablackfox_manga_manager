@@ -1,5 +1,6 @@
 __pycache__/
 .env
+.venv/
 .reader_cache/
 webp_converted.json
 manga/

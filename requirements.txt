@@ -1,0 +1,8 @@
+# Everything this program needs besides Python itself (3.10 or newer).
+# Install with:  py -m pip install -r requirements.txt
+# The versions in the comments are the ones it was last tested with.
+
+pillow            # 13.0.0   images: WebP conversion, sizes, thumbnails
+python-dotenv     # 1.2.4    reads the .env settings file
+prompt_toolkit    # 3.0.53   terminal menus and author picker
+send2trash        # 2.1.0    recycle bin instead of erasing

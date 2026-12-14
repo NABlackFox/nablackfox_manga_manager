@@ -17,11 +17,16 @@ Downloading zips is **not part of this program**. There is a separate, optional 
 
 - Python 3.10 or newer
 - A terminal (Windows Terminal / PowerShell is what it was made for; it also runs on macOS and Linux)
-- These Python packages:
+- Four Python packages, listed in `requirements.txt`
+
+Open a terminal in the project folder (the one with `main.py`) and install them:
 
 ```bash
-pip install pillow python-dotenv prompt_toolkit send2trash
+py -m pip install -r requirements.txt         # Windows
+python3 -m pip install -r requirements.txt    # macOS / Linux
 ```
+
+You only need to do this once per computer. Run it again if you see `ModuleNotFoundError` after updating the program or Python. What each package is for:
 
 | Package | Used for |
 |---|---|
@@ -29,6 +34,16 @@ pip install pillow python-dotenv prompt_toolkit send2trash
 | `python-dotenv` | reading the `.env` settings file |
 | `prompt_toolkit` | the interactive menus and author picker in the terminal |
 | `send2trash` | sending deleted folders and pages to the recycle bin instead of erasing them |
+
+**Optional: keep the packages inside this folder.** The command above installs them for all your Python programs. To keep them separate from your other projects, use a virtual environment instead (Windows):
+
+```bash
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python main.py
+```
+
+Then always start the program with that last line. To undo it, delete the `.venv` folder.
 
 ---
 
