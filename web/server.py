@@ -12,7 +12,6 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from terminal.shared.utils import list_images, list_subfolders, parse_page
-from web.bookmarks import bookmarks
 from web.reader import chapters as chapter_edit, progress
 from web.library.library import (
     author_thumb_source, find_author, find_manga, manga_thumb_source, scan_pages,
@@ -25,7 +24,7 @@ from send2trash import send2trash
 _merge_lock = threading.Lock()
 
 WEB_FOLDER = Path(__file__).resolve().parent
-DOMAINS = ("shared", "library", "reader", "bookmarks")
+DOMAINS = ("shared", "library", "reader")
 TEMPLATE_ROOTS = [WEB_FOLDER / d / "templates" for d in DOMAINS]
 STATIC_ROOTS = [WEB_FOLDER / d / "static" for d in DOMAINS]
 
@@ -33,25 +32,10 @@ STATIC_ROOTS = [WEB_FOLDER / d / "static" for d in DOMAINS]
 def _chapters(folder):
   """Chapter number of every page (None when it does not start one), read from file names only.
 
-  scan_pages() also opens every image to get its size, which is far too slow to run for each
-  bookmark on every page load. Chapters live in the file names, so this just lists the folder.
+  scan_pages() also opens every image to get its size, which is far too slow when only the
+  chapters are needed. Chapters live in the file names, so this just lists the folder.
   """
   return [(parse_page(f) or (None, None))[1] for f in list_images(folder)]
-
-
-def _first_chapter_index(chapters):
-  """Index of the first page that starts a chapter (0 when the manga has no chapter markers)."""
-  return next((i for i, chapter in enumerate(chapters) if chapter), 0)
-
-
-def _bookmark_info(folder, entry):
-  """{"page": 1-based page, "chapter": chapter that page belongs to or None} for a bookmark entry."""
-  chapters = _chapters(folder)
-  index = entry.get("page")
-  index = _first_chapter_index(chapters) if not isinstance(index, int) else index  # old whole-manga bookmark
-  index = max(0, min(index, len(chapters) - 1))
-  chapter = next((c for c in reversed(chapters[:index + 1]) if c), None)
-  return {"page": index + 1, "chapter": chapter}
 
 
 def _find(roots, relative):
@@ -70,7 +54,6 @@ PAGES = {
     "/": "library.html",
     "/author": "library.html",
     "/manga": "manga.html",
-    "/bookmarks": "bookmarks.html",
     "/read": "reader.html",
 }
 
@@ -138,8 +121,6 @@ def make_handler(manga_root):
           self._json(self._library())
         elif url.path == "/api/author":
           self._json(self._author(author))
-        elif url.path == "/api/bookmarks":
-          self._json(self._bookmarks())
         elif url.path == "/api/recent":
           self._json(self._recent())
         elif url.path == "/api/manga":
@@ -167,7 +148,7 @@ def make_handler(manga_root):
         return self._send(415, b"Expected JSON", "text/plain")   # a plain form post from another site cannot send this
       url = urlparse(self.path)
       query = {k: v[0] for k, v in parse_qs(url.query).items()}
-      if url.path not in ("/api/progress", "/api/bookmark", "/api/progress/reset", "/api/progress/finish", "/api/progress/clear-all",
+      if url.path not in ("/api/progress", "/api/progress/reset", "/api/progress/finish", "/api/progress/clear-all",
                       "/api/chapter/plan", "/api/chapter/mark", "/api/merge/plan", "/api/merge/run",
                       "/api/manga/delete"):
         return self._not_found()
@@ -202,14 +183,13 @@ def make_handler(manga_root):
           return self._send(204, b"", "text/plain", cache=None)
         folder = self._require_manga(query.get("a"), query.get("m"))
         if url.path == "/api/manga/delete":
-          # to the recycle bin (never erased), then forget its saved place and bookmark
+          # to the recycle bin (never erased), then forget its saved place
           try:
             send2trash(str(folder))
           except Exception as exc:
             return self._send(500, json.dumps({"error": f"Could not move it to the recycle bin: {exc}"}).encode(),
                               "application/json", cache=None)
           progress.clear(folder)
-          bookmarks.set_marked(folder, folder.parent.name, folder.name, False)
           return self._json({"deleted": folder.name})
         length = int(self.headers.get("Content-Length", 0))
         data = json.loads(self.rfile.read(length))
@@ -228,17 +208,6 @@ def make_handler(manga_root):
         if url.path == "/api/progress/finish":       # jump the saved place to the last page
           progress.save(folder, max(0, len(_chapters(folder)) - 1), 1.0)
           return self._send(204, b"", "text/plain", cache=None)
-        if url.path == "/api/bookmark":
-          if not data["on"]:
-            bookmarks.set_marked(folder, folder.parent.name, folder.name, False)
-            return self._json(None)
-          chapters = _chapters(folder)
-          if data.get("index") is None:
-            index = _first_chapter_index(chapters)    # bookmarked from the library: first chapter
-          else:
-            index = max(0, min(int(data["index"]), len(chapters) - 1))
-          bookmarks.set_marked(folder, folder.parent.name, folder.name, True, index)
-          return self._json(_bookmark_info(folder, {"page": index}))
         count = len(scan_pages(folder))
         index = max(0, min(int(data["index"]), count - 1))
         fraction = max(0.0, min(float(data["fraction"]), 1.0))
@@ -272,7 +241,6 @@ def make_handler(manga_root):
       if folder is None:
         raise LookupError
       saved_all = progress.read_all()
-      marked = bookmarks.read_all()
       manga = []
       for item in list_subfolders(folder):
         images = list_images(item)
@@ -283,32 +251,12 @@ def make_handler(manga_root):
             "name": item.name,
             "pages": len(images),
             "read": saved.get("index") + 1 if "index" in saved else 0,
-            "bookmarked": _bookmark_info(item, marked[str(item.resolve())]) if str(item.resolve()) in marked else None,
             "meta": gallery_meta.brief(gallery_meta.read(item)),     # from meta.json; None for manga without one
         })
       return {"name": folder.name, "manga": manga}
 
-    def _bookmarks(self):
-      saved_all = progress.read_all()
-      items = []
-      for entry in sorted(bookmarks.read_all().values(), key=lambda e: e.get("added", 0), reverse=True):
-        folder = find_manga(manga_root, entry.get("author"), entry.get("manga"))
-        if folder is None:
-          continue  # renamed or deleted since it was bookmarked
-        saved = saved_all.get(str(folder.resolve()), {})
-        items.append({
-            "author": folder.parent.name,
-            "name": folder.name,
-            "pages": len(list_images(folder)),
-            "read": saved.get("index") + 1 if "index" in saved else 0,
-            "bookmarked": _bookmark_info(folder, entry),
-            "meta": gallery_meta.brief(gallery_meta.read(folder)),
-        })
-      return items
-
     def _recent(self, limit=12):
       """Manga you are in the middle of, most recently read first (finished ones are left out)."""
-      marked = bookmarks.read_all()
       entries = sorted(progress.read_all().items(), key=lambda kv: kv[1].get("time", 0), reverse=True)
       items = []
       for key, saved in entries:
@@ -320,13 +268,11 @@ def make_handler(manga_root):
         read = saved["index"] + 1
         if pages == 0 or read >= pages:
           continue  # finished
-        mark = marked.get(str(folder.resolve()))
         items.append({
             "author": folder.parent.name,
             "name": folder.name,
             "pages": pages,
             "read": read,
-            "bookmarked": _bookmark_info(folder, mark) if mark else None,
             "meta": gallery_meta.brief(gallery_meta.read(folder)),
         })
         if len(items) >= limit:
@@ -342,7 +288,6 @@ def make_handler(manga_root):
           "meta": gallery_meta.read(folder),        # the full gallery information, or None
           "pages": [{"chapter": p["chapter"], "w": p["w"], "h": p["h"]} for p in pages],
           "progress": progress.load(folder),
-          "bookmarked": (_bookmark_info(folder, entry) if (entry := bookmarks.get(folder)) else None),
       }
 
     def _thumb(self, author, manga):

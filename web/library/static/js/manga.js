@@ -124,19 +124,11 @@
       } catch (_) { alert("Could not save. Is read mode still running in the terminal?"); }
     }
     $("finish").onclick = () => setProgress("finish", "Mark \"" + title + "\" as finished? Your saved page will be replaced.");
-    $("reset").onclick = () => setProgress("reset", "Mark \"" + title + "\" as unread? Your saved page will be forgotten. Bookmarks are kept.");
+    $("reset").onclick = () => setProgress("reset", "Mark \"" + title + "\" as unread? Your saved page will be forgotten.");
 
     $("delete").onclick = async () => {
       if (await MM.deleteManga(author, manga, title)) location.href = authorHref;
     };
-
-    // "Go to bookmark" opens the reader on the marked page; it follows the bookmark as it changes
-    const showMark = (mark) => {
-      $("goto-mark").hidden = !mark || !mark.page;
-      if (mark && mark.page) $("goto-mark").href = readUrl(mark.page);
-    };
-    showMark(data.bookmarked);
-    MM.bindBookmark($("bookmark"), author, manga, data.bookmarked, showMark);
 
     $("hero").hidden = false;
     $("pages-section").hidden = false;

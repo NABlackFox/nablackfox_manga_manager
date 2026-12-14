@@ -1,6 +1,6 @@
 /* meta.js — what meta.json adds to the pages (exposed as MM.meta). Load it after common.js.
  *
- * 1. Search: one small query language used by the library, the author pages and the bookmarks page.
+ * 1. Search: one small query language used by the library and the author pages.
  * 2. Display: titles, facts and tag lists, so every page shows the gallery information the same way.
  *
  * The values come from a file downloaded from the internet, so they are only ever put on the page as

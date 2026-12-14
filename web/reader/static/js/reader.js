@@ -125,7 +125,6 @@
     current = pos.index;
     $("counter").textContent = (current + 1) + " / " + pages.length;
     select.value = chapterOf(current);
-    if (bookmark) bookmark.refresh();
     const max = document.documentElement.scrollHeight - window.innerHeight;
     $("progress").style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + "%";
 
@@ -180,7 +179,6 @@
 
     $("counter").textContent = (i + 1) + " / " + pages.length;
     select.value = chapterOf(i);
-    if (bookmark) bookmark.refresh();
     $("progress").style.width = ((i + 1) / pages.length) * 100 + "%";
     document.title = $("title").textContent + " · " + (i + 1) + "/" + pages.length;
 
@@ -313,7 +311,6 @@
       case "p": case "[": $("prev").click(); break;
       case "+": case "=": $("wider").click(); break;
       case "-": case "_": $("narrower").click(); break;
-      case "b": if (bookmark) bookmark.toggle(); break;
       case "c": markChapter(); break;
       case "i": setInfo(!infoOpen()); break;
       case "f": toggleFullscreen(); break;
@@ -323,13 +320,10 @@
     e.preventDefault();
   });
 
-  /* ---------- bookmark ---------- */
-  let bookmark = null;
-
   MM.shortcuts([
     ["← →", "Previous / next page (page mode)"], ["Space", "Next page (Shift: previous)"],
     ["Home End", "First / last page (page mode)"], ["p n", "Previous / next chapter"],
-    ["b", "Bookmark this page"], ["i", "About this manga (title, tags)"], ["c", "Start a new chapter on this page"], ["m", "Page mode / scroll mode"], ["w", "Fit screen / fit width"],
+    ["i", "About this manga (title, tags)"], ["c", "Start a new chapter on this page"], ["m", "Page mode / scroll mode"], ["w", "Fit screen / fit width"],
     ["+ -", "Wider / narrower"], ["f", "Fullscreen"], ["h", "Lock the top bar hidden"],
   ]);
 
@@ -345,7 +339,6 @@
 
   getJson("/api/manga?" + query).then(async (data) => {
     build(data);
-    bookmark = MM.bindBookmark($("bookmark"), params.get("a"), params.get("m"), data.bookmarked, null, () => current);
     const saved = data.progress || {};
     // ?p=N (from the manga page) wins over the saved position
     const wanted = parseInt(params.get("p"), 10);

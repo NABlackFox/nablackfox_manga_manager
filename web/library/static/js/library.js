@@ -25,7 +25,6 @@
       pages: m.pages,
       sub: cardSub(m),
       progress: m.read / m.pages,
-      bookmarked: m.bookmarked,
       onDelete: () => {                // forget it in the cached library and the counts
         const group = shownData && shownData.find((a) => a.name === authorName);
         if (group) group.manga = group.manga.filter((x) => x.name !== m.name);
@@ -33,10 +32,6 @@
         sections.forEach((sec) => { sec.cards = sec.cards.filter((c) => c.isConnected); });
         render();
         if (author === null) loadRecent();
-      },
-      onBookmark: (mark) => {          // keep the cached library in step, so a reload shows the right star
-        m.bookmarked = mark;
-        if (shownData) writeCache(shownData);
       },
     });
     if (author !== null) {
@@ -450,7 +445,6 @@
         pages: m.pages,
         sub: m.author + " · page " + m.read + " / " + m.pages,
         progress: m.read / m.pages,
-        bookmarked: m.bookmarked,
         href: "/read?" + MM.mangaQuery(m.author, m.name),
       })));
     } catch (_) { $("rail").replaceChildren(); }
