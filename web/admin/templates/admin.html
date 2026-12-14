@@ -53,6 +53,13 @@
       <button class="linklike" id="unzip-all" type="button" hidden>Select all</button>
     </div>
   </section>
+
+  <section class="tool" id="convert">
+    <div class="tool-head"><h2>Convert to WebP and fix page names</h2></div>
+    <p class="dim">Goes through the whole library: images that are not WebP are converted (the original is deleted after the new file was checked), and pages that are not named 001, 002, ... are renamed in reading order. Finished folders are remembered and skipped next time.</p>
+    <p class="note" id="convert-note"></p>
+    <div class="tool-actions"><button class="btn" id="convert-run" type="button">Convert the library</button></div>
+  </section>
 </main>
 
 {{> footer}}

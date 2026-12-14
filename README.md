@@ -217,6 +217,7 @@ Open it with **Admin** at the top of the library. It does the same as the Admin 
 
 - **Grab zip files**: lists every `nhentai*.zip` in `ZIP_SOURCE_FOLDER` with the author folder it belongs to. Ticked zips are moved and unzipped after you confirm. To choose an author yourself (the terminal's *manual mode*), type or pick another name in the box. When no folder matches, you can create one there; that moves nothing by itself.
 - **Unzip manga**: the zips that already wait in author folders, for all authors at once. An author page shows an **Unzip** button when that author has some.
+- **Convert to WebP and fix page names**: the same as in the terminal (5.4), with the same memory of finished folders. Stopping is safe at any moment.
 
 Long work runs in the background with a progress bar and a **Stop** button; you can close the page meanwhile. Only one change to the library runs at a time, and pressing Enter in the terminal waits until the current step is finished.
 

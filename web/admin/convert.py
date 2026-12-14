@@ -1,0 +1,57 @@
+"""Admin page: convert images to WebP and fix page names, as a background job (same code as the terminal)."""
+from collections import Counter
+
+from terminal.admin_menu.convert_to_webp import convert_to_webp as webp
+from terminal.shared.utils import RED
+from web.admin.jobs import Stopped
+
+
+class JobReport:
+  """Turns the steps of convert_library into job progress. Folders with nothing to do are only counted."""
+
+  def __init__(self, job):
+    self.job = job
+
+  def marker_removed(self, key):
+    pass                       # only bookkeeping: a folder that was finished once and is gone now
+
+  def found(self, authors, chapters, removed):
+    self.job.step(0, chapters, "Author pictures")
+
+  def author_image(self, name, count):
+    self.job.say("ok", f"{name}: author picture converted")
+
+  def issue(self, color, text):
+    self.job.say("bad" if color == RED else "warn", text.strip())
+
+  def marked(self, index, total, key):
+    self.job.check()
+    self.job.step(index, total, key)
+
+  def progress(self, index, total, key, done, count):
+    self.job.check()           # between two images: the same safe place as Ctrl+C in the terminal
+    self.job.step(index - 1, total, f"{key}  ({done} / {count})" if count else key)
+
+  def folder_done(self, index, total, key, converted, renamed, skipped, failed):
+    self.job.step(index, total, key)
+    if skipped or failed:
+      self.job.say("warn", f"{key}: {converted} converted, {renamed} renamed, {skipped} skipped, {failed} failed")
+    elif converted or renamed:
+      self.job.say("ok", f"{key}: {converted} converted, {renamed} renamed")
+
+
+def start_convert(request):
+  def work(job):
+    totals, stopped = Counter(), ""
+    try:
+      webp.convert_library(request.root, JobReport(job), totals)
+    except Stopped:
+      stopped = "Stopped. The folders finished so far are remembered. "
+    text = f"{stopped}{totals['converted']} images converted, {totals['renamed']} renamed"
+    if totals["skipped"] or totals["failed"]:
+      text += f", {totals['skipped']} skipped, {totals['failed']} failed"
+    untouched = totals["folders_clean"] + totals["folders_marked"]
+    return f"{text}. {totals['folders_converted']} folders changed, {untouched} had nothing to do."
+
+  request.jobs.start("convert", work)
+  return {}

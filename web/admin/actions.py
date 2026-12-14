@@ -8,7 +8,7 @@ from collections import namedtuple
 from send2trash import send2trash
 
 from terminal.author_menu.shared import merge_service
-from web.admin import zips
+from web.admin import convert, zips
 from web.admin.jobs import ActionError
 from web.library.library import find_author, find_manga
 from web.reader import chapters as chapter_edit
@@ -102,6 +102,7 @@ ACTIONS = {
     "/api/admin/author": (zips.create_author, True),
     "/api/admin/grab": (zips.start_grab, False),
     "/api/admin/unzip": (zips.start_unzip, False),
+    "/api/admin/convert": (convert.start_convert, False),
     "/api/manga/delete": (manga_delete, True),
     "/api/merge/plan": (merge_plan, False),
     "/api/merge/run": (merge_run, True),

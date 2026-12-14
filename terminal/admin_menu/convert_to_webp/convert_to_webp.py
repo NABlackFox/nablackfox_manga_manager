@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 from config import PROJECT_ROOT
 from PIL import Image, ImageOps
@@ -332,35 +333,54 @@ def convert_folder(folder, label, on_progress=None, rename=True):
     return converted, skipped, failed, renamed, issues
 
 
-def convert_to_webp(manga_root):
-    """Convert every image in the library to .webp and give pages numbered names, remembering finished folders."""
-    manga_root = Path(manga_root)
+class TerminalReport:
+    """Prints what convert_library does. The web Admin page has its own version with the same methods."""
 
-    converted = skipped = failed = 0
-    renamed = 0
-    folders_converted = 0   # folders where work was done
-    folders_clean = 0       # folders checked, nothing to convert
-    folders_marked = 0      # skipped because a marker says "already converted"
-    folders_problem = 0     # folders with skipped/failed images
+    def marker_removed(self, key):
+        print(f"{YELLOW}[MARKER REMOVED] {key} (folder no longer exists){RESET}")
 
-    print(f"\nScanning manga library: {manga_root}\n")
+    def found(self, authors, chapters, removed):
+        if removed:
+            print()
+        print(f"Found {authors} author folder(s), {chapters} chapter folder(s).\n")
 
-    try:
-        author_folders = list_subfolders(manga_root)
-    except OSError as exc:
-        print(f"{RED}Cannot read manga root: {exc}{RESET}")
-        input("\nPress Enter to return...")
-        return
+    def author_image(self, name, count):
+        print(f"{GREEN}[AUTHOR IMAGE] {name}: {count} converted{RESET}")
+
+    def issue(self, color, text):
+        print(f"{color}{text}{RESET}")
+
+    def marked(self, index, total, key):
+        print(f"{DIM}[{index}/{total}] SKIP    {fit(key)}  (already converted){RESET}")
+
+    def progress(self, index, total, key, done, count):
+        show_progress(index, total, key, done, count)
+
+    def folder_done(self, index, total, key, converted, renamed, skipped, failed):
+        if skipped or failed:
+            show_final(YELLOW, f"[{index}/{total}] ISSUES  {key}: "
+                               f"{converted} converted, {renamed} renamed, {skipped} skipped, {failed} failed")
+        elif converted or renamed:
+            show_final(GREEN, f"[{index}/{total}] DONE    {key}: {converted} converted, {renamed} renamed")
+        else:
+            show_final(DIM, f"[{index}/{total}] OK      {key}  (nothing to change)")
+
+
+def convert_library(manga_root, report, totals):
+    """Convert every image in the library to .webp and give pages numbered names, remembering finished folders.
+
+    report is told about every step (see TerminalReport). totals (a Counter) is filled in along the way, so it is
+    right even when the work is interrupted; finished folders are remembered in that case too.
+    """
+    author_folders = list_subfolders(manga_root)
 
     # Step 1: forget markers of folders that were deleted.
     markers = load_markers(manga_root)
     gone = [key for key in markers if not (manga_root / key).is_dir()]
     for key in gone:
         del markers[key]
-        print(f"{YELLOW}[MARKER REMOVED] {key} (folder no longer exists){RESET}")
-    removed = len(gone)
-    if removed:
-        print()
+        report.marker_removed(key)
+    totals["markers_removed"] = len(gone)
 
     # Step 2: list every chapter folder first, so we can show "3/120".
     chapters = [
@@ -369,19 +389,19 @@ def convert_to_webp(manga_root):
         for chapter in list_subfolders(author)
     ]
     total = len(chapters)
-    print(f"Found {len(author_folders)} author folder(s), {total} chapter folder(s).\n")
+    report.found(len(author_folders), total, len(gone))
 
     try:
         # Images sitting directly in an author folder (the author thumbnail).
         for author in author_folders:
             c, s, f, _r, issues = convert_folder(author, author.name, rename=False)
-            converted += c
-            skipped += s
-            failed += f
+            totals["converted"] += c
+            totals["skipped"] += s
+            totals["failed"] += f
             if c:
-                print(f"{GREEN}[AUTHOR IMAGE] {author.name}: {c} converted{RESET}")
+                report.author_image(author.name, c)
             for color, text in issues:
-                print(f"{color}{text}{RESET}")
+                report.issue(color, text)
 
         # Step 3: the chapter folders.
         for index, (author, chapter) in enumerate(chapters, start=1):
@@ -390,54 +410,60 @@ def convert_to_webp(manga_root):
 
             # Marker matches and the folder has not changed: do not touch it.
             if stamp is not None and markers.get(key, {}).get("mtime") == stamp:
-                folders_marked += 1
-                print(f"{DIM}[{index}/{total}] SKIP    {fit(key)}  (already converted){RESET}")
+                totals["folders_marked"] += 1
+                report.marked(index, total, key)
                 continue
 
-            show_progress(index, total, key, 0, 0)
+            report.progress(index, total, key, 0, 0)
 
             c, s, f, r, issues = convert_folder(
                 chapter, key,
-                on_progress=lambda done, count: show_progress(index, total, key, done, count),
+                on_progress=lambda done, count: report.progress(index, total, key, done, count),
             )
-            converted += c
-            skipped += s
-            failed += f
-            renamed += r
+            totals["converted"] += c
+            totals["skipped"] += s
+            totals["failed"] += f
+            totals["renamed"] += r
 
             if s or f:
-                folders_problem += 1
-                show_final(YELLOW, f"[{index}/{total}] ISSUES  {key}: "
-                                   f"{c} converted, {r} renamed, {s} skipped, {f} failed")
+                totals["folders_problem"] += 1
                 markers.pop(key, None)  # check again next time
             elif c or r:
-                folders_converted += 1
-                show_final(GREEN, f"[{index}/{total}] DONE    {key}: {c} converted, {r} renamed")
+                totals["folders_converted"] += 1
             else:
-                folders_clean += 1
-                show_final(DIM, f"[{index}/{total}] OK      {key}  (nothing to change)")
+                totals["folders_clean"] += 1
 
+            report.folder_done(index, total, key, c, r, s, f)
             for color, text in issues:
-                print(f"{color}{text}{RESET}")
+                report.issue(color, text)
 
             if not (s or f):
                 # Stamp taken AFTER converting, because renaming files changes it.
                 markers[key] = {"mtime": folder_stamp(chapter)}
     finally:
-        # Saved even if you press Ctrl+C halfway.
+        # Saved even if it is interrupted halfway.
         save_markers(manga_root, markers)
+
+
+def convert_to_webp(manga_root):
+    """The terminal screen: run convert_library and print a summary."""
+    manga_root = Path(manga_root)
+    print(f"\nScanning manga library: {manga_root}\n")
+
+    totals = Counter()
+    convert_library(manga_root, TerminalReport(), totals)
 
     print("\n" + "=" * 50)
     print("WebP conversion + naming summary")
     print("=" * 50)
-    print(f"{GREEN}Images converted:        {converted}{RESET}")
-    print(f"{GREEN}Images renamed:          {renamed}{RESET}")
-    print(f"{YELLOW}Images skipped:          {skipped}{RESET}")
-    print(f"{RED}Images failed:           {failed}{RESET}")
-    print(f"Folders changed:         {folders_converted}")
-    print(f"Folders with issues:     {folders_problem}")
-    print(f"{DIM}Folders nothing to do:   {folders_clean}{RESET}")
-    print(f"{DIM}Folders already marked:  {folders_marked}{RESET}")
-    print(f"{DIM}Markers removed:         {removed}{RESET}")
+    print(f"{GREEN}Images converted:        {totals['converted']}{RESET}")
+    print(f"{GREEN}Images renamed:          {totals['renamed']}{RESET}")
+    print(f"{YELLOW}Images skipped:          {totals['skipped']}{RESET}")
+    print(f"{RED}Images failed:           {totals['failed']}{RESET}")
+    print(f"Folders changed:         {totals['folders_converted']}")
+    print(f"Folders with issues:     {totals['folders_problem']}")
+    print(f"{DIM}Folders nothing to do:   {totals['folders_clean']}{RESET}")
+    print(f"{DIM}Folders already marked:  {totals['folders_marked']}{RESET}")
+    print(f"{DIM}Markers removed:         {totals['markers_removed']}{RESET}")
 
     input("\nPress Enter to return to the admin menu...")

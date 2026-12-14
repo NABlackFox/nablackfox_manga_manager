@@ -1,4 +1,4 @@
-/* admin.js — the admin page (/admin): grab zips, unzip */
+/* admin.js — the admin page (/admin): grab zips, unzip, convert to WebP */
 (() => {
   const { $, getJson, post, el } = MM;
   const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
@@ -7,7 +7,7 @@
 
   // ---------- the running job ----------
   // The server does the work; this only shows it. Closing the page does not stop it.
-  const TITLES = { grab: "Moving and unzipping", unzip: "Unzipping" };
+  const TITLES = { grab: "Moving and unzipping", unzip: "Unzipping", convert: "Converting" };
   let seen = { number: 0, lines: 0 };
 
   function showJob(job) {
@@ -166,8 +166,15 @@
     drawWaiting(); updateButtons();
   };
 
+  // ---------- convert ----------
+  $("convert-run").onclick = () => {
+    if (!confirm("Convert every image in the library to WebP and fix page names?\n\nThis can take long the first time. The originals are deleted after each new file was checked. You can press Stop at any moment.")) return;
+    run("/api/admin/convert", {}, $("convert-note"));
+  };
+
   // ---------- buttons ----------
   function updateButtons() {
+    $("convert-run").disabled = running;
     const moves = chosen().length, possible = downloads.filter(ready).length, unzips = waiting.filter((z) => z.picked).length;
     $("grab-run").disabled = running || !moves;
     $("grab-run").textContent = moves ? "Move and unzip " + plural(moves, "zip") : "Move and unzip";
