@@ -26,7 +26,7 @@ def view(request):
   }
 
 
-def _unchanged(request):
+def unchanged(request):
   """The manga folder, if it still looks like it did when the page was loaded."""
   folder = require_manga(request)
   if request.data.get("version") != version_of(folder):
@@ -43,7 +43,7 @@ def _whole(value, message):
 # ---------- chapter markers ----------
 
 def _marker(request, do_it):
-  folder = _unchanged(request)
+  folder = unchanged(request)
   chapter = _whole(request.data.get("chapter"), "Choose a chapter.")
   start = _whole(request.data.get("start"), "Enter a page number.")
   pages, markers = merged_folder.read_pages(folder)
@@ -74,7 +74,7 @@ def marker_run(request):
 # ---------- delete pages ----------
 
 def _delete(request, do_it):
-  folder = _unchanged(request)
+  folder = unchanged(request)
   numbers = request.data.get("numbers")
   if not isinstance(numbers, list) or not numbers:
     raise ActionError("Select at least one page.")

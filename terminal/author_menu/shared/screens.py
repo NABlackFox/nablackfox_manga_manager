@@ -1,10 +1,9 @@
 from terminal.shared.utils import (
     BOLD, CYAN, DIM, GREEN, RED, YELLOW, RESET,
-    clear_screen, print_header, print_title, list_subfolders, list_images
+    clear_screen, print_header, print_title, list_subfolders
 )
 import terminal.author_menu.shared.merged_folder as merged_folder
-import terminal.author_menu.shared.splice as splice
-import terminal.author_menu.shared.merged_meta as merged_meta
+from terminal.author_menu.shared.splice_service import ChangeError, apply_change
 from terminal.shared.prompts import (
     ask_single_folder, message_screen, read_confirm, pause
 )
@@ -141,50 +140,32 @@ def apply_and_finish(folder, plan, info, new_folders, renamed_folder, done_text)
   """Run the change, check the result, then recycle and rename."""
   print()
   try:
-    old_dir = splice.apply_splice(
-        folder, plan,
+    result = apply_change(
+        folder, plan, info, new_folders, renamed_folder,
         progress=lambda n, t: print(f"\r  Copying pages... {n}/{t}", end="", flush=True),
     )
+  except ChangeError as exc:
     print()
-  except Exception as exc:
-    print(f"\n\n  {RED}Failed: {exc}{RESET}")
-    print("  Everything was rolled back. Nothing was changed.\n")
+    label = {"splice": "\n  " + RED + "Failed: ", "count": "\n  " + RED + "Warning: ", "meta": "\n  " + RED}[exc.step]
+    print(f"{label}{exc}{RESET}")
+    print(f"  {exc.hint}\n")
     pause()
     return
 
-  expected = len(info.all_images) - len(plan.removed) + len(plan.placements)
-  found = len(list_images(folder))
-  if found != expected:
-    print(f"\n  {RED}Warning: expected {expected} images but found {found}.{RESET}")
-    print("  Nothing was recycled or renamed. Please check the folder.\n")
-    pause()
-    return
-
-  # the new chapter folders (and their meta.json) are about to go to the recycle bin: keep their ids first
-  meta_error, id_count = merged_meta.write_for_added(folder, new_folders)
-  if meta_error:
-    print(f"\n  {RED}Could not update meta.json: {meta_error}{RESET}")
-    print("  Nothing was recycled or renamed. Please check the folder.\n")
-    pause()
-    return
-
-  print()
-  if id_count:
-    print(f"  {GREEN}OK{RESET}      meta.json updated {DIM}({id_count} gallery id{'' if id_count == 1 else 's'}){RESET}")
-  to_recycle = ([old_dir] if old_dir else []) + list(new_folders)
-  for item in to_recycle:
-    error = splice.recycle(item)
+  print("\n")
+  if result.id_count:
+    print(f"  {GREEN}OK{RESET}      meta.json updated {DIM}({result.id_count} gallery id{'' if result.id_count == 1 else 's'}){RESET}")
+  for item, error in result.recycled:
     if error is None:
       print(f"  {GREEN}OK{RESET}      {item.name}")
     else:
       print(f"  {RED}FAILED{RESET}  {item.name} ({error})")
 
   if renamed_folder is not None:
-    try:
-      folder.rename(renamed_folder)
+    if result.rename_error is None:
       print(f"  {GREEN}Renamed{RESET}  {renamed_folder.name}")
-    except Exception as exc:
-      print(f"  {RED}Could not rename the merged folder ({exc}){RESET}")
+    else:
+      print(f"  {RED}Could not rename the merged folder ({result.rename_error}){RESET}")
 
   print(f"\n  {GREEN}Done!{RESET} {done_text}\n")
   pause()

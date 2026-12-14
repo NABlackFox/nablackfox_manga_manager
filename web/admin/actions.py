@@ -8,7 +8,7 @@ from collections import namedtuple
 from send2trash import send2trash
 
 from terminal.author_menu.shared import merge_service
-from web.admin import convert, edit, zips
+from web.admin import add_chapters, convert, edit, zips
 from web.admin.jobs import ActionError
 from web.library.library import find_author, require_manga
 from web.reader import chapters as chapter_edit
@@ -83,11 +83,20 @@ def chapter_mark(request):
   return _chapter(request, do_it=True)
 
 
+# ---------- edit page ----------
+
+def edit_view(request):
+  """The manga itself, plus the folders that can be put into it when it is a merged one."""
+  answer = edit.view(request)
+  answer["others"] = add_chapters.others(require_manga(request)) if answer["merged"] else []
+  return answer
+
+
 READS = {
     "/api/job": job_status,
     "/api/admin/downloads": zips.downloads,
     "/api/admin/waiting": zips.waiting,
-    "/api/edit": edit.view,
+    "/api/edit": edit_view,
 }
 
 # address: (function, does it change the library?)  A change runs alone; one that starts a job takes its own turn.
@@ -99,6 +108,8 @@ ACTIONS = {
     "/api/admin/convert": (convert.start_convert, False),
     "/api/edit/marker/plan": (edit.marker_plan, False),
     "/api/edit/marker/run": (edit.marker_run, True),
+    "/api/edit/chapters/plan": (add_chapters.chapters_plan, False),
+    "/api/edit/chapters/run": (add_chapters.chapters_run, True),
     "/api/edit/delete/plan": (edit.delete_plan, False),
     "/api/edit/delete/run": (edit.delete_run, True),
     "/api/manga/delete": (manga_delete, True),

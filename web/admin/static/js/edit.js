@@ -3,7 +3,7 @@
   const { $, enc, params, mangaQuery, getJson, post, el } = MM;
   const author = params.get("a") || "", manga = params.get("m") || "";
   const query = mangaQuery(author, manga);
-  let data = null;                 // what the server said about this manga: { title, version, merged, chapters, pages }
+  let data = null;                 // what the server said about this manga: { title, version, merged, chapters, pages, others }
   let busy = false;
 
   // ---------- changing something ----------
@@ -37,6 +37,54 @@
     const state = starts.length > 1 ? "More than one marker: pages " + starts.join(", ") : "";
     return el("li", {}, el("span", {}, "Chapter " + chapter), el("label", {}, "starts at page ", input), button, el("span", { className: "row-state" }, state));
   }
+
+  // ---------- adding, inserting and replacing chapters ----------
+  let order = [];                  // names of the chosen folders, in reading order
+
+  function drawAdd() {
+    const action = $("add-action").value, single = action === "replace";
+    if (single) order = order.slice(0, 1);
+    const last = data.chapters.length;
+    $("add-form").hidden = !data.merged || !data.others.length;
+    $("add-hint").textContent = !data.merged ? "Only for a merged manga (its name ends in Chapters 1-N). To make one, use Merge mode on the author page."
+      : !data.others.length ? "This author has no other folder to take chapters from."
+      : "Takes the pages of other folders of this author. The manga is renamed to match its new number of chapters.";
+    const numbers = action === "insert" ? last + 1 : last, before = $("add-chapter").value;
+    $("add-chapter").hidden = action === "add";
+    $("add-chapter").replaceChildren(...Array.from({ length: numbers }, (_, i) => el("option", { value: i + 1 },
+      (i + 1) + (i === last ? " (at the end)" : action === "insert" ? " (" + (i + 1) + (last > i + 1 ? "-" + last : "") + " move up)" : ""))));
+    if (before && Number(before) <= numbers) $("add-chapter").value = before;
+
+    const find = $("add-find").value.trim().toLowerCase();
+    const free = data.others.filter((o) => !order.includes(o.name) && o.name.toLowerCase().includes(find));
+    $("add-others").replaceChildren(...free.map((o) => el("li", {},
+      el("button", { type: "button", onclick: () => { order = single ? [o.name] : [...order, o.name]; drawAdd(); } },
+        el("span", {}, o.name), el("small", {}, o.pages + " pages" + (o.merged ? ", merged" : ""))))));
+    if (!free.length) $("add-others").append(el("li", { className: "empty" }, "Nothing here."));
+
+    $("add-order-title").textContent = single ? "New version of the chapter" : "Chapters to add, in this order";
+    const swap = (i, j) => { [order[i], order[j]] = [order[j], order[i]]; drawAdd(); };
+    const small = (text, title, disabled, onclick) => el("button", { type: "button", className: "mini", title, disabled, onclick }, text);
+    $("add-order").replaceChildren(...order.map((name, i) => el("li", {}, el("span", {}, name),
+      small("↑", "Move up", i === 0, () => swap(i, i - 1)), small("↓", "Move down", i === order.length - 1, () => swap(i, i + 1)),
+      small("×", "Take out", false, () => { order.splice(i, 1); drawAdd(); }))));
+    if (!order.length) $("add-order").append(el("li", { className: "empty" }, "Click a folder on the left."));
+    $("add-run").disabled = !order.length;
+  }
+
+  $("add-action").onchange = drawAdd;
+  $("add-find").oninput = drawAdd;
+  $("add-run").onclick = () => change("chapters", { action: $("add-action").value, chapter: $("add-chapter").value, names: order },
+    (plan) => plan.lines.map((line) => "• " + line).join("\n")
+      + (plan.name ? "\n\nNew name: " + plan.name : plan.keeps_name ? "" : "\n\nThe folder keeps its name, because the new one is taken.")
+      + "\n\nAfterwards " + (plan.keeps_name ? "the old pages of this chapter and " : "") + "these folders are moved to the recycle bin:\n" + plan.recycled.map((n) => "• " + n).join("\n")
+      + "\n\nContinue?",
+    async (result) => {
+      order = [];
+      if (result.warning) alert(result.warning);
+      if (result.name !== manga) location.replace("/edit?" + mangaQuery(author, result.name));     // the folder has a new name now
+      else await load();
+    });
 
   // ---------- pages ----------
   function pageTile(page, i) {
@@ -108,6 +156,8 @@
     $("title").textContent = data.title;
     $("chapter-list").replaceChildren(...data.chapters.map(chapterRow));
     if (!data.chapters.length) $("chapter-list").append(el("li", { className: "empty" }, "The pages of this manga are not numbered 001, 002, ... Use Admin > Convert to WebP and fix page names first."));
+    order = order.filter((name) => data.others.some((o) => o.name === name));
+    drawAdd();
     $("pages-count").textContent = data.pages.length;
     $("grid").replaceChildren(...data.pages.map(pageTile));
     picked.clear(); lastPick = null; drawPicked();       // the numbers may mean other pages now

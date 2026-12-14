@@ -31,6 +31,32 @@
     <ul class="rows chapter-rows" id="chapter-list"></ul>
   </section>
 
+  <section class="tool" id="add">
+    <div class="tool-head"><h2>Add or replace chapters</h2></div>
+    <p class="dim" id="add-hint"></p>
+    <div id="add-form" hidden>
+      <div class="add-choice">
+        <select class="field" id="add-action" aria-label="What to do">
+          <option value="add">Add after the last chapter</option>
+          <option value="insert">Insert in the middle, as chapter</option>
+          <option value="replace">Replace chapter</option>
+        </select>
+        <select class="field" id="add-chapter" aria-label="Chapter" hidden></select>
+      </div>
+      <div class="add-lists">
+        <div>
+          <input type="search" class="field" id="add-find" placeholder="Find a folder of this author" aria-label="Find a folder" autocomplete="off">
+          <ul class="pick-list" id="add-others"></ul>
+        </div>
+        <div>
+          <p class="dim" id="add-order-title"></p>
+          <ol class="pick-list" id="add-order"></ol>
+        </div>
+      </div>
+      <div class="tool-actions"><button class="btn" id="add-run" type="button" disabled>Continue</button></div>
+    </div>
+  </section>
+
   <section id="pages">
     <h2 class="section-title">Pages <span id="pages-count"></span></h2>
     <p class="dim pick-hint">Click pages to select them for deletion. Shift-click selects everything in between.</p>
