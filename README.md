@@ -148,7 +148,7 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 | 1 | **Unzip manga** | Finds every `.zip` in the author folder that is not unzipped yet and unzips each into a folder with the zip's name (a single wrapper folder inside the zip is removed). A zip is deleted only after it unzipped successfully; failed zips are kept so you can try again. Before unzipping, every zip is **checked**: it may hold only page images (whose real bytes must be an image; a JPEG saved as .png is fine) and one `meta.json` that is valid, well-formed and belongs to the gallery in the zip's name. Anything else (programs, scripts, links, password protection, paths that escape the folder, absurd sizes) is refused, nothing is unzipped, and the zip is kept untouched. Asks before doing anything. |
 | 2 | **Merge manga** | Pick several chapter folders **in the order you want**. Copies all pages into one new folder, numbered continuously from `001`, and marks the first page of every chapter (`001-chapter1`, `0xx-chapter2`, ...). The folder name is built from the first chapter's name plus `Chapters 1-N` (`nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is). It also writes a `meta.json` in the new folder with the ids of all the chapters and the tags of the first one (see 6.9). The source folders go to the recycle bin only after the copy is checked and that file is saved. Warns if the output folder already exists. The same merge service is also used by the web library's Merge mode. |
 | 3 | **Edit Merged Chapters** | Opens the sub-menu below. |
-| 4 | **Edit chapter marker** | Pick a merged folder, a chapter number and the page where that chapter should start. Shows the exact file renames first, asks to confirm, and rolls everything back if a rename fails. This is how a wrong marker is fixed. |
+| 4 | **Edit chapter marker** | Pick a folder with numbered pages, a chapter number and the page where that chapter should start. Shows the exact file renames first, asks to confirm, and rolls everything back if a rename fails. This is how a wrong marker is fixed. |
 | 5 | **Delete pages** | Pick pages to delete by number (`2`, `1 3 5` or `4-7`). Three separate confirmations. Deleted pages go to the recycle bin, the remaining pages are renumbered from `001`, and chapter markers stay with their chapters. |
 
 **Edit Merged Chapters** sub-menu:
@@ -182,7 +182,7 @@ Starts the web reader on a free local port, opens your browser at it, and keeps 
 
 ### 6.2 Author page
 
-Same cards, filters, search and random button, limited to one author. **Merge mode** adds a browser interface for the merge operation: select at least two manga, the selection order becomes the initial chapter order, and the up/down controls let you adjust it. Preview the output folder and page count before confirming. After the merge is verified, the source folders are moved to the recycle bin. The terminal remains available for all other management functions.
+Same cards, filters, search and random button, limited to one author. **Merge mode** adds a browser interface for the merge operation: select at least two manga, the selection order becomes the initial chapter order, and the up/down controls let you adjust it. Preview the output folder and page count before confirming. After the merge is verified, the source folders are moved to the recycle bin. Unzipping is on the Admin page (6.5), chapters and pages on the Edit page (6.6).
 
 ### 6.3 Manga page
 
@@ -204,12 +204,13 @@ Same cards, filters, search and random button, limited to one author. **Merge mo
 - Your place is **not saved**: the reader opens on page 1, or on the page you clicked on the manga page.
 - **+ Chapter** (`c`): starts a new chapter on the page you are reading (details below).
 
-**+ Chapter rules** (for merged folders whose pages are numbered like `001.webp`):
+**+ Chapter rules** (any folder whose pages are numbered like `001.webp`):
 
 - No chapter markers yet: the first page becomes Chapter 1 and the current page Chapter 2 (just Chapter 1 if you are on the first page).
-- Markers already exist: the current page becomes *last chapter number + 1*, and only if it comes **after** the last chapter's start.
+- The current page comes after the last chapter's start: it becomes *last chapter number + 1*.
+- The current page is in the middle of an earlier chapter: the new chapter goes right after that one, and every later chapter moves up by one.
 - A popup shows exactly which pages will be renamed and asks you to confirm. Only page file names change, never the folder name.
-- It refuses (with a message) if the page already starts a chapter, comes before the last marker, is not numbered like `001.png`, or its number exists twice. A wrong marker can be fixed on the edit page (6.6) or in the terminal (*Edit chapter marker*).
+- It refuses (with a message) if the page already starts a chapter, comes before the first chapter, is not numbered like `001.png`, or its number exists twice. A wrong marker can be fixed on the edit page (6.6) or in the terminal (*Edit chapter marker*).
 - Note: if the folder name says `Chapters 1-X` and you add chapters beyond `X`, the name stays as it is. The terminal tools count the new chapters anyway, and *Add New Chapters* / *Add Missing Chapter* correct the name the next time you use them.
 
 ### 6.5 Admin page
