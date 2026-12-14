@@ -7,21 +7,21 @@ import json
 import mimetypes
 import re
 import threading
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from terminal.shared.utils import list_images, list_subfolders
-from web.reader import chapters as chapter_edit
+from web.admin.actions import ACTIONS, READS, Request
+from web.admin.jobs import ActionError, Jobs
 from web.library.library import (
     author_thumb_source, find_author, find_manga, manga_thumb_source, scan_pages, version_of,
 )
 from web.library import meta as gallery_meta
 from web.library.thumbs import make_thumb
-from terminal.author_menu.shared import merge_service
-from send2trash import send2trash
 
-_merge_lock = threading.Lock()
+MAX_REQUEST_BYTES = 1024 * 1024
 
 WEB_FOLDER = Path(__file__).resolve().parent
 DOMAINS = ("shared", "library", "reader")
@@ -67,6 +67,9 @@ def make_handler(manga_root):
 
     def _json(self, payload):
       self._send(200, json.dumps(payload).encode(), "application/json")
+
+    def _error(self, exc):
+      self._send(exc.status, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
 
     def _not_found(self):
       self._send(404, b"Not found", "text/plain")
@@ -114,6 +117,8 @@ def make_handler(manga_root):
           self._json(self._author(author))
         elif url.path == "/api/manga":
           self._json(self._manga(author, manga))
+        elif url.path in READS:
+          self._json(READS[url.path](Request(manga_root, query, {}, self.server.jobs)))
         elif url.path == "/thumb":
           self._thumb(author, manga)
         elif url.path == "/pthumb":
@@ -124,6 +129,8 @@ def make_handler(manga_root):
           self._not_found()
       except ConnectionError:
         pass  # the browser closed or reloaded the page mid-request: nothing to do
+      except ActionError as exc:
+        self._error(exc)
       except (LookupError, ValueError, OSError):
         try:
           self._not_found()
@@ -137,58 +144,28 @@ def make_handler(manga_root):
         return self._send(415, b"Expected JSON", "text/plain")   # a plain form post from another site cannot send this
       url = urlparse(self.path)
       query = {k: v[0] for k, v in parse_qs(url.query).items()}
-      if url.path not in ("/api/chapter/plan", "/api/chapter/mark", "/api/merge/plan", "/api/merge/run",
-                      "/api/manga/delete"):
+      if url.path not in ACTIONS:
         return self._not_found()
       try:
-        if url.path in ("/api/merge/plan", "/api/merge/run"):
-          length = int(self.headers.get("Content-Length", 0))
-          if length <= 0 or length > 256 * 1024:
-            return self._send(400, b"Invalid request size", "text/plain")
-          data = json.loads(self.rfile.read(length))
-          if not isinstance(data, dict):
-            return self._send(400, b"Expected a JSON object", "text/plain")
-          author_folder = find_author(manga_root, query.get("a") or "")
-          if author_folder is None:
-            return self._send(404, b"Author not found", "text/plain")
-          if url.path == "/api/merge/plan":
-            try:
-              return self._json(merge_service.preview(author_folder, data.get("names")))
-            except merge_service.MergeError as exc:
-              return self._send(400, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
-          if not _merge_lock.acquire(blocking=False):
-            return self._send(409, json.dumps({"error": "Another merge is already running."}).encode(), "application/json", cache=None)
-          try:
-            try:
-              result = merge_service.execute(author_folder, data.get("names"))
-            except merge_service.MergeError as exc:
-              return self._send(400, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
-            return self._json(result)
-          finally:
-            _merge_lock.release()
-        folder = self._require_manga(query.get("a"), query.get("m"))
-        if url.path == "/api/manga/delete":
-          # to the recycle bin (never erased)
-          try:
-            send2trash(str(folder))
-          except Exception as exc:
-            return self._send(500, json.dumps({"error": f"Could not move it to the recycle bin: {exc}"}).encode(),
-                              "application/json", cache=None)
-          return self._json({"deleted": folder.name})
-        length = int(self.headers.get("Content-Length", 0))
-        data = json.loads(self.rfile.read(length))
-        # "plan" only says what would change (for the confirmation popup); "mark" does it
-        try:
-          plan = chapter_edit.plan_new_chapter(folder, int(data["index"]))
-          if url.path == "/api/chapter/mark":
-            chapter_edit.apply(plan)
-        except chapter_edit.MarkError as exc:
-          return self._send(409, json.dumps({"error": str(exc)}).encode(), "application/json", cache=None)
-        self._json({"lines": plan.lines, "inside": plan.inside is not None})
-      except LookupError:
-        self._not_found()
-      except (ValueError, KeyError, TypeError):
-        self._send(400, b"Bad request", "text/plain")
+        length = int(self.headers.get("Content-Length") or 0)
+        if not 0 <= length <= MAX_REQUEST_BYTES:
+          raise ActionError("The request is too big.")
+        data = json.loads(self.rfile.read(length)) if length else {}
+        if not isinstance(data, dict):
+          raise ActionError("Expected a JSON object.")
+        run, changes = ACTIONS[url.path]
+        request = Request(manga_root, query, data, self.server.jobs)
+        with self.server.jobs.change() if changes else nullcontext():
+          result = run(request)
+        self._json(result)
+      except ConnectionError:
+        pass  # the browser closed the page: the work itself is already finished
+      except ActionError as exc:
+        self._error(exc)
+      except (LookupError, ValueError, TypeError):
+        self._error(ActionError("Bad request."))
+      except OSError as exc:
+        self._error(ActionError(f"That did not work: {exc}", 500))
 
     # ----- data -----
 
@@ -267,10 +244,21 @@ def make_handler(manga_root):
   return Handler
 
 
+class LibraryServer(ThreadingHTTPServer):
+  daemon_threads = True
+
+  def __init__(self, *args):
+    self.jobs = Jobs()         # first: a failed start calls server_close too
+    super().__init__(*args)
+
+  def server_close(self):
+    self.jobs.close()          # never leave a change running after the reader is closed
+    super().server_close()
+
+
 def start_server(manga_root, port=0):
   """Start the library on a local port (0 = any free one). Returns (server, url)."""
   # 127.0.0.1 only: nothing outside this computer can reach it.
-  server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(Path(manga_root)))
-  server.daemon_threads = True
+  server = LibraryServer(("127.0.0.1", port), make_handler(Path(manga_root)))
   threading.Thread(target=server.serve_forever, daemon=True).start()
   return server, f"http://127.0.0.1:{server.server_address[1]}/"

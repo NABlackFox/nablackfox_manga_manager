@@ -28,5 +28,7 @@ def run_read_mode(manga_root):
   try:
     input(f"  {DIM}Press Enter here to stop reading and go back...{RESET}")
   finally:
+    if server.jobs.busy:
+      print(f"\n  {DIM}Finishing what is still running, please wait...{RESET}")
     server.shutdown()
     server.server_close()
