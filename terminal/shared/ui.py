@@ -53,6 +53,11 @@ class Screen:
       print(f"  {BOLD}{self.title}{RESET} {DIM}-{RESET} {GREEN}{self.author}{RESET}\n")
 
 
+def chapter_text(chapters, subs):
+  """"4 chapters", "4 chapters, 2 sub chapters"."""
+  return counted(chapters, "chapter") + (f", {counted(subs, 'sub chapter')}" if subs else "")
+
+
 def counted(number, word):
   """"1 page", "2 pages"."""
   return f"{number} {word}{'' if number == 1 else 's'}"

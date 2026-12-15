@@ -1,6 +1,7 @@
 """Author menu > Edit chapter marker: change the page where a chapter starts. Repeats until Esc."""
 from core.chapters.marker import check_start, plan_marker
-from core.chapters.merged_folder import editable_chapter_count
+from core.chapters.merged_folder import editable_chapters
+from core.chapters.number import parse_chapter
 from core.files import list_subfolders
 from core.pages import MangaPages
 from core.renames import rename_all
@@ -43,19 +44,14 @@ def _change_marker(screen, folder):
 
 
 def _ask_chapter(screen, manga):
-  count = editable_chapter_count(manga)
-
-  def parse(text):
-    if not text.isdigit() or not 1 <= int(text) <= count:
-      raise ValueError(f"Enter a chapter from 1 to {count}.")
-    return int(text)
-
+  chapters = editable_chapters(manga)
   hint = "Enter the chapter whose marker you want to change."
-  return ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, count, hint, error), parse)
+  return ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, chapters, hint, error),
+                    lambda text: parse_chapter(text, chapters))
 
 
 def _ask_start(screen, manga, chapter):
-  count = editable_chapter_count(manga)
+  chapters = editable_chapters(manga)
 
   def parse(text):
     if not text.isdigit():
@@ -64,7 +60,7 @@ def _ask_start(screen, manga, chapter):
     return int(text)
 
   hint = f"Chapter {chapter}: enter the page number where it now starts."
-  return ask_number("  Start page > ", lambda error: show_chapters(screen, manga, count, hint, error), parse)
+  return ask_number("  Start page > ", lambda error: show_chapters(screen, manga, chapters, hint, error), parse)
 
 
 def _ask_renames(screen, manga, chapter, start):

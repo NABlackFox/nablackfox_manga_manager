@@ -6,6 +6,7 @@ Adding, inserting and replacing chapters are all this same step, see edit_merged
 import shutil
 from collections import namedtuple
 
+from core.chapters.number import moved
 from core.pages import MIN_DIGITS, page_name, parse_page
 from core.renames import undo_on_failure
 
@@ -23,7 +24,7 @@ Splice = namedtuple("Splice", "start end removed renames placements delta digits
 def plan_splice(manga, start, end, new_pages, chapter_shift):
   """Replace pages start-end by new_pages [(file, chapter number or None)]. Nothing is changed yet.
 
-  chapter_shift is added to the chapter number of every marker after the change.
+  chapter_shift: by how many full chapters every marker after the change moves.
   """
   delta = len(new_pages) - (end - start + 1)
   last = max(manga.last_page + delta, start + len(new_pages) - 1)
@@ -38,7 +39,7 @@ def plan_splice(manga, start, end, new_pages, chapter_shift):
     if number > end:
       number += delta
       if chapter:
-        chapter += chapter_shift
+        chapter = moved(chapter, chapter_shift)
     target = file.with_name(page_name(number, digits, file.suffix, chapter))
     if target != file:
       renames.append((file, target))

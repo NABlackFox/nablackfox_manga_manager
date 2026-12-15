@@ -1,5 +1,7 @@
-"""Merged manga: folders whose name ends in "Chapters 1-N"."""
+"""Merged manga: folders whose name ends in "Chapters 1-N". N counts the full chapters, not the sub chapters (2.5)."""
 import re
+
+from core.chapters.number import is_sub
 
 
 def chapters_in_name(folder):
@@ -9,21 +11,30 @@ def chapters_in_name(folder):
 
 
 def chapter_count(manga):
-  """How many chapters a manga (MangaPages) holds: the N in its name or its highest marker, whichever is higher.
+  """How many full chapters a manga (MangaPages) holds: the N in its name or its highest marker, whichever is higher.
 
   The name can be behind (a marker was set by hand, or the folder could not be renamed) and the markers can be
   behind (a chapter that has no marker), so neither is enough alone.
   """
-  return max(chapters_in_name(manga.folder) or 0, max(manga.markers, default=0))
+  return max(chapters_in_name(manga.folder) or 0, int(max(manga.markers, default=0)))
 
 
-def editable_chapter_count(manga):
-  """How many chapters can get a marker.
+def sub_chapters(manga):
+  """The numbers of the sub chapters, in order."""
+  return sorted(chapter for chapter in manga.markers if is_sub(chapter))
+
+
+def all_chapters(manga):
+  """The numbers of all chapters in reading order: 1, 2, 2.5, 3. Also full chapters that have no marker."""
+  return sorted([*range(1, chapter_count(manga) + 1), *sub_chapters(manga)])
+
+
+def editable_chapters(manga):
+  """The chapters that can get another first page.
 
   A merged manga offers the chapters it holds. Any other folder offers one more, so a first marker can be set.
   """
-  count = chapter_count(manga)
-  return count if chapters_in_name(manga.folder) else count + 1
+  return all_chapters(manga) + ([] if chapters_in_name(manga.folder) else [chapter_count(manga) + 1])
 
 
 def name_for(name, chapters):

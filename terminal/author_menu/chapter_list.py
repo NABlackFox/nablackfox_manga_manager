@@ -2,12 +2,12 @@
 from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
 
 
-def show_chapters(screen, manga, count, hint, error=""):
-  """List chapters 1 to count of a manga (MangaPages)."""
+def show_chapters(screen, manga, chapters, hint, error=""):
+  """List these chapters of a manga (MangaPages), sub chapters (2.5) too."""
   screen.open()
   print(f"  {GREEN}{manga.folder.name}{RESET}\n")
-  digits = len(str(count))
-  for chapter in range(1, count + 1):
+  digits = max((len(str(chapter)) for chapter in chapters), default=1)
+  for chapter in chapters:
     entries = manga.markers.get(chapter)
     if entries:
       number, file = entries[0]

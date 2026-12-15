@@ -1,4 +1,5 @@
 """Delete pages from a manga, number the rest from 1 again, and keep the chapter markers right."""
+from core.chapters.number import is_sub, sub_number
 from core.files import recycle
 from core.pages import MIN_DIGITS, MangaPages, page_name, parse_page
 from core.renames import undo_on_failure
@@ -63,9 +64,11 @@ def _split(manga, selected):
   """(deleted files, [(kept file, chapter number or None)]).
 
   The marker of a chapter goes to its first page that is kept. When a whole chapter is deleted, its marker is too.
+  Full chapters then keep their numbers; sub chapters are counted from .5 again.
   """
   deleted, kept = [], []
   chapter, marked = None, set()
+  subs = {}                    # {full chapter: how many of its sub chapters are kept}
   for number in sorted(manga.pages):
     file = manga.pages[number][0]
     marker = parse_page(file)[1]
@@ -77,5 +80,9 @@ def _split(manga, selected):
       kept.append((file, None))
     else:
       marked.add(chapter)
-      kept.append((file, chapter))
+      new_number = chapter
+      if is_sub(chapter):
+        subs[int(chapter)] = subs.get(int(chapter), 0) + 1
+        new_number = sub_number(int(chapter), subs[int(chapter)])
+      kept.append((file, new_number))
   return deleted, kept

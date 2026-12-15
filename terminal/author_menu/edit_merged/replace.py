@@ -1,7 +1,7 @@
 """Edit Merged Chapters > Update Chapter: replace one chapter with another version of it."""
 from core.chapters.edit_merged import parse_replace, plan_replace
 from core.chapters.incoming import NoPages
-from core.chapters.merged_folder import chapter_count
+from core.chapters.merged_folder import all_chapters
 from terminal.author_menu.chapter_list import show_chapters
 from terminal.author_menu.edit_merged.parts import apply_and_finish, ask_merged_manga, find_folders, print_shift, print_totals
 from terminal.shared.prompts import ask_number, ask_one, ask_steps, confirm, show_message
@@ -29,7 +29,7 @@ def run_update_chapter(author, library):
 
 def _ask_chapter(screen, manga):
   hint = "Enter the chapter you want to replace."
-  return ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, chapter_count(manga), hint, error),
+  return ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, all_chapters(manga), hint, error),
                     lambda text: parse_replace(manga, text))
 
 

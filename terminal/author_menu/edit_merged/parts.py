@@ -10,7 +10,7 @@ from core.chapters.merged_folder import chapters_in_name
 from core.files import list_subfolders
 from core.pages import MangaPages
 from terminal.shared.prompts import ask_one, pause, show_message
-from terminal.shared.ui import BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW, counted
+from terminal.shared.ui import BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW, chapter_text, counted
 
 
 # The chosen merged manga (MangaPages) and the folders that can go into it. From index `split` on the folders are merged
@@ -49,13 +49,14 @@ def print_new_chapters(change):
   digits = change.splice.digits
   page, chapter = change.splice.start, change.first_chapter
   for folder in change.new_folders:
-    pages, chapters = change.incoming.parts[folder.name]
+    pages, chapters, subs = change.incoming.parts[folder.name]
     if not pages:
       print(f"  {CYAN}{folder.name}{RESET} {DIM}(no images, adds no chapter){RESET}")
       continue
     label = f"Chapter {chapter}" if chapters == 1 else f"Chapters {chapter}-{chapter + chapters - 1}"
+    inside = f", {counted(subs, 'sub chapter')}" if subs else ""
     print(f"  {YELLOW}{label}{RESET}  {CYAN}{folder.name}{RESET}"
-          f" {DIM}({counted(pages, 'page')}, pages {page:0{digits}d}-{page + pages - 1:0{digits}d}){RESET}")
+          f" {DIM}({counted(pages, 'page')}{inside}, pages {page:0{digits}d}-{page + pages - 1:0{digits}d}){RESET}")
     page += pages
     chapter += chapters
 
@@ -78,6 +79,8 @@ def print_totals(change):
   """The page count before and after, and a warning when all pages get one more digit."""
   before, splice = len(change.manga.numbered), change.splice
   print(f"\n  {before} pages -> {before + splice.delta} pages in total.")
+  if change.subs:
+    print(f"  {chapter_text(change.count + change.added, change.subs)} in total.")
   if splice.repad:
     print(f"\n  {YELLOW}The page count now needs {splice.digits} digits, so all {before} existing pages "
           f"are renamed to {splice.digits} digits.{RESET}")

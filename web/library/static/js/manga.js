@@ -69,7 +69,8 @@
     const data = await getJson("/api/manga?" + query);
     pages = data.pages;
     version = data.version;
-    const chapters = pages.filter((p) => p.chapter).length;
+    const chapters = pages.filter((p) => p.chapter && Number.isInteger(p.chapter)).length;
+    const subs = pages.filter((p) => p.chapter && !Number.isInteger(p.chapter)).length;      // 2.5, 2.6 ...
 
     // meta.json (when the manga has one) gives the real title, the Japanese title, a few facts and the tags
     const meta = data.meta;
@@ -86,6 +87,7 @@
 
     addFact({ value: String(pages.length), after: " pages" });
     if (chapters) addFact({ value: String(chapters), after: chapters === 1 ? " chapter" : " chapters" });
+    if (subs) addFact({ value: String(subs), after: subs === 1 ? " sub chapter" : " sub chapters" });
     MM.meta.facts(meta).forEach(addFact);
 
     const tags = MM.meta.renderTags(meta);

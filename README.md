@@ -151,7 +151,7 @@ Click the **right half** of the page to go on and the **left half** to go back, 
 |---|---|---|
 | `‹` Chapter `›` | `p` `n` | jump to another chapter |
 | Info | `i` | title, facts and tags (only with a `meta.json`). A tag opens in a new tab, so you keep your place here |
-| + Chapter | `c` | start a new chapter on this page, see below |
+| + Chapter | `c` | start a new chapter or [sub chapter](#sub-chapters) on this page, see below |
 | Page / Scroll | `m` | one page at a time, or one long strip |
 | Screen / Width | `w` | fit the whole page, or its width. `+` and `-` make it wider or narrower |
 | `⛶` | `f` | fullscreen |
@@ -161,13 +161,20 @@ Your place is **not saved**: the reader opens on page 1, or on the page you clic
 <details>
 <summary><b>What "+ Chapter" does exactly</b></summary>
 
-It works for every manga whose pages are numbered like `001.webp`. A question shows which files are renamed before anything happens.
+It works for every manga whose pages are numbered like `001.webp`. A question lets you choose **Full chapter** or **Sub chapter** and shows what will happen before anything is changed.
+
+A full chapter:
 
 - No chapters yet: page 1 becomes chapter 1 and this page chapter 2 (only chapter 1 if you are on page 1).
 - This page is after the start of the last chapter: it becomes the next chapter.
-- This page is inside an earlier chapter: the new chapter comes right after that one, and all later chapters move up by one.
+- This page is inside an earlier chapter: the new chapter comes right after that one, and all later chapters move up by one. Sub chapters behind this page then belong to the new chapter.
+
+A sub chapter belongs to the chapter this page is in: it becomes 2.5 in chapter 2, or 2.6 behind 2.5. Later sub chapters of chapter 2 move up. Without any chapters, page 1 becomes chapter 1 and this page 1.5.
+
+For both:
+
 - It refuses, with the reason, when the page already starts a chapter, stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed on the Edit page.
-- The folder name follows: `Book Chapters 1-3` becomes `Book Chapters 1-4`, and a folder without that ending gets it (`Book` becomes `Book Chapters 1-2`). The rest of the name never changes. The name stays as it is when there is only one chapter, when it already counts enough chapters, or when another folder has the new name; the chapter is added anyway.
+- The folder name follows: `Book Chapters 1-3` becomes `Book Chapters 1-4`, and a folder without that ending gets it (`Book` becomes `Book Chapters 1-2`). The rest of the name never changes. The name stays as it is when there is only one full chapter, when it already counts enough chapters, or when another folder has the new name; the chapter is added anyway.
 </details>
 
 ### Admin: get new manga into the library
@@ -190,7 +197,7 @@ Press **Admin** at the top of the library.
 **Check chapter names** finds manga whose folder name does not fit their chapters, for example `Chapters 1-3` with four chapters in it. Press **Check the library**; that only looks. Then tick what you want and press **Rename**. Only the `Chapters 1-N` part is changed or added.
 
 - A name that counts **more** chapters than are marked is not ticked for you: maybe the name is right and a marker is missing.
-- Broken markers (a chapter is missing, marked twice, or in the wrong order) are only shown, with a link to the Edit page. Fix the markers there and check again.
+- Broken markers (a chapter is missing, marked twice, or in the wrong order, also sub chapters) are only shown, with a link to the Edit page. Fix the markers there and check again.
 
 Long work shows a progress bar and a **Stop** button. Stopping is always safe, and you can close the page meanwhile. Only one change runs at a time, and pressing Enter in the terminal waits until the current step is finished.
 
@@ -213,7 +220,7 @@ Click an author's name to see only their manga. To put several parts into one ma
 3. Press **Preview merge** to see the new folder name and the number of pages.
 4. Press **Merge selected manga**.
 
-The pages are copied into one new folder and numbered from `001`. Every part becomes a chapter. The old folders go to the recycle bin only after the copy was checked. If something fails, the half-made folder goes to the recycle bin and your old folders stay as they were. A folder that already exists and is not empty is never merged into.
+The pages are copied into one new folder and numbered from `001`. Every part becomes a full chapter; a part that already has [sub chapters](#sub-chapters) keeps them. The old folders go to the recycle bin only after the copy was checked. If something fails, the half-made folder goes to the recycle bin and your old folders stay as they were. A folder that already exists and is not empty is never merged into.
 
 ### Edit page: chapters and pages
 
@@ -222,6 +229,22 @@ Open a manga and press **Edit**.
 ![Edit: where chapters start, and adding chapters](docs/images/edit-chapters.png)
 
 **Fix where a chapter starts:** type another page number next to the chapter and press **Move** (or **Set** when it has no start yet).
+
+#### Sub chapters
+
+An extra between two chapters does not have to count as a full chapter. It can be a **sub chapter** of the chapter before it: 2.5, then 2.6, up to 2.9. The folder name counts only the full chapters.
+
+Merging makes every part a full chapter, so this is where you correct it. Press **Make sub chapter** next to the chapter:
+
+| | Chapters | Folder name |
+|---|---|---|
+| after merging | 1, 2, 3, 4, 5 | `Chapters 1-5` |
+| make chapter 3 a sub chapter | 1, 2, 2.5, 3, 4 | `Chapters 1-4` |
+| make the new chapter 3 a sub chapter too | 1, 2, 2.5, 2.6, 3 | `Chapters 1-3` |
+
+**Make full chapter** goes the other way: 2.5 becomes 3 and the later chapters move up. The first chapter is always a full one, and a chapter that has sub chapters of its own cannot become one.
+
+#### Adding, replacing and deleting
 
 **Add, insert or replace a chapter** (only for a merged manga, its name ends in `Chapters 1-N`):
 
@@ -236,7 +259,7 @@ Open a manga and press **Edit**.
 1. Click the pages. Shift-click selects everything in between. You can also type them: `2, 5-7`.
 2. Press **Delete**. The question tells you what will happen, also when a chapter would lose all its pages.
 
-The deleted pages go to the recycle bin, the rest is numbered from `001` again, and chapters keep their start.
+The deleted pages go to the recycle bin, the rest is numbered from `001` again, and chapters keep their start. Full chapters also keep their numbers; sub chapters are counted from .5 again.
 
 Every change on this page is shown first, and undone if a rename or copy fails. If the folder was changed somewhere else meanwhile (another tab, the terminal), the page asks you to reload instead, so a change can never hit the wrong page.
 
@@ -293,7 +316,7 @@ Type an author's name (Tab completes it) to open the **author menu**, or `admin`
 | **Unzip manga** | Unzips every zip in this author's folder, after [checking it](#admin-get-new-manga-into-the-library) | Admin |
 | **Merge manga** | Puts several folders into one manga | Author page, Merge mode |
 | **Edit Merged Chapters** | Opens the menu below | Edit page |
-| **Edit chapter marker** | Changes the page where a chapter starts | Edit page |
+| **Edit chapter marker** | Changes the page where a chapter starts, also of a sub chapter (type `2.5`). Making sub chapters is only possible in the browser, where you see the pages | Edit page |
 | **Delete pages** | Deletes pages by number. Asks three times | Edit page |
 
 **Choosing folders or pages:** type the numbers from the list, in the order you want: `3`, `1 4 2` or `5-9`. Press Enter on an empty line when you are done. You always see the plan before anything changes:
@@ -368,7 +391,8 @@ Manga/                                  <- MANGA_ROOT
 
 - **Pages** are numbered `001`, `002`, ... (more digits only for 1000+ pages) and shown in the order of their numbers.
 - **Chapter markers** are part of the page name: `003-chapter2.webp` means *chapter 2 starts on page 3*. A folder without markers is one long chapter.
-- **Merged manga** have names that end in `Chapters 1-N`. The number of chapters is `N` or the highest marker, whichever is higher. The name is made from the first part: `nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is.
+- **Sub chapters** are written with a dash: `009-chapter2-5.webp` means *chapter 2.5 starts on page 9*. Only 5 to 9 are possible.
+- **Merged manga** have names that end in `Chapters 1-N`. The number of chapters is `N` or the highest marker, whichever is higher; sub chapters do not count. The name is made from the first part: `nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is.
 - **Hidden folders** (names that start with a dot) are ignored.
 
 Two things are created next to `main.py`. Both are safe to delete; the program then only forgets what it remembered:
@@ -462,11 +486,11 @@ main.py          start, and the words behind "py main.py"
 config.py        reads the .env file
 core/            DOES the work
   files.py       folders, images, natural order, recycle bin
-  pages.py       the rule for page names (001.webp, 007-chapter2.webp)
+  pages.py       the rule for page names (001.webp, 007-chapter2.webp, 009-chapter2-5.webp)
   renames.py     rename many files, and undo everything when one fails
   gallery_meta.py  meta.json of merged manga
   zips/          find the author of a zip, move it, check and unzip it
-  chapters/      chapter markers and folder names; add, insert and replace chapters
+  chapters/      chapter markers, sub chapters and folder names; add, insert and replace chapters
   manga/         merge manga, delete pages
   webp/          convert images, remember finished folders
 terminal/        SHOWS it in the terminal
@@ -497,6 +521,8 @@ docs/images/     the pictures in this file
 | adding, inserting or replacing chapters | `core/chapters/edit_merged.py` |
 | when a chapter name counts as wrong | `core/chapters/check_names.py` |
 | where the reader's *+ Chapter* puts a chapter | `core/chapters/new_chapter.py` |
+| making a sub chapter or a full chapter | `core/chapters/kind.py`, and `renumber.py` for the new numbers |
+| which numbers sub chapters can have | `core/chapters/number.py`, and `PAGE_RE` in `core/pages.py` |
 | the order or text of a terminal menu | the `ITEMS` list in `author_menu.py`, `admin_menu.py` or `edit_merged_menu.py` |
 | what one terminal function asks and prints | its own file in `terminal/author_menu/` or `terminal/admin_menu/` |
 | colors and banner in the terminal | `terminal/shared/ui.py` |
@@ -524,6 +550,7 @@ They type into the menus and call the web addresses like a user would, in a temp
 | `tests/test_terminal_author.py` | functions of the author menu |
 | `tests/test_terminal_admin.py` | functions of the Admin menu |
 | `tests/test_web.py` | every web address |
+| `tests/test_sub_chapters.py` | sub chapters, in every function |
 | `tests/test_structure.py` | the one rule, that the web only uses its own popup, and that the terminal only asks with `prompts.py` |
 | `tests/support.py` | helpers: fake manga, typed keys, web requests |
 

@@ -111,8 +111,8 @@ class ChangingTest(WebTest):
       self.refused(400, "/api/merge/plan?a=Alpha", {"names": wanted}, says)
       self.refused(400, "/api/merge/run?a=Alpha", {"names": wanted}, says)
     self.refused(404, "/api/merge/plan?a=Nobody", {"names": ["One", "Two"]}, "That author folder no longer exists.")
-    self.assertEqual({"order": [{"name": "Two", "pages": 1, "chapters": 1}, {"name": "One", "pages": 2, "chapters": 1}],
-                      "chapters": 2, "output_name": "Two Chapters 1-2", "pages": 3}, self.ok("/api/merge/plan?a=Alpha", {"names": ["Two", "One"]}))
+    self.assertEqual({"order": [{"name": "Two", "pages": 1, "chapters": 1, "subs": 0}, {"name": "One", "pages": 2, "chapters": 1, "subs": 0}],
+                      "chapters": 2, "subs": 0, "output_name": "Two Chapters 1-2", "pages": 3}, self.ok("/api/merge/plan?a=Alpha", {"names": ["Two", "One"]}))
     self.assertEqual(before, snapshot())
     trash_refuses.add("One")
     self.assertEqual({"output_name": "Two Chapters 1-2", "pages": 3, "chapters": 2, "gallery_ids": 1, "recycled": ["Two"],
@@ -147,18 +147,18 @@ class NewChapterTest(WebTest):
   def test_first_markers(self):
     make_manga("Alpha", "A", 3)
     self.assertEqual({"lines": ["Page 1 becomes Chapter 1", "Page 3 becomes Chapter 2", 'The folder becomes "A Chapters 1-2"'],
-                      "inside": False, "name": "A Chapters 1-2", "warning": ""}, self.plan_and_mark("A", 2))
+                      "chapter": 2, "inside": False, "name": "A Chapters 1-2", "warning": ""}, self.plan_and_mark("A", 2))
     self.assertEqual(["A Chapters 1-2"], names(ALPHA))
     self.assertEqual(["001-chapter1.png", "002.png", "003-chapter2.png"], names(ALPHA / "A Chapters 1-2"))
     make_manga("Alpha", "B", 2)
-    self.assertEqual({"lines": ["Page 1 becomes Chapter 1"], "inside": False, "name": "B", "warning": ""}, self.plan_and_mark("B", 0))
+    self.assertEqual({"chapter": 1, "lines": ["Page 1 becomes Chapter 1"], "inside": False, "name": "B", "warning": ""}, self.plan_and_mark("B", 0))
     self.assertEqual("B Chapters 1-2", self.plan_and_mark("B", 1)["name"])          # one chapter was marked already
 
   def test_inside(self):
     make_manga("Alpha", BOOK, 6, (1, 3, 5))
     self.assertEqual({"lines": ["Page 2 is inside Chapter 1; the new chapter goes right after it", "Page 2 becomes Chapter 2",
                                 "Chapters 2-3 become Chapters 3-4", 'The folder becomes "Book Chapters 1-4"'],
-                      "inside": True, "name": "Book Chapters 1-4", "warning": ""}, self.plan_and_mark(BOOK, 1))
+                      "chapter": 2, "inside": True, "name": "Book Chapters 1-4", "warning": ""}, self.plan_and_mark(BOOK, 1))
     self.assertEqual(["001-chapter1.png", "002-chapter2.png", "003-chapter3.png", "004.png", "005-chapter4.png", "006.png"],
                      names(ALPHA / "Book Chapters 1-4"))
     self.assertEqual(["Page 6 becomes Chapter 5", 'The folder becomes "Book Chapters 1-5"'], self.plan_and_mark("Book Chapters 1-4", 5)["lines"])
@@ -170,7 +170,7 @@ class NewChapterTest(WebTest):
 
   def test_folder_name_stays(self):
     make_manga("Alpha", "Ahead Chapters 1-5", 4, (1, 2))                              # chapters 3-5 have no marker
-    self.assertEqual({"lines": ["Page 4 becomes Chapter 3"], "inside": False, "name": "Ahead Chapters 1-5", "warning": ""},
+    self.assertEqual({"chapter": 3, "lines": ["Page 4 becomes Chapter 3"], "inside": False, "name": "Ahead Chapters 1-5", "warning": ""},
                      self.plan_and_mark("Ahead Chapters 1-5", 3))
     make_manga("Alpha", "A", 2)
     make_manga("Alpha", "A Chapters 1-2", 1)
@@ -229,7 +229,7 @@ class EditTest(WebTest):
     self.refused(404, "/api/edit" + manga("Alpha", "Gone"), says="That manga no longer exists.")
 
   def test_changed_meanwhile(self):
-    for path in ("marker/plan", "marker/run", "chapters/plan", "chapters/run", "delete/plan", "delete/run"):
+    for path in ("marker/plan", "marker/run", "kind/plan", "kind/run", "chapters/plan", "chapters/run", "delete/plan", "delete/run"):
       self.refused(409, "/api/edit/" + path + self.at, {"version": "old"}, "Reload the page and try again.")
 
   def test_marker(self):

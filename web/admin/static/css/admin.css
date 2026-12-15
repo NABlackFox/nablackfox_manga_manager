@@ -72,12 +72,12 @@
 #note:empty { display: none; }
 body.busy { cursor: progress; }
 body.busy main { opacity: .6; pointer-events: none; }
-.chapter-rows li { grid-template-columns: 110px auto auto minmax(0, 1fr); justify-content: start; }
+.chapter-rows li { grid-template-columns: 110px auto 80px auto minmax(0, 1fr); justify-content: start; }
 .chapter-rows label { color: var(--dim); }
 .chapter-rows .field { width: 110px; margin-left: 6px; }
 .chapter-rows .btn { height: 34px; padding: 0 14px; font-size: 13px; }
 .chapter-rows .btn:disabled { visibility: hidden; }
-.chapter-rows .row-state { grid-column: auto; }
+.chapter-rows .row-state { grid-column: 5; }
 
 /* choosing pages to delete */
 .pick-hint { margin: -8px 0 16px; font-size: 13px; }

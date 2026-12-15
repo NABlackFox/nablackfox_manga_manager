@@ -123,10 +123,10 @@ def picture(label, kind="PNG"):
 
 
 def make_manga(author, name, pages, chapters=(), meta=None, ext=".png", width=3):
-  """A manga folder. `chapters` lists the pages that start chapter 1, 2, 3 ..."""
+  """A manga folder. `chapters` lists the pages that start chapter 1, 2, 3 ..., or is {page: marker} like {5: "2-5"}."""
   folder = LIBRARY / author / name
   folder.mkdir(parents=True)
-  starts = {page: number for number, page in enumerate(chapters, start=1)}
+  starts = chapters if isinstance(chapters, dict) else {page: number for number, page in enumerate(chapters, start=1)}
   for page in range(1, pages + 1):
     marker = f"-chapter{starts[page]}" if page in starts else ""
     (folder / f"{page:0{width}d}{marker}{ext}").write_bytes(picture(f"{name}/{page}"))

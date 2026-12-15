@@ -7,7 +7,8 @@ from collections import namedtuple
 
 from core import gallery_meta
 from core.chapters.incoming import Incoming, NoPages, Part, read_incoming
-from core.chapters.merged_folder import chapter_count, renamed_for
+from core.chapters.merged_folder import all_chapters, chapter_count, renamed_for, sub_chapters
+from core.chapters.number import parse_chapter
 from core.chapters.ranges import chapter_pages, chapter_start
 from core.chapters.splice import apply_splice, plan_splice
 from core.files import list_images, recycle
@@ -16,9 +17,10 @@ from core.files import list_images, recycle
 # splice:         what happens to the pages (splice.py)
 # new_folders:    the folders that are put in, incoming: their pages and chapters (incoming.py)
 # first_chapter:  the number of the first new (or replaced) chapter
-# count, added:   chapters before the change, and how many are added
+# count, added:   full chapters before the change, and how many are added
+# subs:           sub chapters after the change
 # renamed_folder: the new folder path, or None when the name stays
-Change = namedtuple("Change", "manga splice new_folders incoming first_chapter count added renamed_folder")
+Change = namedtuple("Change", "manga splice new_folders incoming first_chapter count added subs renamed_folder")
 
 # id_count: gallery ids now in meta.json, recycled: [(folder, error or None)], rename_error: None when it worked
 ChangeResult = namedtuple("ChangeResult", "id_count recycled rename_error")
@@ -37,23 +39,16 @@ class ChangeError(Exception):
 def parse_insert(manga, text):
   """The chapter number where new chapters go. One more than the last chapter means: at the end."""
   count = chapter_count(manga)
-  chapter = _parse(text, count + 1)
+  chapter = parse_chapter(text, range(1, count + 2))
   _insert_page(manga, chapter, count)            # raises when that chapter has no usable marker
   return chapter
 
 
 def parse_replace(manga, text):
-  """The number of the chapter that is replaced."""
-  count = chapter_count(manga)
-  chapter = _parse(text, count)
-  chapter_pages(manga, chapter, count)           # raises when its start or end is not clear
+  """The number of the chapter that is replaced. Can be a sub chapter."""
+  chapter = parse_chapter(text, all_chapters(manga))
+  chapter_pages(manga, chapter, chapter_count(manga))        # raises when its start or end is not clear
   return chapter
-
-
-def _parse(text, highest):
-  if not text.isdigit() or not 1 <= int(text) <= highest:
-    raise ValueError(f"Enter a chapter from 1 to {highest}.")
-  return int(text)
 
 
 def _insert_page(manga, chapter, count):
@@ -79,7 +74,8 @@ def plan_insert(manga, new_folders, chapter):
 def _plan_new_chapters(manga, new_folders, incoming, first_chapter, page):
   count, added = chapter_count(manga), incoming.chapters
   splice = plan_splice(manga, page, page - 1, incoming.pages, added)        # takes no page out
-  return Change(manga, splice, new_folders, incoming, first_chapter, count, added, renamed_for(manga.folder, count + added))
+  return Change(manga, splice, new_folders, incoming, first_chapter, count, added, len(sub_chapters(manga)) + incoming.subs,
+                renamed_for(manga.folder, count + added))
 
 
 def plan_replace(manga, new_folder, chapter):
@@ -92,8 +88,9 @@ def plan_replace(manga, new_folder, chapter):
   start, end = chapter_pages(manga, chapter, count)
   # The new version is one chapter, whatever markers its files carry.
   pages = [(file, chapter if i == 0 else None) for i, file in enumerate(files)]
-  incoming = Incoming(pages, {new_folder.name: Part(len(pages), 1)}, 1)
-  return Change(manga, plan_splice(manga, start, end, pages, 0), [new_folder], incoming, chapter, count, 0, None)
+  incoming = Incoming(pages, {new_folder.name: Part(len(pages), 1, 0)}, 1, 0)
+  return Change(manga, plan_splice(manga, start, end, pages, 0), [new_folder], incoming, chapter, count, 0,
+                len(sub_chapters(manga)), None)
 
 
 def _needs_pages(manga):

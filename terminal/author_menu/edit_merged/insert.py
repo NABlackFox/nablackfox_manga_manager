@@ -1,7 +1,7 @@
 """Edit Merged Chapters > Add Missing Chapter: put folders in the middle, the chapters after them move up."""
 from core.chapters.edit_merged import parse_insert, plan_insert
 from core.chapters.incoming import NoPages
-from core.chapters.merged_folder import chapter_count
+from core.chapters.merged_folder import all_chapters, chapter_count
 from terminal.author_menu.chapter_list import show_chapters
 from terminal.author_menu.edit_merged.parts import (
     apply_and_finish, ask_merged_manga, find_folders, print_folder_name, print_new_chapters, print_shift, print_totals,
@@ -33,7 +33,7 @@ def run_add_missing_chapter(author, library):
 def _ask_number(screen, manga):
   count = chapter_count(manga)
   hint = f"Enter the number the new chapter gets. Chapters from that number move up ({count + 1} = add at the end)."
-  return ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, count, hint, error),
+  return ask_number("  Chapter > ", lambda error: show_chapters(screen, manga, all_chapters(manga), hint, error),
                     lambda text: parse_insert(manga, text))
 
 

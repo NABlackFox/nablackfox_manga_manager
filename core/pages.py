@@ -1,13 +1,15 @@
 """The pages of a manga and how their files are named.
 
-A page is "001.png". The first page of a chapter carries a marker: "007-chapter2.png".
+A page is "001.png". The first page of a chapter carries a marker: "007-chapter2.png", or "009-chapter2-5.png" for sub
+chapter 2.5 (with a dash, so nothing mistakes ".5" for a file ending).
 Every rule about these names is in this file.
 """
 import re
 
+from core.chapters.number import make_number
 from core.files import list_images
 
-PAGE_RE = re.compile(r"^(\d+)(?:-chapter(\d+))?$", re.IGNORECASE)
+PAGE_RE = re.compile(r"^(\d+)(?:-chapter(\d+)(?:-([5-9]))?)?$", re.IGNORECASE)
 MIN_DIGITS = 3                # 001, 002 ... (more digits only for 1000+ pages)
 
 # What the first page can be called, the best name first. It is the cover of the manga.
@@ -19,12 +21,13 @@ def parse_page(file):
   match = PAGE_RE.match(file.stem)
   if not match:
     return None
-  return int(match.group(1)), int(match.group(2)) if match.group(2) else None
+  number, full, tenth = match.groups()
+  return int(number), make_number(full, tenth) if full else None
 
 
 def page_name(number, digits, suffix, chapter=None):
-  """Build a page file name, e.g. 007.png or 007-chapter2.png."""
-  marker = f"-chapter{chapter}" if chapter else ""
+  """Build a page file name, e.g. 007.png, 007-chapter2.png or 007-chapter2-5.png."""
+  marker = f"-chapter{chapter}".replace(".", "-") if chapter else ""
   return f"{number:0{digits}d}{marker}{suffix}"
 
 

@@ -22,8 +22,10 @@ def preview(author_folder, names):
   plan = _plan(author_folder, names)
   parts = plan.incoming.parts
   return {
-      "order": [{"name": f.name, "pages": parts[f.name].pages, "chapters": parts[f.name].chapters} for f in plan.folders],
+      "order": [{"name": f.name, "pages": parts[f.name].pages, "chapters": parts[f.name].chapters, "subs": parts[f.name].subs}
+                for f in plan.folders],
       "chapters": plan.incoming.chapters,
+      "subs": plan.incoming.subs,
       "output_name": plan.output_folder.name,
       "pages": len(plan.incoming.pages),
   }

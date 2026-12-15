@@ -1,6 +1,8 @@
 """Edit page: change the chapters and pages of one manga (same code as the terminal's author menu)."""
+from core.chapters.kind import plan_kind
 from core.chapters.marker import plan_marker
-from core.chapters.merged_folder import chapters_in_name, editable_chapter_count
+from core.chapters.merged_folder import chapters_in_name, editable_chapters
+from core.chapters.renumber import apply_plan
 from core.manga import delete_pages
 from core.pages import MangaPages, parse_page
 from core.renames import rename_all
@@ -23,7 +25,7 @@ def view(request):
       "merged": merged,
       # a folder without "Chapters 1-N" offers one chapter more than it has, so a first marker can be set
       "chapters": [{"chapter": n, "starts": [number for number, _file in manga.markers.get(n, [])]}
-                   for n in range(1, editable_chapter_count(manga) + 1)] if manga.numbered else [],
+                   for n in editable_chapters(manga)] if manga.numbered else [],
       "pages": listed,
       "others": others(folder) if merged else [],       # the folders that can be put into this manga
   }
@@ -37,13 +39,21 @@ def _whole(value, message):
 
 # ---------- chapter markers ----------
 
-def _marker(request, do_it):
-  folder = unchanged_manga(request)
-  chapter = _whole(request.data.get("chapter"), "Choose a chapter.")
-  start = _whole(request.data.get("start"), "Enter a page number.")
-  manga = MangaPages(folder)
-  if not 1 <= chapter <= editable_chapter_count(manga):
+def _chapter(request, manga):
+  """The chapter the page means, 2 or 2.5."""
+  chapter = request.data.get("chapter")
+  if isinstance(chapter, bool) or not isinstance(chapter, (int, float)):
+    raise ActionError("Choose a chapter.")
+  found = next((number for number in editable_chapters(manga) if number == chapter), None)
+  if found is None:
     raise ActionError("That chapter does not exist.")
+  return found
+
+
+def _marker(request, do_it):
+  manga = MangaPages(unchanged_manga(request))
+  chapter = _chapter(request, manga)
+  start = _whole(request.data.get("start"), "Enter a page number.")
   try:
     renames = plan_marker(manga, chapter, start)
   except ValueError as exc:
@@ -55,7 +65,11 @@ def _marker(request, do_it):
       rename_all(renames)
     except OSError as exc:
       raise ActionError(f"Could not rename the pages ({exc}). Everything was rolled back.", 500) from exc
-  return {"renames": [[source.name, target.name] for source, target in renames]}
+  return {"renames": _names(renames)}
+
+
+def _names(renames):
+  return [[source.name, target.name] for source, target in renames]
 
 
 def marker_plan(request):
@@ -64,6 +78,38 @@ def marker_plan(request):
 
 def marker_run(request):
   return _marker(request, do_it=True)
+
+
+# ---------- sub chapters ----------
+
+def _kind(request):
+  """Make a chapter a sub chapter (sub: true) or a full one. See core/chapters/kind.py."""
+  folder, sub = unchanged_manga(request), request.data.get("sub")
+  chapter = _chapter(request, MangaPages(folder))
+  if not isinstance(sub, bool):
+    raise ActionError("Choose full chapter or sub chapter.")
+  try:
+    return plan_kind(folder, chapter, sub)
+  except ValueError as exc:
+    raise ActionError(str(exc), 409) from exc
+
+
+def kind_plan(request):
+  """number: what the chapter is called afterwards, name: the new folder name or None, taken: the name it cannot get."""
+  plan = _kind(request)
+  return {"number": plan.number, "renames": _names(plan.renames),
+          "name": plan.renamed_folder.name if plan.renamed_folder else None, "taken": plan.name_taken}
+
+
+def kind_run(request):
+  plan = _kind(request)
+  try:
+    rename_error = apply_plan(plan)
+  except OSError as exc:
+    raise ActionError(f"Could not rename the pages ({exc}). Everything was rolled back.", 500) from exc
+  renamed = plan.renamed_folder is not None and rename_error is None
+  return {"name": (plan.renamed_folder if renamed else plan.folder).name,
+          "warning": f"The chapters were changed, but the folder could not be renamed ({rename_error})." if rename_error else ""}
 
 
 # ---------- delete pages ----------

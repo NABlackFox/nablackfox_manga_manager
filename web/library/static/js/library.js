@@ -113,7 +113,8 @@
     ui.preview.disabled = true; ui.run.disabled = true; ui.summary.textContent = "Preparing preview…";
     try {
       mergePreview = await postMerge("/api/merge/plan");
-      ui.summary.textContent = mergePreview.pages + " pages, " + mergePreview.chapters + " chapters → " + mergePreview.output_name + ". Source folders will be moved to the recycle bin after verification.";
+      ui.summary.textContent = mergePreview.pages + " pages, " + mergePreview.chapters + " chapters"
+        + (mergePreview.subs ? ", " + mergePreview.subs + (mergePreview.subs === 1 ? " sub chapter" : " sub chapters") : "") + " → " + mergePreview.output_name + ". Source folders will be moved to the recycle bin after verification.";
       ui.run.disabled = false;
     } catch (error) {
       mergePreview = null; ui.summary.textContent = error.message;

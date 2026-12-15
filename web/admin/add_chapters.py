@@ -45,6 +45,10 @@ def _span(word, first, last):
   return f"{word} {first}" if first == last else f"{word}s {first}-{last}"
 
 
+def _with_subs(subs):
+  return f" with {subs} sub chapter{'' if subs == 1 else 's'}" if subs else ""
+
+
 def _lines(change, action):
   """What will happen, one sentence per line (the same facts the terminal shows before its question)."""
   splice, manga, lines = change.splice, change.manga, []
@@ -57,7 +61,7 @@ def _lines(change, action):
       lines.append(f"{folder.name}: no images, adds no chapter")
       continue
     lines.append(f"{_span('Chapter', chapter, chapter + part.chapters - 1)}: {folder.name} "
-                 f"({part.pages} pages, as {_span('page', page, page + part.pages - 1)})")
+                 f"({part.pages} pages{_with_subs(part.subs)}, as {_span('page', page, page + part.pages - 1)})")
     page, chapter = page + part.pages, chapter + part.chapters
   first, last = change.first_chapter, change.count
   if action == "insert" and first <= last:
@@ -73,6 +77,9 @@ def _lines(change, action):
     lines.append(f"{manga.unnumbered} image(s) with names that are not numbers stay as they are")
   total = len(manga.numbered)
   lines.append(f"{total} pages become {total + splice.delta} pages in total")
+  if change.subs:
+    chapters = change.count + change.added
+    lines.append(f"{chapters} chapter{'' if chapters == 1 else 's'} and {change.subs} sub chapter{'' if change.subs == 1 else 's'} in total")
   return lines
 
 

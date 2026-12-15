@@ -2,7 +2,7 @@
 from core.files import list_subfolders
 from core.manga import merge
 from terminal.shared.prompts import ask_several, ask_steps, confirm, pause, show_message
-from terminal.shared.ui import BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW, Screen, counted
+from terminal.shared.ui import BOLD, CYAN, DIM, GREEN, RED, RESET, YELLOW, Screen, chapter_text, counted
 
 
 def run_merge(author, library):
@@ -44,10 +44,11 @@ def _print_preview(preview):
   digits = len(str(len(preview["order"])))
   for number, item in enumerate(preview["order"], start=1):
     print(f"  {YELLOW}{number:>{digits}}.{RESET} {CYAN}{item['name']}{RESET} "
-          f"{DIM}({counted(item['pages'], 'page')}, {counted(item['chapters'], 'chapter')}){RESET}")
+          f"{DIM}({counted(item['pages'], 'page')}, {chapter_text(item['chapters'], item['subs'])}){RESET}")
+  subs = f" and {counted(preview['subs'], 'sub chapter')}" if preview["subs"] else ""
   print(f"\n  {BOLD}Output folder{RESET}\n")
   print(f"  {GREEN}{preview['output_name']}{RESET}\n")
-  print(f"  {preview['pages']} pages and {preview['chapters']} chapter(s) in total. After merging, the {len(preview['order'])} source folder(s)\n"
+  print(f"  {preview['pages']} pages and {preview['chapters']} chapter(s){subs} in total. After merging, the {len(preview['order'])} source folder(s)\n"
         "  are moved to the recycle bin.\n")
 
 

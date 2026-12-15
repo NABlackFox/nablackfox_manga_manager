@@ -47,6 +47,8 @@ ACTIONS = {
     "/api/chapter/mark": (new_chapter.chapter_mark, True),
     "/api/edit/marker/plan": (edit.marker_plan, False),
     "/api/edit/marker/run": (edit.marker_run, True),
+    "/api/edit/kind/plan": (edit.kind_plan, False),
+    "/api/edit/kind/run": (edit.kind_run, True),
     "/api/edit/chapters/plan": (add_chapters.chapters_plan, False),
     "/api/edit/chapters/run": (add_chapters.chapters_run, True),
     "/api/edit/delete/plan": (edit.delete_plan, False),

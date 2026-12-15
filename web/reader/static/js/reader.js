@@ -242,7 +242,7 @@
     else document.documentElement.requestFullscreen().catch(() => {});
   }
 
-  // Start a new chapter on the page being read. The server decides the chapter number and checks it is allowed;
+  // Start a new chapter or sub chapter on the page being read. The server decides the chapter number and checks it is allowed;
   // we ask first (popup), then reload so the chapter list shows the new marker. Mistakes are fixed on the edit page.
   let marking = false;
   async function markChapter() {
@@ -250,21 +250,22 @@
     marking = true;
     const index = current;
     const failed = (text) => MM.tell({ title: "No chapter was added", text: text || "Could not mark a chapter here.", bad: true });
-    const call = (action) => fetch("/api/chapter/" + action + "?" + query, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ index }),
+    const call = (action, sub) => fetch("/api/chapter/" + action + "?" + query, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ index, sub }),
     });
     try {
-      const plan = await call("plan");
-      const body = await plan.json();
+      const [plan, subPlan] = await Promise.all([call("plan", false), call("plan", true)]);
+      const body = await plan.json(), subBody = await subPlan.json();
       if (!plan.ok) { await failed(body.error); return; }
       const head = body.inside ? "This page is in the middle of a chapter. Insert a new chapter here?"
                                : "Start a new chapter here?";
-      const yes = await MM.ask({
-        title: head, list: body.lines, button: "Add chapter",
-        note: "This renames the page files" + (body.name !== manga ? " and the folder" : "") + ". A wrong marker can be fixed on the Edit page.",
-      });
-      if (!yes) return;
-      const done = await call("mark");
+      const choice = (sub, label, result) => result.error ? { value: sub, label, off: result.error } : {
+        value: sub, label: label + ": Chapter " + result.chapter, list: result.lines,
+        note: "This renames the page files" + (result.name !== manga ? " and the folder" : "") + ". A wrong marker can be fixed on the Edit page.",
+      };
+      const sub = await MM.ask({ title: head, button: "Add chapter", choices: [choice(false, "Full chapter", body), choice(true, "Sub chapter", subBody)] });
+      if (sub === null) return;
+      const done = await call("mark", sub);
       const result = await done.json();
       if (!done.ok) { await failed(result.error); return; }
       if (result.warning) await MM.tell({ title: "The folder keeps its old name", text: result.warning, bad: true });

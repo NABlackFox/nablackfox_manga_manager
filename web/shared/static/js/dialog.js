@@ -13,18 +13,38 @@
    button    what the button does: "Delete", "Merge", ... never just "OK"
    danger    something is thrown away: red button, and Enter means Cancel
    input     ask for a text; this is what stands in the box at first
+   choices   [{ value, label, list, note, off }] one of them is chosen, the first one at first. list and note are shown
+             for the chosen one; off: why it cannot be chosen. The answer is the value, or null for Cancel
    bad       (tell) it is about something that went wrong                                        */
 (() => {
   const { el } = MM;
   let count = 0;
 
+  const rows = (list, numbered) => el(numbered ? "ol" : "ul", {}, ...list.map((row) => el("li", {}, row)));
+
+  // The radio buttons of `choices`, with what belongs to the chosen one below them.
+  function chooser(choices) {
+    const details = el("div"), name = "dialog-choice-" + count;
+    const inputs = choices.map((choice, i) => el("input", { type: "radio", name, value: i, checked: i === 0, disabled: !!choice.off, onchange: show }));
+    const chosen = () => choices[inputs.findIndex((input) => input.checked)];
+    function show() {
+      const { list, note } = chosen();
+      details.replaceChildren(...(list && list.length ? [rows(list)] : []), ...(note ? [el("p", { className: "dialog-note" }, note)] : []));
+    }
+    show();
+    const labels = choices.map((choice, i) => el("label", { className: "dialog-choice" }, inputs[i],
+      el("span", {}, choice.label, ...(choice.off ? [el("small", {}, choice.off)] : []))));
+    return { box: el("div", {}, el("div", { className: "dialog-choices" }, ...labels), details), chosen };
+  }
+
   // Resolves to the closed <dialog>. returnValue is "yes" when the button was pressed; Esc, Cancel and a click
   // outside leave it empty.
-  function open({ title, text, list, numbered, note, button, danger, bad }, { cancel, field }) {
+  function open({ title, text, list, numbered, note, button, danger, bad }, { cancel, field, extra }) {
     const heading = el("h2", { id: "dialog-title-" + ++count }, title);
     const body = el("div", { className: "dialog-body" });
     if (text) body.append(el("div", {}, text));
-    if (list && list.length) body.append(el(numbered ? "ol" : "ul", {}, ...list.map((row) => el("li", {}, row))));
+    if (list && list.length) body.append(rows(list, numbered));
+    if (extra) body.append(extra);
     if (field) body.append(field);
     if (note) body.append(el("p", { className: "dialog-note" }, note));
 
@@ -63,8 +83,12 @@
     });
   }
 
-  // true or false. With input: the typed text, or null for Cancel.
+  // true or false. With input: the typed text, with choices: the chosen value. Both give null for Cancel.
   MM.ask = async (options) => {
+    if (options.choices) {
+      const { box, chosen } = chooser(options.choices);
+      return (await open(options, { cancel: true, extra: box })).returnValue === "yes" ? chosen().value : null;
+    }
     const asksText = options.input !== undefined;
     const field = asksText && el("input", { type: "text", className: "dialog-input", value: options.input, required: true, autocomplete: "off" });
     if (field) field.setAttribute("aria-label", options.title);
