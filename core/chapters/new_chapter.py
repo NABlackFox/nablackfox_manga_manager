@@ -1,20 +1,20 @@
 """Start a new chapter or sub chapter on a page (the reader's + Chapter button).
 
-Works on any folder whose pages are numbered, whatever it is called. Page file names change, and the "Chapters 1-N"
-at the end of the folder name is changed or added. A wrong marker is fixed with marker.py or kind.py.
+Works on any folder whose pages are numbered, whatever it is called. The "Chapters 1-N" at the end of the folder name is
+changed or added. A wrong marker is fixed with marker.py or kind.py.
 """
 from collections import namedtuple
 
 from core.chapters.merged_folder import chapters_in_name, name_for, renamed_for
 from core.chapters.number import is_sub, moved
-from core.chapters.renumber import apply_plan, chapters_in_order, number_again, renames_for
+from core.chapters.renumber import apply_plan, chapters_in_order, marks_for, number_again
 from core.pages import MangaPages, parse_page
 
-# folder: the manga folder, chapter: the number of the new chapter
-# renames: [(file, new path)], lines: what will happen, one sentence each
+# manga: MangaPages, chapter: the number of the new chapter
+# marks: {page number: chapter} afterwards, lines: what will happen, one sentence each
 # inside: True when the page is in the middle of existing chapters, so later chapters get another number
 # renamed_folder: the new folder path, or None when the name stays
-NewChapter = namedtuple("NewChapter", "folder chapter renames lines inside renamed_folder")
+NewChapter = namedtuple("NewChapter", "manga chapter marks lines inside renamed_folder")
 
 
 class MarkError(Exception):
@@ -22,7 +22,7 @@ class MarkError(Exception):
 
 
 def plan_new_chapter(folder, index, sub=False):
-  """Work out the renames for "a new chapter starts on picture index + 1". Raises MarkError when it cannot be done.
+  """Work out what happens for "a new chapter starts on picture index + 1". Raises MarkError when it cannot be done.
 
   - no chapter markers yet: the first page becomes Chapter 1 and this page Chapter 2
     (only Chapter 1 when this is the first page itself)
@@ -39,21 +39,21 @@ def plan_new_chapter(folder, index, sub=False):
   if not 0 <= index < len(manga.images):
     raise MarkError("That page does not exist.")
   here = manga.images[index]
-  parsed = parse_page(here)
-  if parsed is None:
+  if parse_page(here) is None:
     raise MarkError("This page is not numbered like 001.png, so it cannot hold a chapter marker.")
-  number, chapter_here = parsed
+  number, chapter_here = parse_page(here)[0], manga.chapter_of(here)
   _only_once(manga, number)
   if chapter_here:
     raise MarkError(f"Chapter {chapter_here} already starts on this page.")
 
   try:
     numbered, lines, inside = (_next_to_others if manga.markers else _first_markers)(manga, here, number, sub)
-  except ValueError as exc:            # too many sub chapters
+    marks = marks_for(numbered)
+  except ValueError as exc:            # too many sub chapters, or two chapters on one page
     raise MarkError(str(exc)) from exc
   renamed_folder, folder_lines = _folder_name(manga, numbered)
   chapter = next(new for file, _old, new in numbered if file == here)
-  return NewChapter(folder, chapter, renames_for(numbered), lines + folder_lines, inside, renamed_folder)
+  return NewChapter(manga, chapter, marks, lines + folder_lines, inside, renamed_folder)
 
 
 def _folder_name(manga, numbered):
@@ -135,8 +135,8 @@ def _moved_lines(numbered, later):
 
 
 def apply_new_chapter(plan):
-  """Rename the pages (all or none), then the folder. Returns the error when only the folder could not be renamed."""
+  """Save the chapters, then rename the folder. Returns the error when only the folder could not be renamed."""
   try:
     return apply_plan(plan)
   except OSError as exc:
-    raise MarkError(f"Could not rename the pages ({exc}). Nothing was changed.") from exc
+    raise MarkError(f"Could not save the chapters ({exc}). Nothing was changed.") from exc

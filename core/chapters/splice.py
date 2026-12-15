@@ -6,19 +6,21 @@ Adding, inserting and replacing chapters are all this same step, see edit_merged
 import shutil
 from collections import namedtuple
 
+from core.chapters.marks import add_mark, save
 from core.chapters.number import moved
-from core.pages import MIN_DIGITS, page_name, parse_page
+from core.pages import MIN_DIGITS, page_name
 from core.renames import undo_on_failure
 
 STAGING_NAME = ".splice_staging"
 
 # start, end: the pages that are taken out (none when end < start)
 # removed:    [(number, file)] the same, as files
-# renames:    [(file, new path)] existing pages that get another number, marker or digit count
+# renames:    [(file, new path)] existing pages that get another number or digit count
 # placements: [(source file, final name)] the new pages
+# marks:      {page number: chapter} after the change
 # delta:      how far the pages after the change move
 # digits:     how many digits the page numbers have now, repad: True when that is more than before
-Splice = namedtuple("Splice", "start end removed renames placements delta digits repad")
+Splice = namedtuple("Splice", "start end removed renames placements marks delta digits repad")
 
 
 def plan_splice(manga, start, end, new_pages, chapter_shift):
@@ -30,22 +32,25 @@ def plan_splice(manga, start, end, new_pages, chapter_shift):
   last = max(manga.last_page + delta, start + len(new_pages) - 1)
   digits = max(MIN_DIGITS, manga.digits, len(str(last)))
 
-  removed, renames = [], []
+  removed, renames, marks = [], [], {}
   for number, file in manga.numbered:
     if start <= number <= end:
       removed.append((number, file))
       continue
-    chapter = parse_page(file)[1]
+    chapter = manga.chapter_of(file)
     if number > end:
       number += delta
       if chapter:
         chapter = moved(chapter, chapter_shift)
-    target = file.with_name(page_name(number, digits, file.suffix, chapter))
+    target = file.with_name(page_name(number, digits, file.suffix))
     if target != file:
       renames.append((file, target))
+    if chapter:
+      add_mark(marks, number, chapter)
 
-  placements = [(file, page_name(start + i, digits, file.suffix, chapter)) for i, (file, chapter) in enumerate(new_pages)]
-  return Splice(start, end, removed, renames, placements, delta, digits, digits > manga.digits)
+  placements = [(file, page_name(start + i, digits, file.suffix)) for i, (file, _chapter) in enumerate(new_pages)]
+  marks.update({start + i: chapter for i, (_file, chapter) in enumerate(new_pages) if chapter})
+  return Splice(start, end, removed, renames, placements, marks, delta, digits, digits > manga.digits)
 
 
 def apply_splice(folder, splice, progress=None):
@@ -78,6 +83,9 @@ def apply_splice(folder, splice, progress=None):
       renames.move_all(splice.renames)
       for _file, name in splice.placements:
         renames.move(staging / name, folder / name)
+
+      # 4. Save where the chapters start now. Before staging goes: an undo needs it.
+      save(folder, splice.marks, renames)
       staging.rmdir()
   except BaseException:
     shutil.rmtree(staging, ignore_errors=True)

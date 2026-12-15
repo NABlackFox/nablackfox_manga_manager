@@ -40,6 +40,9 @@ def _ask_change(screen, manga, chapter, new_folder):
   except NoPages:
     show_message(screen, f"{RED}No image files found in {new_folder.name}.{RESET}")
     return None
+  except ValueError as exc:            # two chapters on one page
+    show_message(screen, str(exc))
+    return None
 
   start, end, digits = change.splice.start, change.splice.end, change.splice.digits
   old_count, new_count = end - start + 1, len(change.incoming.pages)

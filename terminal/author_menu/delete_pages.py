@@ -4,7 +4,7 @@ from collections import namedtuple
 from core.chapters.merged_folder import chapters_in_name
 from core.files import list_subfolders
 from core.manga.delete_pages import STAGING_NAME, delete_and_renumber
-from core.pages import MangaPages, parse_page
+from core.pages import MangaPages
 from terminal.shared.prompts import ask_one, ask_several, ask_steps, confirm, pause, show_message
 from terminal.shared.ui import BOLD, DIM, GREEN, RED, RESET, YELLOW, Screen
 
@@ -30,7 +30,7 @@ def run_delete_pages(author, library):
     deleted, remaining, recycle_error = delete_and_renumber(folder, selected)
   except Exception as exc:
     print(f"\n  {RED}Deletion/renumbering failed: {exc}{RESET}")
-    print("  The operation attempted to restore the original filenames. Check the folder before retrying.\n")
+    print("  The operation attempted to put everything back. Check the folder before retrying.\n")
   else:
     _print_result(folder, selected, deleted, remaining, recycle_error)
   pause()
@@ -51,7 +51,7 @@ def _page_rows(manga):
   rows = []
   for number, files in sorted(manga.pages.items()):
     name = f"Page {number}: {', '.join(file.name for file in files)}"
-    marker = next((parse_page(file)[1] for file in files if parse_page(file)[1]), None)
+    marker = next((manga.chapter_of(file) for file in files if manga.chapter_of(file)), None)
     if marker:
       name += f"  [chapter {marker} marker]"
     rows.append(PageRow(number, name))

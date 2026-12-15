@@ -86,7 +86,7 @@ def plan_replace(manga, new_folder, chapter):
   _needs_pages(manga)
   count = chapter_count(manga)
   start, end = chapter_pages(manga, chapter, count)
-  # The new version is one chapter, whatever markers its files carry.
+  # The new version is one chapter, whatever markers it has.
   pages = [(file, chapter if i == 0 else None) for i, file in enumerate(files)]
   incoming = Incoming(pages, {new_folder.name: Part(len(pages), 1, 0)}, 1, 0)
   return Change(manga, plan_splice(manga, start, end, pages, 0), [new_folder], incoming, chapter, count, 0,

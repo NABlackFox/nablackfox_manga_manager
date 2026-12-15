@@ -24,6 +24,9 @@
   }
 
   // ---------- chapters ----------
+  // An old manga has its chapters in the file names. The first change moves them into meta.json.
+  const oldNames = (n) => n ? "The chapters move into meta.json: " + n + (n === 1 ? " file name loses" : " file names lose") + " the old -chapter ending." : "";
+
   const isFull = (chapter) => Number.isInteger(chapter);             // 2 is a full chapter, 2.5 a sub chapter of it
 
   function chapterRow({ chapter, starts }) {
@@ -32,8 +35,7 @@
     const button = el("button", { type: "button", className: "btn ghost" }, starts.length ? "Move" : "Set");
     const move = () => change("marker", { chapter, start: Number(input.value) },
       (plan) => ({
-        title: "Start chapter " + chapter + " at page " + Number(input.value) + "?", text: "These files are renamed:",
-        list: plan.renames.map(([from, to]) => from + "  →  " + to), button: starts.length ? "Move" : "Set",
+        title: "Start chapter " + chapter + " at page " + Number(input.value) + "?", list: plan.lines, note: oldNames(plan.old_names), button: starts.length ? "Move" : "Set",
       }));
     input.oninput = () => { button.disabled = !input.value || (starts.length === 1 && Number(input.value) === starts[0]); };
     input.onkeydown = (e) => { if (e.key === "Enter" && !button.disabled) move(); };
@@ -51,9 +53,9 @@
     return el("button", { type: "button", className: "btn ghost", onclick: () => change("kind", { chapter, sub },
       (plan) => ({
         title: "Make chapter " + chapter + " a " + word + "?", button: "Make " + word,
-        text: "It becomes chapter " + plan.number + (plan.renames.length > 1 ? ", and the chapters after it get new numbers." : ".") + " These files are renamed:",
-        list: plan.renames.map(([from, to]) => from + "  →  " + to),
-        note: plan.name ? "New folder name: " + plan.name : plan.taken ? 'The folder keeps its name, because "' + plan.taken + '" already exists.' : "",
+        text: "It becomes chapter " + plan.number + (plan.lines.length > 1 ? ", and other chapters get new numbers." : "."), list: plan.lines,
+        note: [plan.name ? "New folder name: " + plan.name + "." : plan.taken ? 'The folder keeps its name, because "' + plan.taken + '" already exists.' : "",
+          oldNames(plan.old_names)].filter(Boolean).join(" "),
       }), reopen) }, "Make " + word);
   }
 

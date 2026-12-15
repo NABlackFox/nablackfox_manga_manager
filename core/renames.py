@@ -9,7 +9,7 @@ class Renames:
   """Remembers every rename that was done, so they can be undone."""
 
   def __init__(self):
-    self._done = []
+    self._done, self._others = [], []
 
   def move(self, source, target):
     """Rename one file. Never replaces another file."""
@@ -32,10 +32,19 @@ class Renames:
     for temp, target in waiting:
       self.move(temp, target)
 
+  def on_undo(self, function):
+    """Call this too when everything is undone. For a change that is not a rename."""
+    self._others.append(function)
+
   def undo(self):
     for source, target in reversed(self._done):
       try:
         target.rename(source)
+      except OSError:
+        pass
+    for function in self._others:
+      try:
+        function()
       except OSError:
         pass
 
@@ -49,9 +58,3 @@ def undo_on_failure():
   except BaseException:
     renames.undo()
     raise
-
-
-def rename_all(renames):
-  """Rename [(file, new path)], or nothing at all when one of them fails."""
-  with undo_on_failure() as log:
-    log.move_all(renames)

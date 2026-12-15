@@ -1,7 +1,7 @@
 """Give the chapters of a manga new numbers after one was added or changed. Used by new_chapter.py and kind.py."""
+from core.chapters.marks import add_mark, apply_marks
 from core.chapters.number import is_sub, sub_number
-from core.pages import parse_page, with_marker
-from core.renames import rename_all
+from core.pages import parse_page
 
 
 def chapters_in_order(manga):
@@ -45,20 +45,23 @@ def number_again(entries):
   return numbered
 
 
-def renames_for(numbered):
-  """The page renames [(file, new path)] for the result of number_again."""
-  return [(file, with_marker(file, new)) for file, _old, new in numbered if parse_page(file)[1] != new]
+def marks_for(numbered):
+  """The marks {page number: chapter} for the result of number_again."""
+  marks = {}
+  for file, _old, new in numbered:
+    add_mark(marks, parse_page(file)[0], new)
+  return marks
 
 
 def apply_plan(plan):
-  """Rename the pages (all or none), then the folder. plan: has folder, renames and renamed_folder.
+  """Save the chapters, then rename the folder. plan: has manga, marks and renamed_folder.
 
   Raises OSError when nothing was changed. Returns the error when only the folder could not be renamed.
   """
-  rename_all(plan.renames)
+  apply_marks(plan.manga, plan.marks)
   if plan.renamed_folder is not None:
     try:
-      plan.folder.rename(plan.renamed_folder)
+      plan.manga.folder.rename(plan.renamed_folder)
     except OSError as exc:
       return exc
   return None

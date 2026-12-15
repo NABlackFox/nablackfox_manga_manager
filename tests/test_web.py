@@ -5,8 +5,8 @@ import os
 from unittest import mock
 
 from tests.support import (
-    DOWNLOADS, LIBRARY, TRASH, WebTest, content, make_manga, make_zip, manga, meta_of, names, picture, rename_fails_at,
-    snapshot, trash_refuses,
+    DOWNLOADS, LIBRARY, TRASH, WebTest, chapters, content, make_manga, make_zip, manga, meta_of, names, picture, rename_fails_at,
+    saving_fails, snapshot, trash_refuses,
 )
 
 ALPHA = LIBRARY / "Alpha"
@@ -142,6 +142,7 @@ class NewChapterTest(WebTest):
     plan = self.ok("/api/chapter/plan" + path, {"index": index})
     self.assertEqual(before, snapshot())
     self.assertEqual(plan, self.ok("/api/chapter/mark" + path, {"index": index}))
+    del plan["old_names"]
     return plan
 
   def test_first_markers(self):
@@ -149,7 +150,7 @@ class NewChapterTest(WebTest):
     self.assertEqual({"lines": ["Page 1 becomes Chapter 1", "Page 3 becomes Chapter 2", 'The folder becomes "A Chapters 1-2"'],
                       "chapter": 2, "inside": False, "name": "A Chapters 1-2", "warning": ""}, self.plan_and_mark("A", 2))
     self.assertEqual(["A Chapters 1-2"], names(ALPHA))
-    self.assertEqual(["001-chapter1.png", "002.png", "003-chapter2.png"], names(ALPHA / "A Chapters 1-2"))
+    self.assertEqual({1: 1, 3: 2}, chapters(ALPHA / "A Chapters 1-2"))
     make_manga("Alpha", "B", 2)
     self.assertEqual({"chapter": 1, "lines": ["Page 1 becomes Chapter 1"], "inside": False, "name": "B", "warning": ""}, self.plan_and_mark("B", 0))
     self.assertEqual("B Chapters 1-2", self.plan_and_mark("B", 1)["name"])          # one chapter was marked already
@@ -159,8 +160,7 @@ class NewChapterTest(WebTest):
     self.assertEqual({"lines": ["Page 2 is inside Chapter 1; the new chapter goes right after it", "Page 2 becomes Chapter 2",
                                 "Chapters 2-3 become Chapters 3-4", 'The folder becomes "Book Chapters 1-4"'],
                       "chapter": 2, "inside": True, "name": "Book Chapters 1-4", "warning": ""}, self.plan_and_mark(BOOK, 1))
-    self.assertEqual(["001-chapter1.png", "002-chapter2.png", "003-chapter3.png", "004.png", "005-chapter4.png", "006.png"],
-                     names(ALPHA / "Book Chapters 1-4"))
+    self.assertEqual({1: 1, 2: 2, 3: 3, 5: 4}, chapters(ALPHA / "Book Chapters 1-4"))
     self.assertEqual(["Page 6 becomes Chapter 5", 'The folder becomes "Book Chapters 1-5"'], self.plan_and_mark("Book Chapters 1-4", 5)["lines"])
     self.assertEqual(["Book Chapters 1-5"], names(ALPHA))
 
@@ -176,7 +176,7 @@ class NewChapterTest(WebTest):
     make_manga("Alpha", "A Chapters 1-2", 1)
     answer = self.plan_and_mark("A", 1)
     self.assertEqual(('The folder keeps its name, because "A Chapters 1-2" already exists', "A"), (answer["lines"][-1], answer["name"]))
-    self.assertEqual(["001-chapter1.png", "002-chapter2.png"], names(ALPHA / "A"))
+    self.assertEqual({1: 1, 2: 2}, chapters(ALPHA / "A"))
     self.assertEqual(["001.png"], names(ALPHA / "A Chapters 1-2"))
 
   def test_folder_rename_fails(self):
@@ -184,7 +184,7 @@ class NewChapterTest(WebTest):
     with rename_fails_at("A Chapters 1-2"):
       answer = self.ok("/api/chapter/mark" + manga("Alpha", "A"), {"index": 1})
     self.assertEqual(("A", "The chapter was added, but the folder could not be renamed (the file is in use)."), (answer["name"], answer["warning"]))
-    self.assertEqual(["001-chapter1.png", "002-chapter2.png"], names(ALPHA / "A"))
+    self.assertEqual({1: 1, 2: 2}, chapters(ALPHA / "A"))
 
   def test_refused(self):
     folder = make_manga("Alpha", "A", 4, (2,))
@@ -196,8 +196,8 @@ class NewChapterTest(WebTest):
                         (3, "exists more than once"), (5, "is not numbered")):
       self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": index}, says)
     self.refused(400, "/api/chapter/plan" + manga("Alpha", "A"), {}, "Bad request.")
-    with rename_fails_at("003-chapter2.png"):
-      self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": 2}, "Could not rename the pages (the file is in use). Nothing was changed.")
+    with rename_fails_at("002.png"):
+      self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": 2}, "Could not save the chapters (the file is in use). Nothing was changed.")
     self.assertEqual(before, snapshot())
 
 
@@ -233,16 +233,16 @@ class EditTest(WebTest):
       self.refused(409, "/api/edit/" + path + self.at, {"version": "old"}, "Reload the page and try again.")
 
   def test_marker(self):
-    renames = {"renames": [["003-chapter2.png", "003.png"], ["004.png", "004-chapter2.png"]]}
-    self.assertEqual(renames, self.send("marker/plan", chapter=2, start=4))
-    self.assertEqual(renames, self.send("marker/run", chapter=2, start=4))
-    self.assertIn("004-chapter2.png", names(self.book))
+    change = {"lines": ["Chapter 2: page 3 → page 4"], "old_names": 3}
+    self.assertEqual(change, self.send("marker/plan", chapter=2, start=4))
+    self.assertEqual(change, self.send("marker/run", chapter=2, start=4))
+    self.assertEqual({1: 1, 4: 2, 5: 3}, chapters(self.book))
     for data, status, says in (({}, 400, "Choose a chapter."), ({"chapter": 1}, 400, "Enter a page number."), ({"chapter": 9, "start": 1}, 400, "does not exist"),
                                ({"chapter": 2, "start": 4}, 409, "already starts"), ({"chapter": 2, "start": 99}, 409, "does not exist"),
                                ({"chapter": True, "start": 1}, 400, "Choose a chapter.")):
       self.refuse(status, says, "marker/run", **data)
-    with rename_fails_at("003-chapter2.png"):
-      self.refuse(500, "Could not rename the pages (the file is in use). Everything was rolled back.", "marker/run", chapter=2, start=3)
+    with saving_fails():
+      self.refuse(500, "Could not save the chapters (the disk is full). Everything was rolled back.", "marker/run", chapter=2, start=3)
 
   def test_add(self):
     data = {"action": "add", "names": ["New", "Other Chapters 1-2"]}
@@ -262,7 +262,8 @@ class EditTest(WebTest):
     with rename_fails_at("Book Chapters 1-4"):
       self.assertEqual({"name": BOOK, "warning": "New could not be moved to the recycle bin (the recycle bin is full). "
                         "The manga folder could not be renamed (the file is in use)."}, self.send("chapters/run", **data))
-    self.assertEqual("New/1", content(self.book)["003-chapter2.png"])
+    self.assertEqual("New/1", content(self.book)["003.png"])
+    self.assertEqual({1: 1, 3: 2, 6: 3, 8: 4}, chapters(self.book))
 
   def test_replace(self):
     data = {"action": "replace", "names": ["New"], "chapter": 2}
@@ -292,10 +293,11 @@ class EditTest(WebTest):
     for status, says, numbers in ((400, "Select at least one page.", []), (400, "Invalid page number.", ["1"]), (409, "There is no page 9", [9]),
                                   (400, "These are all the pages.", [1, 2, 3, 4, 5, 6])):
       self.refuse(status, says, "delete/run", numbers=numbers)
-    with rename_fails_at("003-chapter3.png"):
-      self.refuse(500, "Deleting failed: the file is in use. The old file names were put back", "delete/run", numbers=[3, 4, 5])
+    with rename_fails_at("003.png"):
+      self.refuse(500, "Deleting failed: the file is in use. Everything was put back", "delete/run", numbers=[3, 4, 5])
     self.assertEqual({"deleted": 3, "remaining": 3, "warning": ""}, self.send("delete/run", numbers=[3, 4, 5]))
-    self.assertEqual({"001-chapter1.png": BOOK + "/1", "002.png": BOOK + "/2", "003-chapter3.png": BOOK + "/6"}, content(self.book))
+    self.assertEqual({"001.png": BOOK + "/1", "002.png": BOOK + "/2", "003.png": BOOK + "/6"}, content(self.book))
+    self.assertEqual({1: 1, 3: 3}, chapters(self.book))
     trash_refuses.add(".delete_pages_staging")
     self.assertIn("hidden folder .delete_pages_staging", self.send("delete/run", numbers=[1])["warning"])
 

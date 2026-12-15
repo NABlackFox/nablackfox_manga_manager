@@ -1,14 +1,15 @@
 """Delete pages from a manga, number the rest from 1 again, and keep the chapter markers right."""
+from core.chapters.marks import save
 from core.chapters.number import is_sub, sub_number
 from core.files import recycle
-from core.pages import MIN_DIGITS, MangaPages, page_name, parse_page
+from core.pages import MIN_DIGITS, MangaPages, page_name
 from core.renames import undo_on_failure
 
 STAGING_NAME = ".delete_pages_staging"     # holds the deleted pages until they are in the recycle bin
 
 
 def delete_and_renumber(folder, selected):
-  """Delete the pages with these numbers. If anything fails, every file gets its old name back.
+  """Delete the pages with these numbers. If anything fails, everything is put back as it was.
 
   Returns (deleted files, pages left, error or None). With an error the deleted pages could not be recycled and are
   still in the hidden folder STAGING_NAME.
@@ -21,14 +22,15 @@ def delete_and_renumber(folder, selected):
 
   deleted, kept = _split(manga, selected)
   digits = max(MIN_DIGITS, len(str(manga.last_page)))
-  renames = [(file, file.with_name(page_name(number, digits, file.suffix, chapter)))
-             for number, (file, chapter) in enumerate(kept, start=1)]
+  renames = [(file, file.with_name(page_name(number, digits, file.suffix))) for number, (file, _chapter) in enumerate(kept, start=1)]
+  marks = {number: chapter for number, (_file, chapter) in enumerate(kept, start=1) if chapter}
   try:
     with undo_on_failure() as log:
       staging.mkdir()
       for file in deleted:
         log.move(file, staging / file.name)
       log.move_all(renames)
+      save(folder, marks, log)
   except BaseException:
     try:
       staging.rmdir()          # only works when it is empty: a page that could not be put back is never lost
@@ -42,7 +44,7 @@ def emptied_chapters(manga, selected):
   """The chapters that would lose every page. Their marker disappears too."""
   left, chapter = {}, None
   for number in sorted(manga.pages):
-    chapter = parse_page(manga.pages[number][0])[1] or chapter
+    chapter = manga.chapter_of(manga.pages[number][0]) or chapter
     if chapter:
       left[chapter] = left.get(chapter, 0) + (number not in selected)
   return [chapter for chapter, pages in left.items() if not pages]
@@ -71,7 +73,7 @@ def _split(manga, selected):
   subs = {}                    # {full chapter: how many of its sub chapters are kept}
   for number in sorted(manga.pages):
     file = manga.pages[number][0]
-    marker = parse_page(file)[1]
+    marker = manga.chapter_of(file)
     if marker is not None:
       chapter = marker
     if number in selected:

@@ -122,14 +122,20 @@ def picture(label, kind="PNG"):
   return data.getvalue()
 
 
-def make_manga(author, name, pages, chapters=(), meta=None, ext=".png", width=3):
-  """A manga folder. `chapters` lists the pages that start chapter 1, 2, 3 ..., or is {page: marker} like {5: "2-5"}."""
+def make_manga(author, name, pages, chapters=(), meta=None, ext=".png", width=3, saved=False):
+  """A manga folder. `chapters` lists the pages that start chapter 1, 2, 3 ..., or is {page: marker} like {5: "2-5"}.
+
+  An old manga has them in the file names. saved=True makes a new one, with the chapters in its meta.json.
+  """
   folder = LIBRARY / author / name
   folder.mkdir(parents=True)
   starts = chapters if isinstance(chapters, dict) else {page: number for number, page in enumerate(chapters, start=1)}
   for page in range(1, pages + 1):
-    marker = f"-chapter{starts[page]}" if page in starts else ""
+    marker = f"-chapter{starts[page]}" if page in starts and not saved else ""
     (folder / f"{page:0{width}d}{marker}{ext}").write_bytes(picture(f"{name}/{page}"))
+  if saved:
+    numbers = [{"chapter": json.loads(str(chapter).replace("-", ".")), "page": page} for page, chapter in starts.items()]
+    meta = {**(meta or {}), "manga_manager": {"chapters": numbers}}
   if meta:
     (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
   return folder
@@ -164,6 +170,13 @@ def meta_of(folder):
   return json.loads((Path(folder) / "meta.json").read_text(encoding="utf-8"))
 
 
+def chapters(folder):
+  """{page: chapter} as it is saved in the meta.json. Also checks that no file name has an old marker any more."""
+  old = [name for name in names(folder) if "-chapter" in name]
+  assert not old, f"Old markers are left: {old}"
+  return {entry["page"]: entry["chapter"] for entry in meta_of(folder)["manga_manager"]["chapters"]}
+
+
 def snapshot():
   """Every file of the library, the downloads and the recycle bin with its content."""
   return {
@@ -187,6 +200,11 @@ def rename_fails_at(name):
     yield
   if not failed:
     raise AssertionError(f"Nothing was renamed to {name}")
+
+
+def saving_fails():
+  """No meta.json can be saved, like on a full disk."""
+  return mock.patch("os.replace", side_effect=OSError("the disk is full"))
 
 
 # ---------- test cases ----------

@@ -6,12 +6,13 @@ from collections import namedtuple
 
 from core.chapters.merged_folder import chapter_count, chapters_in_name, name_for, renamed_for
 from core.chapters.number import is_sub
-from core.chapters.renumber import chapters_in_order, number_again, renames_for
+from core.chapters.renumber import chapters_in_order, marks_for, number_again
 from core.pages import MangaPages
 
-# number: what the chapter is called afterwards, renames: [(file, new path)]
+# manga: MangaPages, number: what the chapter is called afterwards, marks: {page number: chapter} afterwards
+# moved: [(old number, new number)] of every chapter that gets another one
 # renamed_folder: the new folder path, or None when the name stays. name_taken: the name it should get but cannot, or ""
-KindChange = namedtuple("KindChange", "folder number renames renamed_folder name_taken")
+KindChange = namedtuple("KindChange", "manga number marks moved renamed_folder name_taken")
 
 
 def plan_kind(folder, chapter, sub):
@@ -30,7 +31,8 @@ def plan_kind(folder, chapter, sub):
   # One full chapter less, also when the name counts chapters that have no marker.
   full_chapters = chapter_count(manga) - 1 if sub else max(chapters_in_name(folder) or 0, *(int(new) for _file, _old, new in numbered))
   renamed_folder, name_taken = _folder_name(folder, full_chapters)
-  return KindChange(folder, numbered[place][2], renames_for(numbered), renamed_folder, name_taken)
+  moved = [(old, new) for _file, old, new in numbered if old != new]
+  return KindChange(manga, numbered[place][2], marks_for(numbered), moved, renamed_folder, name_taken)
 
 
 def _check_can_be_sub(order, place):

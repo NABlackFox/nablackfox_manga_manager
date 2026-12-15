@@ -2,10 +2,10 @@
 import threading
 
 from core.files import list_images, list_subfolders
-from core.pages import parse_page
+from core.pages import MangaPages
 from core.zips.unzip import find_new_zips
 from web.library import meta as gallery_meta
-from web.shared.requests import find_author, find_manga, version_of
+from web.shared.requests import find_author, find_manga, state_of, version_of
 
 try:
   from PIL import Image
@@ -63,19 +63,17 @@ def author_picture(folder):
 
 
 def scan_pages(folder):
-  """Every image in reading order with its chapter marker and size. Remembered until the folder changes."""
-  images = list_images(folder)
-  state = tuple((file.name, file.stat().st_mtime_ns) for file in images)
+  """Every image in reading order with the chapter that starts there and its size. Remembered until the folder changes."""
+  state = state_of(folder)
   with _scan_lock:
     cached = _scan_cache.get(folder)
     if cached and cached[0] == state:
       return cached[1]
 
-  pages = []
-  for file in images:
-    parsed = parse_page(file)
+  found, pages = MangaPages(folder), []
+  for file in found.images:
     width, height = _size(file)
-    pages.append({"file": file, "chapter": parsed[1] if parsed else None, "w": width, "h": height})
+    pages.append({"file": file, "chapter": found.chapter_of(file), "w": width, "h": height})
 
   with _scan_lock:
     _scan_cache[folder] = (state, pages)

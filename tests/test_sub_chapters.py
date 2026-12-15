@@ -1,14 +1,14 @@
 """Sub chapters (2.5, 2.6 ...): making them, and everything else that has to leave them right."""
 from tests.support import (
-    ENTER, ESC, LIBRARY, TerminalTest, WebTest, content, make_manga, manga, names, picture, rename_fails_at, snapshot,
+    ENTER, ESC, LIBRARY, TerminalTest, WebTest, chapters, content, make_manga, manga, names, picture, rename_fails_at, snapshot,
 )
 
 ALPHA = LIBRARY / "Alpha"
 
 
 def markers(name):
-  """The chapter markers of a manga in page order, like "1 2 2-5 3"."""
-  return " ".join(file.split("-chapter")[1].split(".")[0] for file in names(ALPHA / name) if "-chapter" in file)
+  """The chapters of a manga in page order, like "1 2 2.5 3"."""
+  return " ".join(str(chapter) for _page, chapter in sorted(chapters(ALPHA / name).items()))
 
 
 class SubWebTest(WebTest):
@@ -34,6 +34,7 @@ class SubWebTest(WebTest):
     data = {"index": page - 1, "sub": sub}
     plan = self.ok("/api/chapter/plan" + manga("Alpha", name), data)
     self.assertEqual(plan, self.ok("/api/chapter/mark" + manga("Alpha", name), data))
+    del plan["old_names"]
     return plan
 
 
@@ -42,21 +43,22 @@ class KindTest(SubWebTest):
     book = make_manga("Alpha", "Book Chapters 1-5", 10, (1, 3, 5, 7, 9))
     pages = list(content(book).values())
     self.assertEqual((2.5, "Book Chapters 1-4"), self.kind("Book Chapters 1-5", 3, True))
-    self.assertEqual("1 2 2-5 3 4", markers("Book Chapters 1-4"))
+    self.assertEqual("1 2 2.5 3 4", markers("Book Chapters 1-4"))
     self.assertEqual((2.6, "Book Chapters 1-3"), self.kind("Book Chapters 1-4", 3, True))
-    self.assertEqual("1 2 2-5 2-6 3", markers("Book Chapters 1-3"))
+    self.assertEqual("1 2 2.5 2.6 3", markers("Book Chapters 1-3"))
     self.assertEqual((3, "Book Chapters 1-4"), self.kind("Book Chapters 1-3", 2.5, False))
-    self.assertEqual("1 2 3 3-5 4", markers("Book Chapters 1-4"))
+    self.assertEqual("1 2 3 3.5 4", markers("Book Chapters 1-4"))
     self.assertEqual((4, "Book Chapters 1-5"), self.kind("Book Chapters 1-4", 3.5, False))
     self.assertEqual("1 2 3 4 5", markers("Book Chapters 1-5"))
     self.assertEqual(pages, list(content(ALPHA / "Book Chapters 1-5").values()))
 
   def test_later_subs_move_along(self):
     make_manga("Alpha", "Book Chapters 1-4", 7, {1: "1", 2: "2", 3: "3", 4: "4", 5: "4-5", 6: "4-6"})
-    self.assertEqual([["003-chapter3.png", "003-chapter2-5.png"], ["004-chapter4.png", "004-chapter3.png"], ["005-chapter4-5.png", "005-chapter3-5.png"],
-                      ["006-chapter4-6.png", "006-chapter3-6.png"]], self.edit("kind/plan", "Book Chapters 1-4", chapter=3, sub=True)["renames"])
+    plan = self.edit("kind/plan", "Book Chapters 1-4", chapter=3, sub=True)
+    self.assertEqual((["Chapter 3 becomes Chapter 2.5", "Chapter 4 becomes Chapter 3", "Chapter 4.5 becomes Chapter 3.5", "Chapter 4.6 becomes Chapter 3.6"], 6),
+                     (plan["lines"], plan["old_names"]))
     self.kind("Book Chapters 1-4", 3, True)
-    self.assertEqual("1 2 2-5 3 3-5 3-6", markers("Book Chapters 1-3"))
+    self.assertEqual("1 2 2.5 3 3.5 3.6", markers("Book Chapters 1-3"))
 
   def test_one_full_chapter_left(self):
     make_manga("Alpha", "Book Chapters 1-2", 2, (1, 2))
@@ -85,7 +87,7 @@ class KindTest(SubWebTest):
     self.refuse("Chapter 2 has no marker.", "kind/run", "Book Chapters 1-3", chapter=3, sub=True)
     make_manga("Alpha", "Gap Chapters 1-3", 4, {1: "1", 2: "2-5", 3: "2-6", 4: "3"})
     self.assertEqual((2, "Gap Chapters 1-3"), self.kind("Gap Chapters 1-3", 2.5, False))      # it takes the free place
-    self.assertEqual("1 2 2-5 3", markers("Gap Chapters 1-3"))
+    self.assertEqual("1 2 2.5 3", markers("Gap Chapters 1-3"))
 
   def test_wrong_order(self):
     make_manga("Alpha", "Book Chapters 1-3", 3, {1: "2", 2: "1", 3: "3"})
@@ -93,13 +95,13 @@ class KindTest(SubWebTest):
 
   def test_rename_fails_and_name_taken(self):
     make_manga("Alpha", "Book Chapters 1-3", 3, (1, 2, 3))
-    with rename_fails_at("003-chapter2.png"):
-      self.refuse("Could not rename the pages", "kind/run", "Book Chapters 1-3", 500, chapter=2, sub=True)
+    with rename_fails_at("003.png"):
+      self.refuse("Could not save the chapters", "kind/run", "Book Chapters 1-3", 500, chapter=2, sub=True)
     with rename_fails_at("Book Chapters 1-2"):
       result = self.edit("kind/run", "Book Chapters 1-3", chapter=3, sub=True)
     self.assertEqual(("Book Chapters 1-3", "The chapters were changed, but the folder could not be renamed (the file is in use)."),
                      (result["name"], result["warning"]))
-    self.assertEqual("1 2 2-5", markers("Book Chapters 1-3"))
+    self.assertEqual("1 2 2.5", markers("Book Chapters 1-3"))
     make_manga("Alpha", "Two Chapters 1-2", 2, (1, 2))
     (ALPHA / "Two Chapters 1-1").mkdir()
     plan = self.edit("kind/plan", "Two Chapters 1-2", chapter=2, sub=True)
@@ -118,19 +120,19 @@ class MarkTest(SubWebTest):
     self.assertEqual(["Page 5 becomes Chapter 2.5", "Chapter 2.5 becomes Chapter 2.6", "Chapter 2.6 becomes Chapter 2.7"],
                      self.mark("Book Chapters 1-3", 5)["lines"])
     self.assertEqual(3.5, self.mark("Book Chapters 1-3", 12)["chapter"])
-    self.assertEqual("1 2 2-5 2-6 2-7 3 3-5", markers("Book Chapters 1-3"))
+    self.assertEqual("1 2 2.5 2.6 2.7 3 3.5", markers("Book Chapters 1-3"))
     self.assertEqual({"chapter": 3, "lines": ["Page 6 is inside Chapter 2.5; the new chapter goes right after it", "Page 6 becomes Chapter 3",
                                               "Chapter 3 becomes Chapter 4", "Chapter 2.6 becomes Chapter 3.5", "Chapter 2.7 becomes Chapter 3.6",
                                               'The folder becomes "Book Chapters 1-4"'],
                       "inside": True, "name": "Book Chapters 1-4", "warning": ""}, self.mark("Book Chapters 1-3", 6, sub=False))
-    self.assertEqual("1 2 2-5 3 3-5 3-6 4 4-5", markers("Book Chapters 1-4"))
+    self.assertEqual("1 2 2.5 3 3.5 3.6 4 4.5", markers("Book Chapters 1-4"))
 
   def test_first_markers(self):
     make_manga("Alpha", "Plain", 3)
     self.refused(409, "/api/chapter/plan" + manga("Alpha", "Plain"), {"index": 0, "sub": True}, "A sub chapter needs a full chapter before it.")
     self.assertEqual({"chapter": 1.5, "lines": ["Page 1 becomes Chapter 1", "Page 3 becomes Chapter 1.5"], "inside": False, "name": "Plain", "warning": ""},
                      self.mark("Plain", 3))
-    self.assertEqual("1 1-5", markers("Plain"))
+    self.assertEqual("1 1.5", markers("Plain"))
 
   def test_no_more_than_five(self):
     make_manga("Alpha", "Book", 8, (1,))
@@ -155,8 +157,7 @@ class OtherFunctionsTest(SubWebTest):
     self.assertEqual([1, None, 2, None, 2.5, 2.6, 3, None], [page["chapter"] for page in self.ok("/api/manga" + manga("Alpha", self.NAME))["pages"]])
 
   def test_move_start(self):
-    self.assertEqual([["005-chapter2-5.png", "005.png"], ["004.png", "004-chapter2-5.png"]],
-                     self.edit("marker/run", self.NAME, chapter=2.5, start=4)["renames"])
+    self.assertEqual({"lines": ["Chapter 2.5: page 5 → page 4"], "old_names": 5}, self.edit("marker/run", self.NAME, chapter=2.5, start=4))
     self.refuse("Chapter 2.6 starts at page 6, so chapter 2.5 must start before it.", "marker/run", self.NAME, chapter=2.5, start=6)
     self.refuse("Chapter 2 starts at page 3, so chapter 2.5 must start after it.", "marker/run", self.NAME, chapter=2.5, start=3)
 
@@ -164,31 +165,32 @@ class OtherFunctionsTest(SubWebTest):
     plan = self.ok("/api/merge/plan?a=Alpha", {"names": ["New", self.NAME]})
     self.assertEqual((4, 2, "New Chapters 1-4"), (plan["chapters"], plan["subs"], plan["output_name"]))
     self.ok("/api/merge/run?a=Alpha", {"names": ["New", self.NAME]})
-    self.assertEqual("1 2 3 3-5 3-6 4", markers("New Chapters 1-4"))
+    self.assertEqual("1 2 3 3.5 3.6 4", markers("New Chapters 1-4"))
 
   def test_add_and_insert(self):
     make_manga("Alpha", "Extra Chapters 1-1", 2, {1: "1", 2: "1-5"})
     self.assertEqual(["Chapter 4: Extra Chapters 1-1 (2 pages with 1 sub chapter, as pages 9-10)", "8 pages become 10 pages in total",
                       "4 chapters and 3 sub chapters in total"], self.edit("chapters/plan", self.NAME, action="add", names=["Extra Chapters 1-1"])["lines"])
     self.edit("chapters/run", self.NAME, action="insert", names=["Extra Chapters 1-1"], chapter="2")
-    self.assertEqual("1 2 2-5 3 3-5 3-6 4", markers("Book Chapters 1-4"))
+    self.assertEqual("1 2 2.5 3 3.5 3.6 4", markers("Book Chapters 1-4"))
     self.edit("chapters/run", "Book Chapters 1-4", action="insert", names=["New"], chapter="4")
-    self.assertEqual("1 2 2-5 3 3-5 3-6 4 5", markers("Book Chapters 1-5"))      # in front of 4, behind 3.6
-    self.assertEqual("New/1", content(ALPHA / "Book Chapters 1-5")["009-chapter4.png"])
+    self.assertEqual("1 2 2.5 3 3.5 3.6 4 5", markers("Book Chapters 1-5"))      # in front of 4, behind 3.6
+    self.assertEqual("New/1", content(ALPHA / "Book Chapters 1-5")["009.png"])
 
   def test_replace(self):
     self.assertEqual("Chapter 2: pages 3-4 (2 pages) are taken out", self.edit("chapters/plan", self.NAME, action="replace", names=["New"], chapter="2")["lines"][0])
     self.refuse("Enter a chapter from 1 to 3.", "chapters/plan", self.NAME, action="replace", names=["New"], chapter="2.7")
     self.refuse("Enter a chapter from 1 to 4.", "chapters/plan", self.NAME, action="insert", names=["New"], chapter="2.5")
     self.edit("chapters/run", self.NAME, action="replace", names=["New"], chapter="2.6")
-    self.assertEqual("1 2 2-5 2-6 3", markers(self.NAME))
-    self.assertEqual("New/1", content(self.book)["006-chapter2-6.png"])
+    self.assertEqual("1 2 2.5 2.6 3", markers(self.NAME))
+    self.assertEqual("New/1", content(self.book)["006.png"])
 
   def test_delete_pages(self):
     self.assertEqual([2.5], self.edit("delete/plan", self.NAME, numbers=[5])["gone"])
     self.edit("delete/run", self.NAME, numbers=[3, 5])
-    self.assertEqual({"001-chapter1.png": 1, "002.png": 2, "003-chapter2.png": 4, "004-chapter2-5.png": 6, "005-chapter3.png": 7, "006.png": 8},
+    self.assertEqual({"001.png": 1, "002.png": 2, "003.png": 4, "004.png": 6, "005.png": 7, "006.png": 8},
                      {name: int(page.split("/")[1]) for name, page in content(self.book).items()})
+    self.assertEqual({1: 1, 3: 2, 4: 2.5, 5: 3}, chapters(self.book))
 
   def test_convert(self):
     (self.book / "009.png").write_bytes(picture("more"))
@@ -196,8 +198,8 @@ class OtherFunctionsTest(SubWebTest):
       file.rename(file.with_name(file.name[1:]))                # two digits, so every page gets another name
     self.ok("/api/admin/convert", {})
     self.job()
-    self.assertEqual("1 2 2-5 2-6 3", markers(self.NAME))
-    self.assertIn("005-chapter2-5.webp", names(self.book))
+    self.assertEqual("1 2 2.5 2.6 3", markers(self.NAME))
+    self.assertIn("005.webp", names(self.book))
 
   def test_check_names(self):
     make_manga("Alpha", "Ahead Chapters 1-4", 3, {1: "1", 2: "1-5", 3: "2"})
@@ -221,11 +223,11 @@ class SubTerminalTest(TerminalTest):
   def test_marker(self):
     self.author("Alpha", "4", "1" + ENTER, "2.6" + ENTER, "2.5" + ENTER, "4" + ENTER, "y", ESC, ESC)
     self.assertShown("2.5", "starts at page 5", "Enter a chapter from 1 to 3.", "Chapter 2.5 will start at page 4.")
-    self.assertEqual("1 2 2-5 3", markers("Book Chapters 1-3"))
+    self.assertEqual("1 2 2.5 3", markers("Book Chapters 1-3"))
 
   def test_counts(self):
     self.author("Alpha", "2", "2 1" + ENTER, ENTER, ESC, ESC)
     self.assertShown("3 chapters, 1 sub chapter", "4 chapter(s) and 1 sub chapter in total")
     self.author("Alpha", "3", "3", "1" + ENTER, "2" + ENTER, "1" + ENTER, "y", ENTER, ESC)
     self.assertShown("chapter 2: pages 003-004", "3 chapters, 1 sub chapter in total.")
-    self.assertEqual("1 2 2-5 3", markers("Book Chapters 1-3"))
+    self.assertEqual("1 2 2.5 3", markers("Book Chapters 1-3"))

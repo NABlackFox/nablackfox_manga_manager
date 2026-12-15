@@ -1,6 +1,5 @@
 """Edit Merged Chapters > Add New Chapters: put folders after the last page."""
 from core.chapters.edit_merged import plan_add
-from core.chapters.incoming import NoPages
 from terminal.author_menu.edit_merged.parts import (
     apply_and_finish, ask_merged_manga, find_folders, print_folder_name, print_new_chapters, print_totals,
 )
@@ -28,7 +27,7 @@ def _ask_change(screen, manga, chosen):
   """Show what will happen. Returns the Change on yes, None to choose other folders."""
   try:
     change = plan_add(manga, chosen)
-  except NoPages as exc:
+  except ValueError as exc:            # no pages, or two chapters on one page
     show_message(screen, str(exc))
     return None
 

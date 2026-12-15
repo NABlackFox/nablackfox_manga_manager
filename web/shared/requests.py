@@ -7,6 +7,7 @@ import hashlib
 from collections import namedtuple
 
 from core.files import list_images, list_subfolders
+from core.gallery_meta import META_NAME
 
 # root: the library folder, query: the ?a=..&m=.. part, data: the JSON that was sent, jobs: see jobs.py
 Request = namedtuple("Request", "root query data jobs")
@@ -47,14 +48,20 @@ def require_manga(request):
   return folder
 
 
+def state_of(folder):
+  """Name, date and size of every page, and of the meta.json (it says where the chapters start)."""
+  meta = folder / META_NAME
+  files = list_images(folder) + ([meta] if meta.is_file() else [])
+  return tuple((f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in files)
+
+
 def version_of(folder):
-  """Short text that changes whenever the pages of a folder change (names, order or contents).
+  """Short text that changes whenever the pages or chapters of a folder change.
 
   It goes into the image addresses, so the browser never shows an old picture for a page number, and edits
   send it back, see unchanged_manga.
   """
-  state = [(f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in list_images(folder)]
-  return hashlib.sha1(repr(state).encode("utf-8", "replace")).hexdigest()[:12]
+  return hashlib.sha1(repr(state_of(folder)).encode("utf-8", "replace")).hexdigest()[:12]
 
 
 def unchanged_manga(request):

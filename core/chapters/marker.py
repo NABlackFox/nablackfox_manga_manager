@@ -1,5 +1,4 @@
-"""Change the page where a chapter starts. Only the names of two pages change."""
-from core.pages import parse_page, with_marker
+"""Change the page where a chapter starts."""
 
 
 def check_start(manga, chapter, start):
@@ -17,10 +16,17 @@ def check_start(manga, chapter, start):
 
 
 def plan_marker(manga, chapter, start):
-  """The renames [(file, new path)] that make `start` the first page of the chapter. Empty when it already is."""
+  """The marks of the manga with `start` as the first page of the chapter. None when it already is.
+
+  Give them to marks.apply_marks.
+  """
   check_start(manga, chapter, start)
-  renames = [(file, with_marker(file, None)) for number, file in manga.markers.get(chapter, []) if number != start]
-  first_page = manga.pages[start][0]
-  if parse_page(first_page)[1] != chapter:
-    renames.append((first_page, with_marker(first_page, chapter)))
-  return renames
+  if [number for number, _file in manga.markers.get(chapter, [])] == [start]:
+    return None
+  return {**{page: other for page, other in manga.marks().items() if other != chapter}, start: chapter}
+
+
+def marker_text(manga, chapter, start):
+  """What changes, for the question: "Chapter 2: page 3 → page 5"."""
+  now = ", ".join(str(number) for number, _file in manga.markers.get(chapter, []))
+  return f"Chapter {chapter}: page {now} → page {start}" if now else f"Chapter {chapter} starts at page {start}"

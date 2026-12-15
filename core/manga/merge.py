@@ -5,6 +5,7 @@ from collections import namedtuple
 
 from core import gallery_meta
 from core.chapters.incoming import NoPages, read_incoming
+from core.chapters.marks import save
 from core.chapters.merged_folder import merged_name
 from core.files import is_inside, list_images, list_subfolders, recycle
 from core.pages import MIN_DIGITS, page_name
@@ -94,13 +95,13 @@ def _execute(plan):
 
 
 def _fill(plan):
-  """Copy all pages, numbered from 1, and write the meta.json. Returns how many gallery ids are in it."""
+  """Copy all pages, numbered from 1, and write the meta.json with the gallery ids and the chapters. Returns how many gallery ids are in it."""
   pages, output_folder = plan.incoming.pages, plan.output_folder
   digits = max(MIN_DIGITS, len(str(len(pages))))
   try:
     output_folder.mkdir(parents=True, exist_ok=True)
-    for number, (file, chapter) in enumerate(pages, start=1):
-      shutil.copy2(file, output_folder / page_name(number, digits, file.suffix, chapter))
+    for number, (file, _chapter) in enumerate(pages, start=1):
+      shutil.copy2(file, output_folder / page_name(number, digits, file.suffix))
   except Exception as exc:
     raise MergeError(f"Copy failed: {exc}.") from exc
 
@@ -110,6 +111,10 @@ def _fill(plan):
   error, id_count = gallery_meta.write_for_merge(output_folder, plan.folders)
   if error:
     raise MergeError(f"Could not save meta.json: {error}.")
+  try:
+    save(output_folder, {number: chapter for number, (_file, chapter) in enumerate(pages, start=1) if chapter})
+  except OSError as exc:
+    raise MergeError(f"Could not save the chapters: {exc}.") from exc
   return id_count
 
 

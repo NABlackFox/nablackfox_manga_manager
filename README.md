@@ -376,22 +376,22 @@ Manga/                                  <- MANGA_ROOT
 │   ├── author.webp                     <- optional: an image directly here is the author's picture
 │   ├── nhentai-500310 - Some Title.zip <- a zip that waits to be unzipped
 │   ├── nhentai-500303 - Another Title/ <- one manga
-│   │   ├── meta.json                   <- optional: title, tags, likes
+│   │   ├── meta.json                   <- optional: title, tags, likes, and where the chapters start
 │   │   ├── 001.webp
 │   │   └── 002.webp
 │   └── [Mori Teacup] 500300 Clockwork Garden Chapters 1-3/    <- a MERGED manga
-│       ├── 001-chapter1.webp           <- chapter 1 starts here
+│       ├── meta.json                   <- says that chapter 2 starts on page 3
+│       ├── 001.webp
 │       ├── 002.webp
-│       ├── 003-chapter2.webp           <- chapter 2 starts here
-│       ├── 004.webp
-│       └── 005-chapter3.webp           <- chapter 3 starts here
+│       └── 003.webp
 └── Sumi Fox/
     └── ...
 ```
 
 - **Pages** are numbered `001`, `002`, ... (more digits only for 1000+ pages) and shown in the order of their numbers.
-- **Chapter markers** are part of the page name: `003-chapter2.webp` means *chapter 2 starts on page 3*. A folder without markers is one long chapter.
-- **Sub chapters** are written with a dash: `009-chapter2-5.webp` means *chapter 2.5 starts on page 9*. Only 5 to 9 are possible.
+- **Chapter markers** are saved in the [meta.json](#metajson). A folder without markers is one long chapter. Sub chapters are 2.5 to 2.9.
+- **Old manga** have their markers in the page names: `003-chapter2.webp` means *chapter 2 starts on page 3*, `009-chapter2-5.webp` means 2.5. They still work. The first change of their chapters or pages moves the markers into `meta.json` and gives the pages plain names.
+- **Do not rename or delete pages by hand.** The markers know only the page number and do not move along. Use the Edit page.
 - **Merged manga** have names that end in `Chapters 1-N`. The number of chapters is `N` or the highest marker, whichever is higher; sub chapters do not count. The name is made from the first part: `nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is.
 - **Hidden folders** (names that start with a dot) are ignored.
 
@@ -452,6 +452,23 @@ An optional file next to the pages with the title, tags, likes and upload date. 
 
 Read from it: `id`, `title.english` / `title.japanese` / `title.pretty`, `upload_date`, `num_favorites`, `scanlator` and `tags` (each with a `type` and a `name`). The number of pages is counted, not read. Because the file comes from the internet, every value is checked and shortened and only shown as plain text. A broken file, or one over 2 MB, simply counts as "no information".
 
+**Chapters** are saved in a block of their own, `manga_manager`. The rest of the file stays as it was:
+
+```json
+{
+  "id": 374818,
+  "title": {"english": "..."},
+  "manga_manager": {
+    "chapters": [{"chapter": 1, "page": 1}, {"chapter": 2, "page": 9}, {"chapter": 2.5, "page": 17}]
+  }
+}
+```
+
+- A manga without a `meta.json` gets a small one with only this block when its first chapter is marked.
+- When the block is there, it counts, and markers in file names do not.
+- **Deleting the file, or replacing it with a fresh one from the site, deletes the chapters.**
+- A broken `meta.json` is never overwritten: chapters cannot be changed until it is repaired or deleted.
+
 A **merged manga** gets a file of its own with the numbers of all its chapters:
 
 ```json
@@ -472,7 +489,7 @@ A **merged manga** gets a file of its own with the numbers of all its chapters:
 
 - **Deleted means recycle bin.** Manga, pages and the old folders after a merge can all be restored from there. Only two things are really deleted: a zip after it was unzipped successfully, and an original image after its WebP version was checked.
 - **Back up the library** before the first *Convert to WebP and fix page names* on a large library, because it renames many files.
-- **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped. Four images are converted at the same time, with a low priority, so other programs go first; (2) if the pages of a folder are not already named `001`, `002`, ..., the whole folder is renamed in reading order, chapter markers stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
+- **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped. Four images are converted at the same time, with a low priority, so other programs go first; (2) if the pages of a folder are not already named `001`, `002`, ..., the whole folder is renamed in reading order, chapters stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
 - **Downloading is not part of this program.** It only picks up zips that are already in your download folder. The separate, optional *Manga Downloader* saves them there with a `meta.json` inside, but zips from anywhere else work too.
 
 ---
@@ -486,7 +503,7 @@ main.py          start, and the words behind "py main.py"
 config.py        reads the .env file
 core/            DOES the work
   files.py       folders, images, natural order, recycle bin
-  pages.py       the rule for page names (001.webp, 007-chapter2.webp, 009-chapter2-5.webp)
+  pages.py       the pages of a manga, the rule for their names, and reading old markers (007-chapter2.webp)
   renames.py     rename many files, and undo everything when one fails
   gallery_meta.py  meta.json of merged manga
   zips/          find the author of a zip, move it, check and unzip it
@@ -518,6 +535,7 @@ docs/images/     the pictures in this file
 | how many images are converted at the same time, and their quality | `WORKERS` and `QUALITY` in `core/webp/convert.py` |
 | which files in the download folder are seen | `list_downloaded_zips` in `core/zips/downloads.py` |
 | how pages are named | `core/pages.py` |
+| where the chapter markers are saved | `core/chapters/marks.py` |
 | the name of a merged folder | `merged_name` in `core/chapters/merged_folder.py` |
 | adding, inserting or replacing chapters | `core/chapters/edit_merged.py` |
 | when a chapter name counts as wrong | `core/chapters/check_names.py` |

@@ -1,11 +1,11 @@
 """Edit page: change the chapters and pages of one manga (same code as the terminal's author menu)."""
 from core.chapters.kind import plan_kind
-from core.chapters.marker import plan_marker
+from core.chapters.marker import marker_text, plan_marker
+from core.chapters.marks import apply_marks
 from core.chapters.merged_folder import chapters_in_name, editable_chapters
 from core.chapters.renumber import apply_plan
 from core.manga import delete_pages
 from core.pages import MangaPages, parse_page
-from core.renames import rename_all
 from web.admin.add_chapters import others
 from web.shared.requests import ActionError, require_manga, unchanged_manga, version_of
 
@@ -16,8 +16,8 @@ def view(request):
   manga = MangaPages(folder)
   listed = []
   for file in manga.images:            # same order as /pthumb?i=0, 1, 2 ...
-    number, chapter = parse_page(file) or (None, None)
-    listed.append({"name": file.name, "number": number, "chapter": chapter})
+    number = (parse_page(file) or (None, None))[0]
+    listed.append({"name": file.name, "number": number, "chapter": manga.chapter_of(file)})
   merged = chapters_in_name(folder) is not None
   return {
       "title": folder.name,
@@ -51,25 +51,22 @@ def _chapter(request, manga):
 
 
 def _marker(request, do_it):
+  """lines: what changes, old_names: how many file names lose an old chapter marker (see core/chapters/marks.py)."""
   manga = MangaPages(unchanged_manga(request))
   chapter = _chapter(request, manga)
   start = _whole(request.data.get("start"), "Enter a page number.")
   try:
-    renames = plan_marker(manga, chapter, start)
+    marks = plan_marker(manga, chapter, start)
   except ValueError as exc:
     raise ActionError(str(exc), 409) from exc
-  if not renames:
+  if marks is None:
     raise ActionError(f"Chapter {chapter} already starts at page {start}.", 409)
   if do_it:
     try:
-      rename_all(renames)
+      apply_marks(manga, marks)
     except OSError as exc:
-      raise ActionError(f"Could not rename the pages ({exc}). Everything was rolled back.", 500) from exc
-  return {"renames": _names(renames)}
-
-
-def _names(renames):
-  return [[source.name, target.name] for source, target in renames]
+      raise ActionError(f"Could not save the chapters ({exc}). Everything was rolled back.", 500) from exc
+  return {"lines": [marker_text(manga, chapter, start)], "old_names": len(manga.plain_renames())}
 
 
 def marker_plan(request):
@@ -95,9 +92,13 @@ def _kind(request):
 
 
 def kind_plan(request):
-  """number: what the chapter is called afterwards, name: the new folder name or None, taken: the name it cannot get."""
+  """number: what the chapter is called afterwards, name: the new folder name or None, taken: the name it cannot get.
+
+  lines and old_names: the same as for a marker.
+  """
   plan = _kind(request)
-  return {"number": plan.number, "renames": _names(plan.renames),
+  return {"number": plan.number, "lines": [f"Chapter {old} becomes Chapter {new}" for old, new in plan.moved],
+          "old_names": len(plan.manga.plain_renames()),
           "name": plan.renamed_folder.name if plan.renamed_folder else None, "taken": plan.name_taken}
 
 
@@ -106,9 +107,9 @@ def kind_run(request):
   try:
     rename_error = apply_plan(plan)
   except OSError as exc:
-    raise ActionError(f"Could not rename the pages ({exc}). Everything was rolled back.", 500) from exc
+    raise ActionError(f"Could not save the chapters ({exc}). Everything was rolled back.", 500) from exc
   renamed = plan.renamed_folder is not None and rename_error is None
-  return {"name": (plan.renamed_folder if renamed else plan.folder).name,
+  return {"name": (plan.renamed_folder if renamed else plan.manga.folder).name,
           "warning": f"The chapters were changed, but the folder could not be renamed ({rename_error})." if rename_error else ""}
 
 
@@ -131,7 +132,7 @@ def _delete(request, do_it):
     try:
       deleted, remaining, recycle_error = delete_pages.delete_and_renumber(folder, numbers)
     except (OSError, ValueError) as exc:
-      raise ActionError(f"Deleting failed: {exc}. The old file names were put back; check the folder before trying again.", 500) from exc
+      raise ActionError(f"Deleting failed: {exc}. Everything was put back; check the folder before trying again.", 500) from exc
     warning = (f"The pages could not be moved to the recycle bin ({recycle_error}). They are in the hidden folder "
                f"{delete_pages.STAGING_NAME} inside this manga.") if recycle_error else ""
     return {"deleted": deleted, "remaining": remaining, "warning": warning}

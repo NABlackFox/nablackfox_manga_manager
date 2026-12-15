@@ -1,11 +1,13 @@
 """The pages of a manga and how their files are named.
 
-A page is "001.png". The first page of a chapter carries a marker: "007-chapter2.png", or "009-chapter2-5.png" for sub
-chapter 2.5 (with a dash, so nothing mistakes ".5" for a file ending).
-Every rule about these names is in this file.
+A page is "001.png". Where the chapters start is saved in the meta.json, see core/chapters/marks.py.
+
+Older manga have it in the file names instead: "007-chapter2.png", or "009-chapter2-5.png" for sub chapter 2.5. These names
+are still read, but no longer made. Every rule about page names is in this file.
 """
 import re
 
+from core.chapters.marks import add_mark, read_marks
 from core.chapters.number import make_number
 from core.files import list_images
 
@@ -17,7 +19,10 @@ FIRST_PAGE_NAMES = ("1", "01", "001", "1-chapter1", "01-chapter1", "001-chapter1
 
 
 def parse_page(file):
-  """(page number, chapter number or None) of a page file, or None when it is not named like a page."""
+  """(page number, chapter in the file name or None), or None when it is not named like a page.
+
+  Use MangaPages.chapter_of for the chapter: it knows both places.
+  """
   match = PAGE_RE.match(file.stem)
   if not match:
     return None
@@ -25,16 +30,9 @@ def parse_page(file):
   return int(number), make_number(full, tenth) if full else None
 
 
-def page_name(number, digits, suffix, chapter=None):
-  """Build a page file name, e.g. 007.png, 007-chapter2.png or 007-chapter2-5.png."""
-  marker = f"-chapter{chapter}".replace(".", "-") if chapter else ""
-  return f"{number:0{digits}d}{marker}{suffix}"
-
-
-def with_marker(file, chapter):
-  """The path of a page with another chapter marker (or without one when chapter is None)."""
-  digits = PAGE_RE.match(file.stem).group(1)
-  return file.with_name(page_name(int(digits), len(digits), file.suffix, chapter))
+def page_name(number, digits, suffix):
+  """Build a page file name, e.g. 007.png."""
+  return f"{number:0{digits}d}{suffix}"
 
 
 def find_cover(folder):
@@ -56,21 +54,44 @@ class MangaPages:
   numbered  [(page number, file)], only the pictures that are named like a page
   pages     {page number: [files]}   more than one file means the number exists twice (001.png and 001.jpg)
   markers   {chapter: [(page number, file)]}   where each chapter starts
+
+  The markers come from the meta.json. Only when it has none of ours, from the file names.
   """
 
   def __init__(self, folder):
     self.folder = folder
     self.images = list_images(folder)
     self.numbered, self.pages, self.markers = [], {}, {}
+    self._chapters, saved = {}, read_marks(folder)
     for file in self.images:
       parsed = parse_page(file)
       if parsed is None:
         continue
       number, chapter = parsed
+      if saved is not None:
+        chapter = saved.get(number) if number not in self.pages else None      # 001.png and 001.jpg: the first one counts
       self.numbered.append((number, file))
       self.pages.setdefault(number, []).append(file)
       if chapter:
+        self._chapters[file] = chapter
         self.markers.setdefault(chapter, []).append((number, file))
+
+  def chapter_of(self, file):
+    """The chapter that starts on this page, or None."""
+    return self._chapters.get(file)
+
+  def marks(self):
+    """{page number: chapter}, the form that is saved (see marks.py). ValueError when two chapters start on one page."""
+    marks = {}
+    for number, file in self.numbered:
+      if file in self._chapters:
+        add_mark(marks, number, self._chapters[file])
+    return marks
+
+  def plain_renames(self):
+    """The renames [(file, new path)] that take old markers out of the file names. Empty for a manga without them."""
+    old = [(PAGE_RE.match(file.stem), file) for _number, file in self.numbered]
+    return [(file, file.with_name(match.group(1) + file.suffix)) for match, file in old if match.group(2)]
 
   @property
   def last_page(self):

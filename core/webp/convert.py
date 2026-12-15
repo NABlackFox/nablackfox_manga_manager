@@ -11,9 +11,9 @@ from contextlib import closing
 
 from PIL import Image, ImageOps
 
-from core.files import IMAGE_EXTENSIONS, list_images, list_subfolders, natural_key
-from core.pages import MIN_DIGITS, PAGE_RE, page_name, parse_page
-from core.renames import rename_all
+from core.chapters.marks import rename_and_mark
+from core.files import IMAGE_EXTENSIONS, list_subfolders, natural_key
+from core.pages import MIN_DIGITS, PAGE_RE, MangaPages, page_name
 from core.webp import finished
 
 WEBP = ".webp"
@@ -118,7 +118,7 @@ def convert_images(sources):
 # ---------- page names ----------
 
 def names_are_correct(files):
-  """True when every page is named like 001.webp or 001-chapter2.webp, all with the same number of digits (at least 3)."""
+  """True when every page is named like 001.webp (or 001-chapter2.webp, an old manga), all with the same number of digits (at least 3)."""
   digits = set()
   for file in files:
     match = PAGE_RE.match(file.stem)
@@ -128,21 +128,21 @@ def names_are_correct(files):
   return len(digits) <= 1 and min(digits, default=MIN_DIGITS) >= MIN_DIGITS
 
 
-def plan_names(files):
-  """The renames [(file, new path)] that number the pages in reading order. Empty when the names are already correct.
+def plan_names(manga):
+  """(renames, marks): the renames [(file, new path)] that number the pages in reading order, and where the chapters start then.
 
-  A chapter marker (-chapter2) stays on its page.
+  ([], {}) when the names are already correct: then nothing has to change.
   """
+  files = manga.images
   if names_are_correct(files):
-    return []
+    return [], {}
   digits = max(MIN_DIGITS, len(str(len(files))))
   renames = []
   for number, file in enumerate(files, start=1):
-    _old_number, chapter = parse_page(file) or (None, None)
-    target = file.with_name(page_name(number, digits, file.suffix, chapter))
+    target = file.with_name(page_name(number, digits, file.suffix))
     if target.name != file.name:
       renames.append((file, target))
-  return renames
+  return renames, {number: manga.chapter_of(file) for number, file in enumerate(files, start=1) if manga.chapter_of(file)}
 
 
 # ---------- one folder ----------
@@ -184,8 +184,9 @@ def convert_folder(folder, label, on_progress=None, rename=True):
   renamed = 0
   if rename:                               # after converting, so a page that failed to convert is renamed too
     try:
-      renames = plan_names(list_images(folder))
-      rename_all(renames)
+      renames, marks = plan_names(MangaPages(folder))
+      if renames:
+        rename_and_mark(folder, renames, marks)
       renamed = len(renames)
     except OSError as exc:
       issues.append(("bad", f"[FAILED] {label}: could not rename pages ({exc}). Nothing was renamed."))

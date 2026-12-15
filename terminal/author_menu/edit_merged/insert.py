@@ -1,6 +1,5 @@
 """Edit Merged Chapters > Add Missing Chapter: put folders in the middle, the chapters after them move up."""
 from core.chapters.edit_merged import parse_insert, plan_insert
-from core.chapters.incoming import NoPages
 from core.chapters.merged_folder import all_chapters, chapter_count
 from terminal.author_menu.chapter_list import show_chapters
 from terminal.author_menu.edit_merged.parts import (
@@ -41,7 +40,7 @@ def _ask_change(screen, manga, first, chosen):
   """Show what will happen. Returns the Change on yes, None to choose other folders."""
   try:
     change = plan_insert(manga, chosen, first)
-  except NoPages as exc:
+  except ValueError as exc:            # no pages, or two chapters on one page
     show_message(screen, str(exc))
     return None
   count, added = change.count, change.added

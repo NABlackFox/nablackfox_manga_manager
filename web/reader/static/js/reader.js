@@ -261,7 +261,7 @@
                                : "Start a new chapter here?";
       const choice = (sub, label, result) => result.error ? { value: sub, label, off: result.error } : {
         value: sub, label: label + ": Chapter " + result.chapter, list: result.lines,
-        note: "This renames the page files" + (result.name !== manga ? " and the folder" : "") + ". A wrong marker can be fixed on the Edit page.",
+        note: (result.old_names ? "The chapters of this manga move from the file names into meta.json. " : "") + "A wrong chapter can be fixed on the Edit page.",
       };
       const sub = await MM.ask({ title: head, button: "Add chapter", choices: [choice(false, "Full chapter", body), choice(true, "Sub chapter", subBody)] });
       if (sub === null) return;
