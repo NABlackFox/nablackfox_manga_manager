@@ -7,7 +7,7 @@
 
   // ---------- the running job ----------
   // The server does the work; this only shows it. Closing the page does not stop it.
-  const TITLES = { grab: "Moving and unzipping", unzip: "Unzipping", convert: "Converting" };
+  const TITLES = { grab: "Moving", unzip: "Unzipping", convert: "Converting" };
   let seen = { number: 0, lines: 0 };
 
   function showJob(job) {
@@ -128,7 +128,8 @@
   $("grab-run").onclick = async () => {
     const moves = chosen().map((z) => ({ zip: z.name, author: authorNamed(z.typed) }));
     const yes = await MM.ask({
-      title: "Move " + plural(moves.length, "zip") + " and unzip?", list: moves.map((m) => m.zip + "\n→ " + m.author), button: "Move and unzip",
+      title: "Move " + plural(moves.length, "zip") + "?", list: moves.map((m) => m.zip + "\n→ " + m.author),
+      note: "They are not unzipped yet. You can do that afterwards, under Unzip manga.", button: "Move",
     });
     if (!yes) return;
     run("/api/admin/grab", { moves }, $("grab-note"));
@@ -249,7 +250,7 @@
     $("names-run").textContent = names ? "Rename " + plural(names, "folder") : "Rename";
     const moves = chosen().length, possible = downloads.filter(ready).length, unzips = waiting.filter((z) => z.picked).length;
     $("grab-run").disabled = running || !moves;
-    $("grab-run").textContent = moves ? "Move and unzip " + plural(moves, "zip") : "Move and unzip";
+    $("grab-run").textContent = moves ? "Move " + plural(moves, "zip") : "Move";
     $("grab-all").hidden = !possible; $("grab-all").textContent = moves < possible ? "Select all" : "Select none";
     $("unzip-run").disabled = running || !unzips;
     $("unzip-run").textContent = unzips ? "Unzip " + plural(unzips, "zip") : "Unzip";

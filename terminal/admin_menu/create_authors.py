@@ -1,7 +1,7 @@
 """The second half of Grab zip file: make author folders for the zips that match none, and move the zips there."""
 from core.zips.author_match import find_author_folder, group_by_author
 from core.zips.downloads import find_same_folder, folder_name_problem
-from terminal.admin_menu.move_zips import move_and_print, unzip_and_print
+from terminal.admin_menu.move_zips import move_and_print
 from terminal.shared.prompts import confirm, read_key, read_text
 from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
 
@@ -13,10 +13,10 @@ def create_missing_authors(waiting, library):
   """Ask about one author after the other.
 
   After every folder the zips that are left are matched again, so nothing that fits the new folder is asked about
-  a second time.
+  a second time. Returns how many zips were moved.
   """
   if not waiting:
-    return
+    return 0
   all_zips = waiting
   print(f"\n{YELLOW}{LINE}{RESET}")
   print(f"{YELLOW}CREATE MISSING AUTHOR FOLDERS{RESET}")
@@ -43,14 +43,13 @@ def create_missing_authors(waiting, library):
 
     # Match again: zips of other groups can fit the new folder too.
     fitting = [z for z in waiting if z in zips or find_author_folder(z.name, [folder])]
-    moved = move_and_print(fitting, folder)
-    unzip_and_print(moved)
-    moved_count += len(moved)
+    moved_count += len(move_and_print(fitting, folder))
     waiting = [z for z in waiting if z not in fitting]
 
   print(f"\n{GREEN}Author folders created: {created_count}{RESET}")
   print(f"{GREEN}Moved: {moved_count}{RESET}")
   print(f"{YELLOW}Not moved, still in download folder: {sum(z.exists() for z in all_zips)}{RESET}")
+  return moved_count
 
 
 def _ask_author(names, zips, library):

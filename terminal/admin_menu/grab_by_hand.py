@@ -2,7 +2,7 @@
 from config import ZIP_SOURCE_FOLDER
 from core.files import natural_key
 from core.zips.downloads import list_downloaded_zips, move_zip
-from terminal.admin_menu.move_zips import unzip_and_print
+from terminal.admin_menu.move_zips import print_unzip_hint
 from terminal.author_picker import ask_author_name, find_author, list_authors, print_authors
 from terminal.shared.prompts import ask_several, ask_steps, confirm, pause, show_message
 from terminal.shared.ui import BOLD, DIM, GREEN, RED, RESET, Screen
@@ -66,7 +66,7 @@ def _ask_author(screen, authors, chosen):
 def _ask_move(screen, zips, author_folder):
   """True on yes, None on no."""
   screen.open()
-  print(f"  Move {len(zips)} ZIP(s) to {GREEN}{author_folder.name}{RESET} and unzip them:\n")
+  print(f"  Move {len(zips)} ZIP(s) to {GREEN}{author_folder.name}{RESET}:\n")
   for zip_file in zips:
     note = f"  {RED}(already exists, will be skipped){RESET}" if (author_folder / zip_file.name).exists() else ""
     print(f"  {zip_file.name}{note}")
@@ -86,6 +86,6 @@ def _move(zips, author_folder):
     except OSError as exc:
       print(f"  {RED}[FAILED]{RESET} {zip_file.name}: {exc}")
   print(f"\n  {GREEN}Moved: {len(moved)}{RESET}  {RED}Failed: {len(zips) - len(moved)}{RESET}")
-  unzip_and_print(moved, indent="  ")
+  print_unzip_hint(len(moved), indent="  ")
   print()
   pause()

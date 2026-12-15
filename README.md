@@ -188,9 +188,9 @@ Press **Admin** at the top of the library.
 1. Download the zips as usual. The list shows every `nhentai*.zip` in your download folder and the author folder it will go to.
 2. Check the names in the boxes. To choose another author, type or pick one.
 3. A zip without a folder? Press one of the suggested names, or **Another name…** for any name you like. It is filled in for all zips of that author.
-4. Press **Move and unzip**. Nothing is moved before that.
+4. Press **Move**. Nothing is moved before that. The zips are not unzipped yet; they now wait under **Unzip manga**.
 
-**Unzip manga** lists zips that already sit in author folders. An author page also shows an **Unzip** button when that author has some.
+**Unzip manga** lists the zips that sit in author folders. Tick what you want and press **Unzip**. An author page also shows an **Unzip** button when that author has some.
 
 **Convert to WebP and fix page names** goes through the whole library, turns other images into WebP and names the pages `001`, `002`, ... Folders that are done are remembered and skipped the next time. [What it does exactly](#good-to-know).
 
@@ -359,8 +359,8 @@ If you add or insert a folder that is itself a merged manga, it keeps all its ch
 
 | Function | What it does |
 |---|---|
-| **Grab zip file** | Finds the author of every downloaded zip, shows the plan, and moves and unzips them after you said yes. For zips without a folder it offers to create one, with a name from the file or **any name you type**. Zips with only a number in their name are asked one by one. `n` skips the zips of one author, `Esc` stops asking. After each new folder the remaining zips are matched again. A name you made up is not remembered for later zips |
-| **Grab zip file (manual mode)** | You pick the zips and the author yourself. Repeats until you are done |
+| **Grab zip file** | Finds the author of every downloaded zip, shows the plan, and moves them after you said yes. It does not unzip them: use **Unzip manga** in the author menu, or the Admin page for all authors at once. For zips without a folder it offers to create one, with a name from the file or **any name you type**. Zips with only a number in their name are asked one by one. `n` skips the zips of one author, `Esc` stops asking. After each new folder the remaining zips are matched again. A name you made up is not remembered for later zips |
+| **Grab zip file (manual mode)** | You pick the zips and the author yourself. Also only moves them. Repeats until you are done |
 | **Convert images to WebP and fix page names** | The same as in the browser |
 | **Check chapter names** | The same as in the browser. It asks once for the sure ones and once for names that count too many chapters |
 

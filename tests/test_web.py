@@ -333,9 +333,12 @@ class AdminTest(WebTest):
     (ALPHA / self.AB).write_bytes(b"old")
     self.ok("/api/admin/grab", {"moves": [{"zip": name, "author": "Alpha"} for name in (self.A, self.CODE, self.AB, "nhentai-4.zip")]})
     job = self.job()
-    self.assertEqual(("grab", "Moved 3, unzipped 1, could not move 1. Moved zips that were not unzipped stay in the author folder."), (job["kind"], job["summary"]))
-    self.assertEqual(["ok", "ok", "bad", "ok", "ok", "warn", "bad"], [kind for kind, _text in job["lines"]])
+    self.assertEqual(("grab", "Moved 3, could not move 1.", 4, 4), (job["kind"], job["summary"], job["done"], job["total"]))
+    self.assertEqual(["ok", "ok", "bad", "ok"], [kind for kind, _text in job["lines"]])
     self.assertEqual([self.AB], names(DOWNLOADS))
+    self.assertFalse((ALPHA / self.A[:-4]).exists())           # moved, not unzipped: they wait for the Unzip button
+    waiting = self.ok("/api/admin/waiting")["authors"][0]
+    self.assertEqual(({self.A, self.AB, "nhentai-4.zip"}, 1), ({z["name"] for z in waiting["zips"]}, waiting["already"]))
 
   def test_unzip(self):
     make_zip(ALPHA, "a.zip")

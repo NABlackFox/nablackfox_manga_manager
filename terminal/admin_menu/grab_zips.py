@@ -1,4 +1,4 @@
-"""Admin > Grab zip file: find the author of every downloaded zip, show the plan, then move and unzip."""
+"""Admin > Grab zip file: find the author of every downloaded zip, show the plan, then move the zips."""
 from collections import defaultdict
 
 from config import ZIP_SOURCE_FOLDER
@@ -6,7 +6,7 @@ from core.files import list_subfolders
 from core.zips.author_match import find_author_folder
 from core.zips.downloads import list_downloaded_zips
 from terminal.admin_menu.create_authors import create_missing_authors
-from terminal.admin_menu.move_zips import move_and_print, unzip_and_print
+from terminal.admin_menu.move_zips import move_and_print, print_unzip_hint
 from terminal.shared.prompts import confirm, pause
 from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
 
@@ -16,15 +16,16 @@ def grab_zips(library):
   if zips:
     # Show the complete plan before anything is moved.
     matched, no_author, already_there = _match(zips, list_subfolders(library))
-    total = sum(map(len, matched.values()))
+    total, moved = sum(map(len, matched.values())), 0
     _print_plan(zips, matched, no_author, already_there, total)
     if total:
-      if not confirm(f"\nMove these {total} ZIP file(s) to their author folders and unzip them? (y/n) "):
+      if not confirm(f"\nMove these {total} ZIP file(s) to their author folders? (y/n) "):
         return
-      _move(matched, left=len(no_author) + len(already_there))
+      moved = _move(matched, left=len(no_author) + len(already_there))
     else:
       print(f"\n{YELLOW}Nothing can be moved safely.{RESET}")
-    create_missing_authors(no_author, library)
+    moved += create_missing_authors(no_author, library)
+    print_unzip_hint(moved)
   print()
   pause()
 
@@ -83,12 +84,12 @@ def _print_plan(zips, matched, no_author, already_there, total):
 
 
 def _move(matched, left):
+  """Returns how many zips were moved."""
   print("\nMoving files...\n")
   moved = []
   for author, zips in matched.items():
     moved += move_and_print(zips, author)
   failed = sum(map(len, matched.values())) - len(moved)
-  unzip_and_print(moved)
 
   print("\n" + "=" * 45)
   print("ZIP grabbing summary")
@@ -96,3 +97,4 @@ def _move(matched, left):
   print(f"{GREEN}Moved: {len(moved)}{RESET}")
   print(f"{RED}Failed: {failed}{RESET}")
   print(f"{YELLOW}Left in download folder: {left + failed}{RESET}")
+  return len(moved)

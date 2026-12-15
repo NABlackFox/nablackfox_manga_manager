@@ -1,4 +1,4 @@
-"""Admin page: grab downloaded zips into the author folders and unzip them (same code as the terminal)."""
+"""Admin page: move downloaded zips into the author folders, and unzip the zips that are there (same code as the terminal)."""
 from config import ZIP_SOURCE_FOLDER
 from core.files import list_subfolders, natural_key
 from core.zips.author_match import author_names, find_author_folder, group_by_author
@@ -71,14 +71,13 @@ def create_author(request):
   return {"created": name, "zips": [f.name for f in files]}
 
 
-def _unzip(job, files, done, total):
+def _unzip(job, files):
   """Unzip files one by one. Yields every zip that was unzipped (so a Stop keeps the count)."""
   results = unzip_all(files)
-  for file in files:
+  for number, file in enumerate(files):
     job.check()
-    job.step(done, total, f"Unzipping {file.name}")
+    job.step(number, len(files), f"Unzipping {file.name}")
     _file, status, error = next(results)
-    done += 1
     if status == "ok":
       job.say("ok", f"Unzipped  {file.name}")
       yield file
@@ -86,11 +85,11 @@ def _unzip(job, files, done, total):
       job.say("warn", f"Skipped  {file.name}  (a folder with this name already exists)")
     else:
       job.say("bad", f"Not unzipped  {file.name}  ({error})")
-  job.step(total, total)
+  job.step(len(files), len(files))
 
 
 def start_grab(request):
-  """Move the chosen zips into the chosen author folders, then unzip them."""
+  """Move the chosen zips into the chosen author folders. They are not unzipped: see start_unzip."""
   moves = request.data.get("moves")
   if not isinstance(moves, list) or not moves:
     raise ActionError("Select at least one zip.")
@@ -106,23 +105,22 @@ def start_grab(request):
     plan.append((file, author))
 
   def work(job):
-    moved, unzipped, failed, total, stopped = [], [], 0, len(plan) * 2, ""
+    moved, failed, stopped = 0, 0, ""
     try:
       for number, (file, author) in enumerate(plan):
         job.check()
-        job.step(number, total, f"Moving {file.name}")
+        job.step(number, len(plan), f"Moving {file.name}")
         try:
-          moved.append(move_zip(file, author))
+          move_zip(file, author)
+          moved += 1
           job.say("ok", f"Moved  {file.name}  to  {author.name}")
         except OSError as exc:
           failed += 1
           job.say("bad", f"Not moved  {file.name}  ({exc})")
-      for file in _unzip(job, moved, total - len(moved), total):
-        unzipped.append(file)
+      job.step(len(plan), len(plan))
     except Stopped:
       stopped = "Stopped. "
-    note = " Moved zips that were not unzipped stay in the author folder." if len(unzipped) < len(moved) else ""
-    return f"{stopped}Moved {len(moved)}, unzipped {len(unzipped)}" + (f", could not move {failed}." if failed else ".") + note
+    return f"{stopped}Moved {moved}" + (f", could not move {failed}." if failed else ".")
 
   request.jobs.start("grab", work)
   return {}
@@ -146,7 +144,7 @@ def start_unzip(request):
   def work(job):
     unzipped, stopped = [], ""
     try:
-      for file in _unzip(job, files, 0, len(files)):
+      for file in _unzip(job, files):
         unzipped.append(file)
     except Stopped:
       stopped = "Stopped. "
