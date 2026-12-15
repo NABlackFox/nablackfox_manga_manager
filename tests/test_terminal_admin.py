@@ -153,6 +153,15 @@ class ConvertTest(TerminalTest):
     self.convert()
     self.assertShown("[MARKER REMOVED] Beta/Odd", "(already converted)", "Folders already marked:  2")
 
+  def test_same_name_twice(self):
+    book = make_manga("Alpha", "Book", 2)
+    (book / "001.jpg").write_bytes(picture("other", "JPEG"))
+    for name in ("002.__webp_tmp__.webp", "002.png.__webp_tmp__"):       # left over from a crash
+      (book / name).write_bytes(b"left over")
+    self.convert()
+    self.assertShown("001.png: 001.webp already exists", "2 converted, 0 renamed, 1 skipped")
+    self.assertEqual(["001.png", "001.webp", "002.webp"], names(book))
+
   def test_rename_is_undone(self):
     book = make_manga("Alpha", "Book", 3, ext=".webp", width=1)
     with rename_fails_at("002.webp"):

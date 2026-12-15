@@ -472,7 +472,7 @@ A **merged manga** gets a file of its own with the numbers of all its chapters:
 
 - **Deleted means recycle bin.** Manga, pages and the old folders after a merge can all be restored from there. Only two things are really deleted: a zip after it was unzipped successfully, and an original image after its WebP version was checked.
 - **Back up the library** before the first *Convert to WebP and fix page names* on a large library, because it renames many files.
-- **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped; (2) if the pages of a folder are not already named `001`, `002`, ..., the whole folder is renamed in reading order, chapter markers stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
+- **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped. Four images are converted at the same time, with a low priority, so other programs go first; (2) if the pages of a folder are not already named `001`, `002`, ..., the whole folder is renamed in reading order, chapter markers stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
 - **Downloading is not part of this program.** It only picks up zips that are already in your download folder. The separate, optional *Manga Downloader* saves them there with a `meta.json` inside, but zips from anywhere else work too.
 
 ---
@@ -515,6 +515,7 @@ docs/images/     the pictures in this file
 |---|---|
 | how a zip finds its author | `core/zips/author_match.py` |
 | what a zip may contain | `core/zips/unzip.py` |
+| how many images are converted at the same time, and their quality | `WORKERS` and `QUALITY` in `core/webp/convert.py` |
 | which files in the download folder are seen | `list_downloaded_zips` in `core/zips/downloads.py` |
 | how pages are named | `core/pages.py` |
 | the name of a merged folder | `merged_name` in `core/chapters/merged_folder.py` |

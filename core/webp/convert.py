@@ -3,7 +3,11 @@
 convert_library tells a "report" about every step. The terminal has a report that prints
 (terminal/admin_menu/convert.py), the web has one that fills a progress bar (web/admin/convert.py).
 """
+import ctypes
+import sys
 from collections import namedtuple
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 from PIL import Image, ImageOps
 
@@ -14,6 +18,7 @@ from core.webp import finished
 
 WEBP = ".webp"
 QUALITY = 80                  # 90 = looks the same, still much smaller than jpg/png
+WORKERS = 4                   # pictures converted at the same time. More is faster, but keeps the computer busier
 TEMP_TAG = ".__webp_tmp__"    # marks half-written files, so they can be cleaned up
 
 # What happened to one folder. issues: [("warn" or "bad", text)]
@@ -22,17 +27,32 @@ FolderResult = namedtuple("FolderResult", "converted skipped failed renamed issu
 
 # ---------- one picture ----------
 
-def convert_image(source):
-  """Convert one picture to .webp and keep its name (001.png -> 001.webp).
+# Converting has two halves. Making the WebP copy is slow, so WORKERS threads do it side by side; they only read the
+# original and write a temporary file. Putting the copy in place is instant and is done by the caller, one at a time,
+# because the web lets nobody read a page at that moment (Gate in web/shared/jobs.py).
 
-  The original is only deleted after the new file was written and checked.
-  Returns (status, text). status: "converted", "skipped" (somebody has to look at it) or "failed".
+def _work_quietly():
+  """Runs once in every worker: other programs go first when they need the processor (Windows only)."""
+  if sys.platform == "win32":
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.GetCurrentThread.restype = ctypes.c_void_p
+    kernel32.SetThreadPriority.argtypes = (ctypes.c_void_p, ctypes.c_int)
+    kernel32.SetThreadPriority(kernel32.GetCurrentThread(), -1)        # -1 = below normal
+
+
+def _temp_file(source):
+  """001.png -> 001.png.__webp_tmp__. Not an image name, so the reader never shows a half-written file as a page."""
+  return source.with_name(source.name + TEMP_TAG)
+
+
+def _make_webp(source):
+  """Write and check the WebP copy of one picture. Changes nothing else.
+
+  Returns (status, text). status: "made", "skipped" (somebody has to look at it) or "failed".
   """
-  target = source.with_suffix(WEBP)
-  if target.exists():                      # for example 001.png and 001.webp side by side
-    return "skipped", f"{source.name}: {target.name} already exists"
-
-  temp = source.with_name(source.stem + TEMP_TAG + WEBP)
+  if source.with_suffix(WEBP).exists():    # for example 001.png and 001.webp side by side
+    return "skipped", _name_taken(source)
+  temp = _temp_file(source)
   try:
     with Image.open(source) as image:
       if getattr(image, "is_animated", False):
@@ -43,16 +63,56 @@ def convert_image(source):
       image.convert("RGBA" if transparent else "RGB").save(temp, format="WEBP", quality=QUALITY, method=4)
     with Image.open(temp) as check:
       check.verify()
+    return "made", ""
+  except Exception as exc:                 # also pictures over 16383 pixels, which WebP cannot store
+    _delete(temp)
+    return "failed", f"{source.name}: {exc}"
+
+
+def _swap(source):
+  """Put the finished copy in place (001.png -> 001.webp), then delete the original.
+
+  Returns (status, text). status: "converted", "skipped" or "failed".
+  """
+  target, temp = source.with_suffix(WEBP), _temp_file(source)
+  if target.exists():                      # 001.jpg and 001.png side by side: the first one took the name
+    _delete(temp)
+    return "skipped", _name_taken(source)
+  try:
     temp.replace(target)
     source.unlink()
     return "converted", f"{source.name} -> {target.name}"
-  except Exception as exc:                 # also pictures over 16383 pixels, which WebP cannot store
-    try:
-      if temp.exists():
-        temp.unlink()
-    except OSError:
-      pass
+  except OSError as exc:
+    _delete(temp)
     return "failed", f"{source.name}: {exc}"
+
+
+def _name_taken(source):
+  return f"{source.name}: {source.with_suffix(WEBP).name} already exists"
+
+
+def _delete(temp):
+  try:
+    temp.unlink(missing_ok=True)
+  except OSError:
+    pass                                   # the next run deletes it
+
+
+def convert_images(sources):
+  """Convert pictures to .webp and keep their names (001.png -> 001.webp). Yields (status, text) for each, in order.
+
+  status: "converted", "skipped" or "failed". An original is only deleted after its new file was written and checked.
+  Copies that are not in place yet are thrown away when the caller stops early.
+  """
+  pool = ThreadPoolExecutor(WORKERS, initializer=_work_quietly)
+  try:
+    for source, making in [(source, pool.submit(_make_webp, source)) for source in sources]:
+      status, text = making.result()
+      yield _swap(source) if status == "made" else (status, text)
+  finally:
+    pool.shutdown(cancel_futures=True)     # waits for the copies that are being made right now
+    for source in sources:
+      _delete(_temp_file(source))
 
 
 # ---------- page names ----------
@@ -111,15 +171,15 @@ def convert_folder(folder, label, on_progress=None, rename=True):
 
   if on_progress and todo:
     on_progress(0, len(todo))
-  for done, file in enumerate(todo, start=1):
-    status, text = convert_image(file)
-    counts[status] += 1
-    if status == "skipped":
-      issues.append(("warn", f"[SKIPPED] {text}"))
-    elif status == "failed":
-      issues.append(("bad", f"[FAILED] {text}"))
-    if on_progress:
-      on_progress(done, len(todo))
+  with closing(convert_images(todo)) as results:       # closing: also cleans up when on_progress stops the work
+    for done, (status, text) in enumerate(results, start=1):
+      counts[status] += 1
+      if status == "skipped":
+        issues.append(("warn", f"[SKIPPED] {text}"))
+      elif status == "failed":
+        issues.append(("bad", f"[FAILED] {text}"))
+      if on_progress:
+        on_progress(done, len(todo))
 
   renamed = 0
   if rename:                               # after converting, so a page that failed to convert is renamed too

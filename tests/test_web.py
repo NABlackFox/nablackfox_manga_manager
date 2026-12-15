@@ -363,6 +363,16 @@ class AdminTest(WebTest):
     self.assertEqual(["ok", "warn", "bad", "ok"], [kind for kind, _text in job["lines"]])
     self.assertEqual(["001.webp", "002.webp"], names(ALPHA / "Good"))
 
+  def test_stop_converting(self):
+    book = make_manga("Alpha", "Long", 400)
+    self.ok("/api/admin/convert", {})
+    self.ok("/api/job/stop", {})
+    self.assertIn("Stopped.", self.job()["summary"])
+    self.assertEqual([f"{page:03d}" for page in range(1, 401)], [name.split(".")[0] for name in names(book)])
+    self.ok("/api/admin/convert", {})
+    self.job()
+    self.assertEqual([f"{page:03d}.webp" for page in range(1, 401)], names(book))
+
   def test_names(self):
     make_manga("Alpha", "Added", 4, (1, 2, 4))
     make_manga("Alpha", "Behind Chapters 1-2", 3, (1, 2, 3))
