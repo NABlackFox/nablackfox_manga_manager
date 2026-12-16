@@ -5,7 +5,7 @@ The meta.json comes from another site. What this program adds stands in one bloc
   {"id": 374818, "title": {...}, ...,
    "manga_manager": {"chapters": [{"chapter": 1, "page": 1}, {"chapter": 2, "page": 9}, {"chapter": 2.5, "page": 17}]}}
 
-In the program these are the "marks": {page number: chapter}. "page" is the number in the file name (009.webp is page 9).
+In the program these are the "marks": {page number: chapter}. "page" is the number in the file name (0009.webp is page 9).
 A manga without the block can still have its markers in the file names (009-chapter2.webp), see core/pages.py. The first
 change of such a manga moves them into the block.
 """

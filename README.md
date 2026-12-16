@@ -161,7 +161,7 @@ Your place is **not saved**: the reader opens on page 1, or on the page you clic
 <details>
 <summary><b>What "+ Chapter" does exactly</b></summary>
 
-It works for every manga whose pages are numbered like `001.webp`. A question lets you choose **Full chapter** or **Sub chapter** and shows what will happen before anything is changed.
+It works for every manga whose pages are numbered like `0001.webp`. A question lets you choose **Full chapter** or **Sub chapter** and shows what will happen before anything is changed.
 
 A full chapter:
 
@@ -192,7 +192,7 @@ Press **Admin** at the top of the library.
 
 **Unzip manga** lists the zips that sit in author folders. Tick what you want and press **Unzip**. An author page also shows an **Unzip** button when that author has some.
 
-**Convert to WebP and fix page names** goes through the whole library, turns other images into WebP and names the pages `001`, `002`, ... Folders that are done are remembered and skipped the next time. [What it does exactly](#good-to-know).
+**Convert to WebP and fix page names** goes through the whole library, turns other images into WebP and names the pages `0001`, `0002`, ... Folders that are done are remembered and skipped the next time. [What it does exactly](#good-to-know).
 
 **Check chapter names** finds manga whose folder name does not fit their chapters, for example `Chapters 1-3` with four chapters in it. Press **Check the library**; that only looks. Then tick what you want and press **Rename**. Only the `Chapters 1-N` part is changed or added.
 
@@ -222,7 +222,7 @@ Click an author's name to see only their manga. To put several parts into one ma
 3. Press **Preview merge** to see the new folder name and the number of pages.
 4. Press **Merge selected manga**.
 
-The pages are copied into one new folder and numbered from `001`. Every part becomes a full chapter; a part that already has [sub chapters](#sub-chapters) keeps them. The old folders go to the recycle bin only after the copy was checked. If something fails, the half-made folder goes to the recycle bin and your old folders stay as they were. A folder that already exists and is not empty is never merged into.
+The pages are copied into one new folder and numbered from `0001`. Every part becomes a full chapter; a part that already has [sub chapters](#sub-chapters) keeps them. The old folders go to the recycle bin only after the copy was checked. If something fails, the half-made folder goes to the recycle bin and your old folders stay as they were. A folder that already exists and is not empty is never merged into.
 
 ### Edit page: chapters and pages
 
@@ -261,7 +261,7 @@ Merging makes every part a full chapter, so this is where you correct it. Press 
 1. Click the pages. Shift-click selects everything in between. You can also type them: `2, 5-7`.
 2. Press **Delete**. The question tells you what will happen, also when a chapter would lose all its pages.
 
-The deleted pages go to the recycle bin, the rest is numbered from `001` again, and chapters keep their start. Full chapters also keep their numbers; sub chapters are counted from .5 again.
+The deleted pages go to the recycle bin, the rest is numbered from `0001` again, and chapters keep their start. Full chapters also keep their numbers; sub chapters are counted from .5 again.
 
 Every change on this page is shown first, and undone if copying, renaming or saving fails. If the folder was changed somewhere else meanwhile (another tab, the terminal), the page asks you to reload instead, so a change can never hit the wrong page.
 
@@ -379,18 +379,18 @@ Manga/                                  <- MANGA_ROOT
 │   ├── nhentai-500310 - Some Title.zip <- a zip that waits to be unzipped
 │   ├── nhentai-500303 - Another Title/ <- one manga
 │   │   ├── meta.json                   <- optional: title, tags, likes, and where the chapters start
-│   │   ├── 001.webp
-│   │   └── 002.webp
+│   │   ├── 0001.webp
+│   │   └── 0002.webp
 │   └── [Mori Teacup] 500300 Clockwork Garden Chapters 1-3/    <- a MERGED manga
 │       ├── meta.json                   <- says that chapter 2 starts on page 3
-│       ├── 001.webp
-│       ├── 002.webp
-│       └── 003.webp
+│       ├── 0001.webp
+│       ├── 0002.webp
+│       └── 0003.webp
 └── Sumi Fox/
     └── ...
 ```
 
-- **Pages** are numbered `001`, `002`, ... (more digits only for 1000+ pages) and shown in the order of their numbers.
+- **Pages** are numbered `0001`, `0002`, ... (more digits only for 10000+ pages) and shown in the order of their numbers. Names with fewer digits (`001`) are read just the same; **Convert to WebP and fix page names** or the next change of their pages gives them 4 digits.
 - **Chapter markers** are saved in the [meta.json](#metajson). A folder without markers is one long chapter. Sub chapters are 2.5 to 2.9.
 - **Old manga** have their markers in the page names: `003-chapter2.webp` means *chapter 2 starts on page 3*, `009-chapter2-5.webp` means 2.5. They still work. The first change of their chapters or pages moves the markers into `meta.json` and gives the pages plain names.
 - **Do not rename or delete pages by hand.** The markers know only the page number and do not move along. Use the Edit page.
@@ -491,7 +491,7 @@ A **merged manga** gets a file of its own with the numbers of all its chapters:
 
 - **Deleted means recycle bin.** Manga, pages and the old folders after a merge can all be restored from there. Only two things are really deleted: a zip after it was unzipped successfully, and an original image after its WebP version was checked.
 - **Back up the library** before the first *Convert to WebP and fix page names* on a large library, because it renames many files.
-- **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped. Four images are converted at the same time, with a low priority, so other programs go first; (2) if the pages of a folder are not already named `001`, `002`, ..., the whole folder is renamed in reading order, chapters stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
+- **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped. Four images are converted at the same time, with a low priority, so other programs go first; (2) if the pages of a folder are not already named `0001`, `0002`, ..., the whole folder is renamed: pages that only miss zeros keep their number (`001` becomes `0001`), otherwise they are numbered from 1 in reading order. Chapters stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
 - **Downloading is not part of this program.** It only picks up zips that are already in your download folder. The separate, optional *Manga Downloader* saves them there with a `meta.json` inside, but zips from anywhere else work too.
 
 ---

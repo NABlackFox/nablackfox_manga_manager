@@ -115,9 +115,9 @@ class MergeTest(TerminalTest):
     merged = ALPHA / "[Alpha] 11 One Chapters 1-4"
     self.assertEqual([merged.name], names(ALPHA))
     self.assertEqual({
-        "001.png": "nhentai-11 - [Alpha] One [English]/1", "002.png": "nhentai-11 - [Alpha] One [English]/2",
-        "003.png": "nhentai-12 - [Alpha] Two/1", "004.png": "nhentai-12 - [Alpha] Two/2", "005.png": "nhentai-12 - [Alpha] Two/3",
-        "006.png": "Sub Chapters 1-2/1", "007.png": "Sub Chapters 1-2/2", "008.png": "Sub Chapters 1-2/3",
+        "0001.png": "nhentai-11 - [Alpha] One [English]/1", "0002.png": "nhentai-11 - [Alpha] One [English]/2",
+        "0003.png": "nhentai-12 - [Alpha] Two/1", "0004.png": "nhentai-12 - [Alpha] Two/2", "0005.png": "nhentai-12 - [Alpha] Two/3",
+        "0006.png": "Sub Chapters 1-2/1", "0007.png": "Sub Chapters 1-2/2", "0008.png": "Sub Chapters 1-2/3",
     }, content(merged))
     self.assertEqual(([11, 12], {1: 1, 3: 2, 6: 3, 8: 4}), (meta_of(merged)["ids"], chapters(merged)))
     self.assertEqual(3, len(names(TRASH)))
@@ -127,7 +127,7 @@ class MergeTest(TerminalTest):
     make_manga("Alpha", "Bb Chapters 1-2", 2, (1, 2))
     self.author("Alpha", "2", "2" + ENTER, "1" + ENTER, ENTER, "y", ENTER)
     self.assertEqual(["Bb Chapters 1-3"], names(ALPHA))
-    self.assertEqual("Aa/1", content(ALPHA / "Bb Chapters 1-3")["003.png"])
+    self.assertEqual("Aa/1", content(ALPHA / "Bb Chapters 1-3")["0003.png"])
     self.assertEqual({1: 1, 2: 2, 3: 3}, chapters(ALPHA / "Bb Chapters 1-3"))
 
   def test_nothing_changes(self):
@@ -175,7 +175,7 @@ class EditMergedTest(TerminalTest):
     self.assertEqual([book.name], names(ALPHA))
     pages = content(book)
     self.assertEqual(["New/1", "Other Chapters 1-2/1", "Other Chapters 1-2/2"],
-                     [pages[n] for n in ("007.png", "010.png", "011.png")])
+                     [pages[n] for n in ("0007.png", "0010.png", "0011.png")])
     self.assertEqual(([1, 2, 3, 9], {1: 1, 3: 2, 5: 3, 7: 4, 10: 5, 11: 6}), (meta_of(book)["ids"], chapters(book)))
 
   def test_add_with_a_broken_character(self):
@@ -189,10 +189,10 @@ class EditMergedTest(TerminalTest):
 
   def test_insert(self):
     self.author("Alpha", "3", "2", "1" + ENTER, "x" + ENTER, "5" + ENTER, "2" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
-    self.assertShown("Enter a chapter from 1 to 4.", "become 3-4", "pages 003-006 become 006-009", "3 pages inserted as chapter 2.")
+    self.assertShown("Enter a chapter from 1 to 4.", "become 3-4", "pages 0003-0006 become 0006-0009", "3 pages inserted as chapter 2.")
     self.assertEqual({
-        "001.png": BOOK + "/1", "002.png": BOOK + "/2", "003.png": "New/1", "004.png": "New/2", "005.png": "New/3",
-        "006.png": BOOK + "/3", "007.png": BOOK + "/4", "008.png": BOOK + "/5", "009.png": BOOK + "/6",
+        "0001.png": BOOK + "/1", "0002.png": BOOK + "/2", "0003.png": "New/1", "0004.png": "New/2", "0005.png": "New/3",
+        "0006.png": BOOK + "/3", "0007.png": BOOK + "/4", "0008.png": BOOK + "/5", "0009.png": BOOK + "/6",
     }, content(ALPHA / "Book Chapters 1-4"))
     self.assertEqual({1: 1, 3: 2, 6: 3, 8: 4}, chapters(ALPHA / "Book Chapters 1-4"))
 
@@ -204,10 +204,10 @@ class EditMergedTest(TerminalTest):
 
   def test_update(self):
     self.author("Alpha", "3", "3", "1" + ENTER, "4" + ENTER, "2" + ENTER, "1 1" + ENTER, "1" + ENTER, "y", ENTER, ESC)
-    self.assertShown("Enter a chapter from 1 to 3.", "Enter exactly one number.", "chapter 2: pages 003-004", "pages 005-006 become 006-007",
+    self.assertShown("Enter a chapter from 1 to 3.", "Enter exactly one number.", "chapter 2: pages 0003-0004", "pages 0005-0006 become 0006-0007",
                      "Chapter 2 replaced: 2 pages -> 3 pages.")
     pages = content(self.book)
-    self.assertEqual(("New/1", BOOK + "/5"), (pages["003.png"], pages["006.png"]))
+    self.assertEqual(("New/1", BOOK + "/5"), (pages["0003.png"], pages["0006.png"]))
     self.assertEqual({1: 1, 3: 2, 6: 3}, chapters(self.book))
     self.assertEqual([".replaced_pages_3-4", "New"], names(TRASH))
 
@@ -239,9 +239,9 @@ class EditMergedTest(TerminalTest):
 
   def test_undo(self):
     before = snapshot()
-    for keys, target in ((("1", "1" + ENTER, "1" + ENTER, ENTER, "y"), "008.png"),
-                         (("2", "1" + ENTER, "2" + ENTER, "1" + ENTER, ENTER, "y"), "008.png"),
-                         (("3", "1" + ENTER, "2" + ENTER, "1" + ENTER, "y"), "004.png")):
+    for keys, target in ((("1", "1" + ENTER, "1" + ENTER, ENTER, "y"), "0008.png"),
+                         (("2", "1" + ENTER, "2" + ENTER, "1" + ENTER, ENTER, "y"), "0008.png"),
+                         (("3", "1" + ENTER, "2" + ENTER, "1" + ENTER, "y"), "0004.png")):
       with rename_fails_at(target):
         self.author("Alpha", "3", *keys, ENTER, ESC)
       self.assertShown("Failed: the file is in use", "Everything was rolled back. Nothing was changed.")
@@ -253,7 +253,7 @@ class EditMergedTest(TerminalTest):
     self.assertShown("Leftover folder from an earlier run")
 
   def test_missing_marker(self):
-    (self.book / "003-chapter2.png").rename(self.book / "003.png")
+    (self.book / "0003-chapter2.png").rename(self.book / "0003.png")
     self.author("Alpha", "3", "2", "1" + ENTER, "2" + ENTER, "4" + ENTER, ESC, ESC, ESC, ESC)
     self.assertShown("Chapter 2 has no marker", "no marker")
     self.author("Alpha", "3", "3", "1" + ENTER, "1" + ENTER, ESC, ESC, ESC)
@@ -275,12 +275,20 @@ class EditMergedTest(TerminalTest):
     self.assertShown("The folder will not be renamed")
 
   def test_thousand_pages(self):
-    big = make_manga("Alpha", "Big Chapters 1-1", 999, (1,))
+    big = make_manga("Alpha", "Big Chapters 1-1", 999, (1,), width=3)
     self.author("Alpha", "3", "1", "1" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
-    self.assertShown("all 999 existing pages are renamed to 4 digits")
+    self.assertShown("Page names get 4 digits, so every page is renamed.")
     self.assertFalse(big.exists())
     pages = content(ALPHA / "Big Chapters 1-2")
     self.assertEqual(("Big Chapters 1-1/1", "New/1"), (pages["0001.png"], pages["1000.png"]))
+
+  def test_ten_thousand_pages(self):
+    big = make_manga("Alpha", "Big Chapters 1-1", 1, (1,))
+    (big / "9999.png").write_bytes(picture("last"))                # only the number counts
+    self.author("Alpha", "3", "1", "1" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
+    self.assertShown("Page names get 5 digits, so every page is renamed.")
+    pages = content(ALPHA / "Big Chapters 1-2")
+    self.assertEqual(("Big Chapters 1-1/1", "last", "New/1"), (pages["00001.png"], pages["09999.png"], pages["10000.png"]))
 
 
 class MarkerTest(TerminalTest):
@@ -296,7 +304,7 @@ class MarkerTest(TerminalTest):
   def test_first_marker(self):
     plain = make_manga("Alpha", "Plain", 2)
     self.author("Alpha", "4", "1" + ENTER, "1" + ENTER, "1" + ENTER, "y", ESC, ESC)
-    self.assertEqual((["001.png", "002.png", "meta.json"], {1: 1}), (names(plain), chapters(plain)))
+    self.assertEqual((["0001.png", "0002.png", "meta.json"], {1: 1}), (names(plain), chapters(plain)))
 
   def test_undo_and_nothing(self):
     (ALPHA / "Empty").mkdir(parents=True)
@@ -304,7 +312,7 @@ class MarkerTest(TerminalTest):
     self.assertShown("No folder with numbered pages")
     make_manga("Alpha", BOOK, 6, (1, 3, 5))
     before = snapshot()
-    with rename_fails_at("003.png"):
+    with rename_fails_at("0003.png"):
       self.author("Alpha", "4", "1" + ENTER, "2" + ENTER, "4" + ENTER, "y", ENTER, ESC, ESC)
     self.assertShown("Failed: the file is in use", "Everything was rolled back.")
     self.assertEqual(before, snapshot())
@@ -316,7 +324,7 @@ class DeletePagesTest(TerminalTest):
     book = make_manga("Alpha", BOOK, 6, (1, 3, 5))
     self.author("Alpha", "5", "1" + ENTER, "3" + ENTER, "5-6 3" + ENTER, ENTER, "y", "y", "y", ENTER)
     self.assertShown("[chapter 2 marker]", "Already added, skipped: 3", "WARNING 3/3", "Removed 3 image file(s)", "3 numbered page image(s) remain")
-    self.assertEqual({"001.png": BOOK + "/1", "002.png": BOOK + "/2", "003.png": BOOK + "/4"}, content(book))
+    self.assertEqual({"0001.png": BOOK + "/1", "0002.png": BOOK + "/2", "0003.png": BOOK + "/4"}, content(book))
     self.assertEqual({1: 1, 3: 2}, chapters(book))
     self.assertEqual([".delete_pages_staging"], names(TRASH))
 
@@ -332,14 +340,14 @@ class DeletePagesTest(TerminalTest):
     plain = make_manga("Alpha", "Plain", 4)
     pick = ("5", "1" + ENTER, "1" + ENTER, ENTER, "y", "y", "y", ENTER)
     before = snapshot()
-    with rename_fails_at("002.png"):
+    with rename_fails_at("0002.png"):
       self.author("Alpha", *pick)
     self.assertShown("Deletion/renumbering failed: the file is in use")
     self.assertEqual(before, snapshot())
-    (plain / "002.jpg").write_bytes(b"x")
+    (plain / "0002.jpg").write_bytes(b"x")
     self.author("Alpha", *pick)
     self.assertShown("appear more than once with different extensions: 2")
-    (plain / "002.jpg").unlink()
+    (plain / "0002.jpg").unlink()
     trash_refuses.add(".delete_pages_staging")
     self.author("Alpha", *pick)
     self.assertShown("could not be sent to the recycle bin", "still in the hidden folder")

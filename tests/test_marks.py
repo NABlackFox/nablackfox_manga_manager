@@ -102,7 +102,7 @@ class MarksTest(WebTest):
       self.refuse(500, "the disk is full", "chapters/run", **data)
     self.send("chapters/run", **data)
     self.assertEqual(([5, 9], {1: 1, 3: 2, 5: 3}), (meta_of(ALPHA / BOOK)["ids"], chapters(ALPHA / BOOK)))
-    self.assertEqual(["Same/1", "Same/2"], [content(ALPHA / BOOK)[page] for page in ("003.png", "004.png")])
+    self.assertEqual(["Same/1", "Same/2"], [content(ALPHA / BOOK)[page] for page in ("0003.png", "0004.png")])
 
   def test_wrong_page_count_is_undone(self):
     book, copy = make_manga("Alpha", BOOK, 6, (1, 3, 5), meta=META, saved=True), shutil.copy2
@@ -138,22 +138,47 @@ class MarksTest(WebTest):
 
   def test_convert(self):
     book = make_manga("Alpha", BOOK, 6, (1, 3, 5), meta=META, saved=True)
-    (book / "002.png").unlink()
-    (book / "000.png").write_bytes(picture("first"))
+    (book / "0002.png").unlink()
+    (book / "0000.png").write_bytes(picture("first"))
     (book / "01x.png").write_bytes(picture("odd"))                 # not a page name, so everything is numbered again
     before = self.shown()
     self.ok("/api/admin/convert", {})
     self.job()
-    self.assertEqual([f"00{number}.webp" for number in range(1, 8)] + ["meta.json"], names(book))
+    self.assertEqual([f"000{number}.webp" for number in range(1, 8)] + ["meta.json"], names(book))
     self.assertEqual(before, self.shown())
     self.assertEqual({1, 2, 3}, set(chapters(book).values()))
+
+  def test_convert_only_adds_zeros(self):
+    """Three digits become four. A page that is missing stays missing, so every page keeps its number and its chapter."""
+    for saved in (False, True):
+      with self.subTest(saved=saved):
+        book = make_manga("Alpha", f"{saved} Chapters 1-3", 6, (1, 3, 5), meta=META, width=3, saved=saved)
+        (book / "002.png").unlink()
+        self.ok("/api/admin/convert", {})
+        self.job()
+        self.assertEqual(["0001.webp", "0003.webp", "0004.webp", "0005.webp", "0006.webp", "meta.json"], names(book))
+        self.assertEqual({1: 1, 3: 2, 5: 3}, chapters(book))
+
+  def test_convert_counts_again(self):
+    """Adding zeros is not enough: a page 0, two files for one name, or two chapters on one page."""
+    zero = make_manga("Alpha", "Zero", 2, width=3)
+    (zero / "000.png").write_bytes(picture("first"))
+    same = make_manga("Alpha", "Same", 2, width=3)
+    (same / "01.png").write_bytes(picture("second one"))
+    two = make_manga("Alpha", "Two", 2, (1, 2), width=3)
+    (two / "002-chapter3.png").write_bytes(picture("third"))
+    self.ok("/api/admin/convert", {})
+    self.job()
+    for book in (zero, same, two):
+      self.assertEqual(["0001.webp", "0002.webp", "0003.webp"], [name for name in names(book) if name != "meta.json"])
+    self.assertEqual({1: 1, 2: 2, 3: 3}, chapters(two))
 
   def test_manga_without_chapters_gets_no_file(self):
     plain = make_manga("Alpha", "Plain", 3, width=1)
     self.ok("/api/admin/convert", {})
     self.job()
     self.send("delete/run", "Plain", numbers=[2])
-    self.assertEqual(["001.webp", "002.webp"], names(plain))
+    self.assertEqual(["0001.webp", "0002.webp"], names(plain))
 
   def test_merge_old_and_new(self):
     make_manga("Alpha", "One Chapters 1-2", 3, {1: "1", 2: "1-5", 3: "2"}, meta={"id": 1}, saved=True)
@@ -164,7 +189,7 @@ class MarksTest(WebTest):
 
   def test_two_chapters_on_one_page(self):
     book = make_manga("Alpha", BOOK, 6, (1, 3))
-    (book / "003-chapter3.jpg").write_bytes(picture("twice", "JPEG"))
+    (book / "0003-chapter3.jpg").write_bytes(picture("twice", "JPEG"))
     before = snapshot()
     self.refused(409, "/api/chapter/mark" + manga("Alpha", BOOK), {"index": 5}, "both start at page 3")
     self.refuse(409, "both start at page 3", "marker/run", chapter=1, start=2)

@@ -142,21 +142,21 @@ class ConvertTest(TerminalTest):
     for name in ("page_2.jpg", "page_10.jpg", "page_1.jpg"):
       (odd / name).write_bytes(picture(name, "JPEG"))
     clash = make_manga("Beta", "Clash", 2)
-    (clash / "001.webp").write_bytes(picture("clash", "WEBP"))
+    (clash / "0001.webp").write_bytes(picture("clash", "WEBP"))
     broken = make_manga("Beta", "Broken", 1)
-    (broken / "002.png").write_bytes(b"no picture")
-    (broken / "003.__webp_tmp__.webp").write_bytes(b"left over")
+    (broken / "0002.png").write_bytes(b"no picture")
+    (broken / "0003.__webp_tmp__.webp").write_bytes(b"left over")
     (LIBRARY / "Alpha" / "face.png").write_bytes(picture("face"))
     make_manga("Beta", "Ready", 2, ext=".webp")
     self.convert()
-    self.assertShown("Found 2 author folder(s), 5 chapter folder(s).", "[AUTHOR IMAGE] Alpha: 1 converted", "001.webp already exists",
+    self.assertShown("Found 2 author folder(s), 5 chapter folder(s).", "[AUTHOR IMAGE] Alpha: 1 converted", "0001.webp already exists",
                      "(nothing to change)", "Images renamed:          ")
-    self.assertEqual(["001-chapter1.webp", "002.webp", "003-chapter2.webp"], names(book))
-    self.assertEqual(["001.webp", "002.webp", "003.webp"], names(odd))
-    self.assertEqual(["001.webp", "002.png"], names(broken))
+    self.assertEqual(["0001-chapter1.webp", "0002.webp", "0003-chapter2.webp"], names(book))
+    self.assertEqual(["0001.webp", "0002.webp", "0003.webp"], names(odd))
+    self.assertEqual(["0001.webp", "0002.png"], names(broken))
     self.assertIn("face.webp", names(LIBRARY / "Alpha"))
     remembered = json.loads((PROGRAM / "webp_converted.json").read_text(encoding="utf-8"))
-    self.assertEqual((2, str(LIBRARY), ["Alpha/Book Chapters 1-2", "Beta/Odd", "Beta/Ready"]),
+    self.assertEqual((3, str(LIBRARY), ["Alpha/Book Chapters 1-2", "Beta/Odd", "Beta/Ready"]),
                      (remembered["version"], remembered["root"], sorted(remembered["folders"])))
 
     shutil.rmtree(odd)
@@ -165,21 +165,38 @@ class ConvertTest(TerminalTest):
 
   def test_same_name_twice(self):
     book = make_manga("Alpha", "Book", 2)
-    (book / "001.jpg").write_bytes(picture("other", "JPEG"))
-    for name in ("002.__webp_tmp__.webp", "002.png.__webp_tmp__"):       # left over from a crash
+    (book / "0001.jpg").write_bytes(picture("other", "JPEG"))
+    for name in ("0002.__webp_tmp__.webp", "0002.png.__webp_tmp__"):       # left over from a crash
       (book / name).write_bytes(b"left over")
     self.convert()
-    self.assertShown("001.png: 001.webp already exists", "2 converted, 0 renamed, 1 skipped")
-    self.assertEqual(["001.png", "001.webp", "002.webp"], names(book))
+    self.assertShown("0001.png: 0001.webp already exists", "2 converted, 0 renamed, 1 skipped")
+    self.assertEqual(["0001.png", "0001.webp", "0002.webp"], names(book))
+
+  def test_same_name_twice_keeps_its_number(self):
+    book = make_manga("Alpha", "Book", 2, width=3)
+    (book / "001.webp").write_bytes(picture("other", "WEBP"))
+    self.convert()
+    self.assertShown("001.png: 001.webp already exists")
+    self.assertEqual(["0001.png", "0001.webp", "0002.webp"], names(book))
+
+  def test_finished_by_an_older_version(self):
+    """Folders that were finished when pages had three digits are checked once more."""
+    book = make_manga("Alpha", "Book", 2, ext=".webp", width=3)
+    remembered = {"version": 2, "root": str(LIBRARY), "folders": {"Alpha/Book": {"mtime": book.stat().st_mtime_ns}}}
+    (PROGRAM / "webp_converted.json").write_text(json.dumps(remembered), encoding="utf-8")
+    self.convert()
+    self.assertEqual({"0001.webp": "Book/1", "0002.webp": "Book/2"}, content(book))
+    self.convert()
+    self.assertShown("(already converted)")
 
   def test_rename_is_undone(self):
     book = make_manga("Alpha", "Book", 3, ext=".webp", width=1)
-    with rename_fails_at("002.webp"):
+    with rename_fails_at("0002.webp"):
       self.convert()
     self.assertShown("could not rename pages (the file is in use). Nothing was renamed.")
     self.assertEqual({f"{n}.webp": f"Book/{n}" for n in (1, 2, 3)}, content(book))
     self.convert()
-    self.assertEqual({f"00{n}.webp": f"Book/{n}" for n in (1, 2, 3)}, content(book))
+    self.assertEqual({f"000{n}.webp": f"Book/{n}" for n in (1, 2, 3)}, content(book))
 
   def test_empty_library(self):
     (LIBRARY / "Alpha").mkdir()

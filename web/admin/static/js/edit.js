@@ -181,7 +181,7 @@
       title: "Delete " + picked.size + (picked.size === 1 ? " page?" : " pages?"), button: "Delete", danger: true,
       list: ["Pages: " + ranges(picked), ...(plan.gone.length ? ["Nothing is left of chapter " + ranges(plan.gone)
         + ", so its marker goes too. The other chapters keep their numbers" + (plan.gone.every(isFull) ? "." : ", only later sub chapters of the same chapter move up.")] : [])],
-      note: "The pages are moved to the recycle bin. The " + plan.remaining + " remaining pages are renumbered from 001.",
+      note: "The pages are moved to the recycle bin. The " + plan.remaining + " remaining pages are renumbered from 0001.",
     }),
     async (result) => { await load(); $("note").textContent = result.warning; });
 
@@ -190,7 +190,7 @@
     document.title = "Edit " + data.title;
     $("title").textContent = data.title;
     $("chapter-list").replaceChildren(...data.chapters.map(chapterRow));
-    if (!data.chapters.length) $("chapter-list").append(el("li", { className: "empty" }, "The pages of this manga are not numbered 001, 002, ... Use Admin > Convert to WebP and fix page names first."));
+    if (!data.chapters.length) $("chapter-list").append(el("li", { className: "empty" }, "The pages of this manga are not numbered 0001, 0002, ... Use Admin > Convert to WebP and fix page names first."));
     order = order.filter((name) => data.others.some((o) => o.name === name));
     drawAdd();
     $("pages-count").textContent = data.pages.length;

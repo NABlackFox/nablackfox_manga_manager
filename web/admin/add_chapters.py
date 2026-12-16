@@ -72,7 +72,7 @@ def _lines(change, action):
     lines.append(f"{_span('Page', min(tail), max(tail))} become{'s' if len(tail) == 1 else ''} "
                  f"{_span('page', min(tail) + splice.delta, max(tail) + splice.delta)}")
   if splice.repad:
-    lines.append(f"The page count now needs {splice.digits} digits, so every page is renamed to {splice.digits} digits")
+    lines.append(f"Page names get {splice.digits} digits, so every page is renamed")
   if manga.unnumbered:
     lines.append(f"{manga.unnumbered} image(s) with names that are not numbers stay as they are")
   total = len(manga.numbered)

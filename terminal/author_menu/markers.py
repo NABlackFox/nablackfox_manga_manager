@@ -14,7 +14,7 @@ def run_markers(author, library):
   screen = Screen(library, "Edit chapter marker", author)
   folders = [folder for folder in list_subfolders(library / author) if MangaPages(folder).numbered]
   if not folders:
-    show_message(screen, "No folder with numbered pages (001.png, 002.png, ...) found.")
+    show_message(screen, "No folder with numbered pages (0001.png, 0002.png, ...) found.")
     return
   while True:
     folder = ask_one(screen, folders, "Enter the number of the manga folder.")

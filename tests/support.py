@@ -122,7 +122,7 @@ def picture(label, kind="PNG"):
   return data.getvalue()
 
 
-def make_manga(author, name, pages, chapters=(), meta=None, ext=".png", width=3, saved=False):
+def make_manga(author, name, pages, chapters=(), meta=None, ext=".png", width=4, saved=False):
   """A manga folder. `chapters` lists the pages that start chapter 1, 2, 3 ..., or is {page: marker} like {5: "2-5"}.
 
   An old manga has them in the file names. saved=True makes a new one, with the chapters in its meta.json.

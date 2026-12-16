@@ -40,7 +40,7 @@ def plan_new_chapter(folder, index, sub=False):
     raise MarkError("That page does not exist.")
   here = manga.images[index]
   if parse_page(here) is None:
-    raise MarkError("This page is not numbered like 001.png, so it cannot hold a chapter marker.")
+    raise MarkError("This page is not numbered like 0001.png, so it cannot hold a chapter marker.")
   number, chapter_here = parse_page(here)[0], manga.chapter_of(here)
   _only_once(manga, number)
   if chapter_here:

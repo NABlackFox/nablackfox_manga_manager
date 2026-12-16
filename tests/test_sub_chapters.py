@@ -77,9 +77,9 @@ class KindTest(SubWebTest):
       self.refuse(says, "kind/run", name, chapter=chapter, sub=sub)
     for says, data in (("Choose a chapter.", {"sub": True}), ("does not exist", {"chapter": 2.4, "sub": True}), ("full chapter or sub", {"chapter": 3})):
       self.refuse(says, "kind/run", name, 400, **data)
-    (book / "002-chapter2.png").rename(book / "002.png")
+    (book / "0002-chapter2.png").rename(book / "0002.png")
     self.refuse("Chapter 2 has no marker.", "kind/run", name, chapter=2, sub=True)
-    (book / "012.png").rename(book / "012-chapter1.png")
+    (book / "0012.png").rename(book / "0012-chapter1.png")
     self.refuse("Chapter 1 has more than one marker.", "kind/run", name, chapter=4.5, sub=False)
 
   def test_chapter_before_has_no_marker(self):
@@ -95,7 +95,7 @@ class KindTest(SubWebTest):
 
   def test_rename_fails_and_name_taken(self):
     make_manga("Alpha", "Book Chapters 1-3", 3, (1, 2, 3))
-    with rename_fails_at("003.png"):
+    with rename_fails_at("0003.png"):
       self.refuse("Could not save the chapters", "kind/run", "Book Chapters 1-3", 500, chapter=2, sub=True)
     with rename_fails_at("Book Chapters 1-2"):
       result = self.edit("kind/run", "Book Chapters 1-3", chapter=3, sub=True)
@@ -175,7 +175,7 @@ class OtherFunctionsTest(SubWebTest):
     self.assertEqual("1 2 2.5 3 3.5 3.6 4", markers("Book Chapters 1-4"))
     self.edit("chapters/run", "Book Chapters 1-4", action="insert", names=["New"], chapter="4")
     self.assertEqual("1 2 2.5 3 3.5 3.6 4 5", markers("Book Chapters 1-5"))      # in front of 4, behind 3.6
-    self.assertEqual("New/1", content(ALPHA / "Book Chapters 1-5")["009.png"])
+    self.assertEqual("New/1", content(ALPHA / "Book Chapters 1-5")["0009.png"])
 
   def test_replace(self):
     self.assertEqual("Chapter 2: pages 3-4 (2 pages) are taken out", self.edit("chapters/plan", self.NAME, action="replace", names=["New"], chapter="2")["lines"][0])
@@ -183,23 +183,23 @@ class OtherFunctionsTest(SubWebTest):
     self.refuse("Enter a chapter from 1 to 4.", "chapters/plan", self.NAME, action="insert", names=["New"], chapter="2.5")
     self.edit("chapters/run", self.NAME, action="replace", names=["New"], chapter="2.6")
     self.assertEqual("1 2 2.5 2.6 3", markers(self.NAME))
-    self.assertEqual("New/1", content(self.book)["006.png"])
+    self.assertEqual("New/1", content(self.book)["0006.png"])
 
   def test_delete_pages(self):
     self.assertEqual([2.5], self.edit("delete/plan", self.NAME, numbers=[5])["gone"])
     self.edit("delete/run", self.NAME, numbers=[3, 5])
-    self.assertEqual({"001.png": 1, "002.png": 2, "003.png": 4, "004.png": 6, "005.png": 7, "006.png": 8},
+    self.assertEqual({"0001.png": 1, "0002.png": 2, "0003.png": 4, "0004.png": 6, "0005.png": 7, "0006.png": 8},
                      {name: int(page.split("/")[1]) for name, page in content(self.book).items()})
     self.assertEqual({1: 1, 3: 2, 4: 2.5, 5: 3}, chapters(self.book))
 
   def test_convert(self):
-    (self.book / "009.png").write_bytes(picture("more"))
+    (self.book / "0009.png").write_bytes(picture("more"))
     for file in list(self.book.iterdir()):
-      file.rename(file.with_name(file.name[1:]))                # two digits, so every page gets another name
+      file.rename(file.with_name(file.name[1:]))                # three digits, so every page gets another name
     self.ok("/api/admin/convert", {})
     self.job()
     self.assertEqual("1 2 2.5 2.6 3", markers(self.NAME))
-    self.assertIn("005.webp", names(self.book))
+    self.assertIn("0005.webp", names(self.book))
 
   def test_check_names(self):
     make_manga("Alpha", "Ahead Chapters 1-4", 3, {1: "1", 2: "1-5", 3: "2"})
@@ -229,5 +229,5 @@ class SubTerminalTest(TerminalTest):
     self.author("Alpha", "2", "2 1" + ENTER, ENTER, ESC, ESC)
     self.assertShown("3 chapters, 1 sub chapter", "4 chapter(s) and 1 sub chapter in total")
     self.author("Alpha", "3", "3", "1" + ENTER, "2" + ENTER, "1" + ENTER, "y", ENTER, ESC)
-    self.assertShown("chapter 2: pages 003-004", "3 chapters, 1 sub chapter in total.")
+    self.assertShown("chapter 2: pages 0003-0004", "3 chapters, 1 sub chapter in total.")
     self.assertEqual("1 2 2.5 3", markers("Book Chapters 1-3"))

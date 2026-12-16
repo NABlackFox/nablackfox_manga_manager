@@ -1,4 +1,4 @@
-"""Convert every picture of the library to .webp and give the pages proper names (001.webp, 002.webp ...).
+"""Convert every picture of the library to .webp and give the pages proper names (0001.webp, 0002.webp ...).
 
 convert_library tells a "report" about every step. The terminal has a report that prints
 (terminal/admin_menu/convert.py), the web has one that fills a progress bar (web/admin/convert.py).
@@ -129,7 +129,7 @@ def convert_images(sources):
 # ---------- page names ----------
 
 def names_are_correct(files):
-  """True when every page is named like 001.webp (or 001-chapter2.webp, an old manga), all with the same number of digits (at least 3)."""
+  """True when every page is named like 0001.webp (or 0001-chapter2.webp, an old manga), all with the same number of digits (at least 4)."""
   digits = set()
   for file in files:
     match = PAGE_RE.match(file.stem)
@@ -140,13 +140,16 @@ def names_are_correct(files):
 
 
 def plan_names(manga):
-  """(renames, marks): the renames [(file, new path)] that number the pages in reading order, and where the chapters start then.
+  """(renames, marks): the renames [(file, new path)] that give the pages proper names, and where the chapters start then.
 
+  Pages that only miss zeros keep their numbers. Otherwise they are numbered from 1 in reading order.
   ([], {}) when the names are already correct: then nothing has to change.
   """
   files = manga.images
   if names_are_correct(files):
     return [], {}
+  if (padded := _plan_zeros(manga)) is not None:
+    return padded
   digits = max(MIN_DIGITS, len(str(len(files))))
   renames = []
   for number, file in enumerate(files, start=1):
@@ -154,6 +157,21 @@ def plan_names(manga):
     if target.name != file.name:
       renames.append((file, target))
   return renames, {number: manga.chapter_of(file) for number, file in enumerate(files, start=1) if manga.chapter_of(file)}
+
+
+def _plan_zeros(manga):
+  """The same as plan_names, but every page keeps its number (001.webp -> 0001.webp). None when that is not possible."""
+  if manga.unnumbered or 0 in manga.pages:
+    return None
+  digits = max(MIN_DIGITS, len(str(manga.last_page)))
+  targets = [(file, file.with_name(page_name(number, digits, file.suffix))) for number, file in manga.numbered]
+  if len({target.name.lower() for _file, target in targets}) < len(targets):       # 1.webp and 01.webp
+    return None
+  try:
+    marks = manga.marks()
+  except ValueError:                       # two chapters start on one page
+    return None
+  return [(file, target) for file, target in targets if target.name != file.name], marks
 
 
 # ---------- one folder ----------

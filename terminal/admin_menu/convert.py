@@ -67,7 +67,7 @@ def _fit(text):
 def convert_to_webp(library):
   Screen(library, "Convert images to WebP and fix page names", "Admin").open()
   print("  Goes through the whole library. Images that are not WebP are converted, and pages get")
-  print("  the names 001, 002, ...")
+  print("  the names 0001, 0002, ...")
   print("  The originals are deleted after each new file was checked. This can take long the first time.\n")
   if not confirm():
     return

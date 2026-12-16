@@ -1,6 +1,6 @@
 """The pages of a manga and how their files are named.
 
-A page is "001.png". Where the chapters start is saved in the meta.json, see core/chapters/marks.py.
+A page is "0001.png" (older ones "001.png" are read just the same). Where the chapters start is saved in the meta.json, see core/chapters/marks.py.
 
 Older manga have it in the file names instead: "007-chapter2.png", or "009-chapter2-5.png" for sub chapter 2.5. These names
 are still read, but no longer made. Every rule about page names is in this file.
@@ -12,10 +12,10 @@ from core.chapters.number import make_number
 from core.files import list_images
 
 PAGE_RE = re.compile(r"^(\d+)(?:-chapter(\d+)(?:-([5-9]))?)?$", re.IGNORECASE)
-MIN_DIGITS = 3                # 001, 002 ... (more digits only for 1000+ pages)
+MIN_DIGITS = 4                # 0001, 0002 ... (more digits only for 10000+ pages)
 
 # What the first page can be called, the best name first. It is the cover of the manga.
-FIRST_PAGE_NAMES = ("1", "01", "001", "1-chapter1", "01-chapter1", "001-chapter1")
+FIRST_PAGE_NAMES = ("1", "01", "001", "0001", "1-chapter1", "01-chapter1", "001-chapter1", "0001-chapter1")
 
 
 def parse_page(file):
@@ -31,7 +31,7 @@ def parse_page(file):
 
 
 def page_name(number, digits, suffix):
-  """Build a page file name, e.g. 007.png."""
+  """Build a page file name, e.g. 0007.png."""
   return f"{number:0{digits}d}{suffix}"
 
 

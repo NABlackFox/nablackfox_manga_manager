@@ -66,7 +66,7 @@ def _warn_three_times(folder, selected):
        "These image files will be moved to the recycle bin."),
       ("WARNING 2/3: RENUMBERING", "  Are you absolutely sure? (y/n) ",
        f"Folder: {folder.name}",
-       "All remaining numbered pages will be renumbered from 001.",
+       "All remaining numbered pages will be renumbered from 0001.",
        "Chapter markers may move to the first surviving page of their chapter."),
       ("WARNING 3/3: FINAL CONFIRMATION", "  Delete these pages now? (y/n) ",
        "This changes filenames and sends selected pages to the recycle bin.",

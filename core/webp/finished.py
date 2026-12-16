@@ -1,7 +1,7 @@
 """Remembers which manga folders are already fully converted, so they are skipped the next time.
 
 webp_converted.json looks like this:
-  {"version": 2, "root": "D:/manga", "folders": {"AuthorA/Chapter 1": {"mtime": 1730000000000000000}}}
+  {"version": 3, "root": "D:/manga", "folders": {"AuthorA/Chapter 1": {"mtime": 1730000000000000000}}}
 
 The mtime is the folder's "last changed" stamp right after converting. When pages are added or removed later the stamp
 changes, so the folder is checked again. Deleting the file makes every folder be checked again.
@@ -10,7 +10,7 @@ import json
 
 import config
 
-VERSION = 2         # raise it to make every folder be checked again
+VERSION = 3         # raise it to make every folder be checked again
 FILE = config.PROJECT_ROOT / "webp_converted.json"
 
 

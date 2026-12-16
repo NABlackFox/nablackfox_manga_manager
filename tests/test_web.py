@@ -43,7 +43,7 @@ class LookingTest(WebTest):
     answer = self.ok("/api/manga" + manga("Alpha", "Book"))
     self.assertEqual(("Alpha", "Book", 99, "The Book"), (answer["author"], answer["title"], answer["meta"]["pages"], answer["meta"]["title"]))
     self.assertEqual([{"chapter": 1, "w": 6, "h": 9}, {"chapter": None, "w": 6, "h": 9}, {"chapter": 2, "w": 6, "h": 9}], answer["pages"])
-    (self.folder / "003-chapter2.png").unlink()
+    (self.folder / "0003-chapter2.png").unlink()
     again = self.ok("/api/manga" + manga("Alpha", "Book"))
     self.assertNotEqual(answer["version"], again["version"])
     self.assertEqual(2, len(again["pages"]))
@@ -75,13 +75,13 @@ class LookingTest(WebTest):
 
   def test_other_formats_are_not_opened(self):
     """Pillow goes by the content. A rare format under the name of a page is not opened."""
-    (self.folder / "002.png").write_bytes(picture("rare", "TIFF"))
+    (self.folder / "0002.png").write_bytes(picture("rare", "TIFF"))
     page = self.ok("/api/manga" + manga("Alpha", "Book"))["pages"][1]
     self.assertEqual((None, None), (page["w"], page["h"]))
     self.refused(404, "/pthumb" + manga("Alpha", "Book") + "&i=1", says="Not found")
     for kind in ("JPEG", "PNG", "WEBP", "GIF", "BMP"):
       folder = make_manga("Alpha", kind, 1)
-      (folder / "001.png").write_bytes(picture("page", kind))         # a wrong name is harmless
+      (folder / "0001.png").write_bytes(picture("page", kind))         # a wrong name is harmless
       self.assertEqual(6, self.ok("/api/manga" + manga("Alpha", kind))["pages"][0]["w"], kind)
 
   def test_pages_and_files(self):
@@ -213,7 +213,7 @@ class NewChapterTest(WebTest):
     answer = self.plan_and_mark("A", 1)
     self.assertEqual(('The folder keeps its name, because "A Chapters 1-2" already exists', "A"), (answer["lines"][-1], answer["name"]))
     self.assertEqual({1: 1, 2: 2}, chapters(ALPHA / "A"))
-    self.assertEqual(["001.png"], names(ALPHA / "A Chapters 1-2"))
+    self.assertEqual(["0001.png"], names(ALPHA / "A Chapters 1-2"))
 
   def test_folder_rename_fails(self):
     make_manga("Alpha", "A", 2)
@@ -225,14 +225,14 @@ class NewChapterTest(WebTest):
   def test_refused(self):
     folder = make_manga("Alpha", "A", 4, (2,))
     (folder / "cover.png").write_bytes(picture("cover"))
-    (folder / "004.jpg").write_bytes(picture("twice"))
-    (folder / "002-chapter1.png").rename(folder / "002-chapter1.png")
+    (folder / "0004.jpg").write_bytes(picture("twice"))
+    (folder / "0002-chapter1.png").rename(folder / "0002-chapter1.png")
     before = snapshot()
     for index, says in ((99, "That page does not exist."), (1, "Chapter 1 already starts on this page."), (0, "A page before the first chapter"),
                         (3, "exists more than once"), (5, "is not numbered")):
       self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": index}, says)
     self.refused(400, "/api/chapter/plan" + manga("Alpha", "A"), {}, "Bad request.")
-    with rename_fails_at("002.png"):
+    with rename_fails_at("0002.png"):
       self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": 2}, "Could not save the chapters (the file is in use). Nothing was changed.")
     self.assertEqual(before, snapshot())
 
@@ -258,7 +258,7 @@ class EditTest(WebTest):
     view = self.ok("/api/edit" + self.at)
     self.assertEqual((BOOK, True, [{"chapter": 1, "starts": [1]}, {"chapter": 2, "starts": [3]}, {"chapter": 3, "starts": [5]}]),
                      (view["title"], view["merged"], view["chapters"]))
-    self.assertEqual({"name": "003-chapter2.png", "number": 3, "chapter": 2}, view["pages"][2])
+    self.assertEqual({"name": "0003-chapter2.png", "number": 3, "chapter": 2}, view["pages"][2])
     self.assertEqual([{"name": "New", "pages": 3, "merged": False}, {"name": "Other Chapters 1-2", "pages": 2, "merged": True}], view["others"])
     plain = self.ok("/api/edit" + manga("Alpha", "New"))
     self.assertEqual((False, [], [{"chapter": 1, "starts": []}]), (plain["merged"], plain["others"], plain["chapters"]))
@@ -292,13 +292,13 @@ class EditTest(WebTest):
     data = {"action": "insert", "names": ["New"], "chapter": 2}
     self.assertEqual(["Chapter 2: New (3 pages, as pages 3-5)", "Chapters 2-3 become chapters 3-4", "Pages 3-6 become pages 6-9",
                       "6 pages become 9 pages in total"], self.send("chapters/plan", **data)["lines"])
-    with rename_fails_at("009.png"):
+    with rename_fails_at("0009.png"):
       self.refuse(500, "the file is in use Everything was rolled back. Nothing was changed.", "chapters/run", **data)
     trash_refuses.add("New")
     with rename_fails_at("Book Chapters 1-4"):
       self.assertEqual({"name": BOOK, "warning": "New could not be moved to the recycle bin (the recycle bin is full). "
                         "The manga folder could not be renamed (the file is in use)."}, self.send("chapters/run", **data))
-    self.assertEqual("New/1", content(self.book)["003.png"])
+    self.assertEqual("New/1", content(self.book)["0003.png"])
     self.assertEqual({1: 1, 3: 2, 6: 3, 8: 4}, chapters(self.book))
 
   def test_replace(self):
@@ -329,10 +329,10 @@ class EditTest(WebTest):
     for status, says, numbers in ((400, "Select at least one page.", []), (400, "Invalid page number.", ["1"]), (409, "There is no page 9", [9]),
                                   (400, "These are all the pages.", [1, 2, 3, 4, 5, 6])):
       self.refuse(status, says, "delete/run", numbers=numbers)
-    with rename_fails_at("003.png"):
+    with rename_fails_at("0003.png"):
       self.refuse(500, "Deleting failed: the file is in use. Everything was put back", "delete/run", numbers=[3, 4, 5])
     self.assertEqual({"deleted": 3, "remaining": 3, "warning": ""}, self.send("delete/run", numbers=[3, 4, 5]))
-    self.assertEqual({"001.png": BOOK + "/1", "002.png": BOOK + "/2", "003.png": BOOK + "/6"}, content(self.book))
+    self.assertEqual({"0001.png": BOOK + "/1", "0002.png": BOOK + "/2", "0003.png": BOOK + "/6"}, content(self.book))
     self.assertEqual({1: 1, 3: 3}, chapters(self.book))
     trash_refuses.add(".delete_pages_staging")
     self.assertIn("hidden folder .delete_pages_staging", self.send("delete/run", numbers=[1])["warning"])
@@ -399,23 +399,23 @@ class AdminTest(WebTest):
     job = self.job()
     self.assertEqual("4 images converted, 1 renamed, 0 skipped, 1 failed. 1 folders changed, 0 had nothing to do.", job["summary"])
     self.assertEqual(["ok", "warn", "bad", "ok"], [kind for kind, _text in job["lines"]])
-    self.assertEqual(["001.webp", "002.webp"], names(ALPHA / "Good"))
+    self.assertEqual(["0001.webp", "0002.webp"], names(ALPHA / "Good"))
 
   def test_stop_converting(self):
     book = make_manga("Alpha", "Long", 400)
     self.ok("/api/admin/convert", {})
     self.ok("/api/job/stop", {})
     self.assertIn("Stopped.", self.job()["summary"])
-    self.assertEqual([f"{page:03d}" for page in range(1, 401)], [name.split(".")[0] for name in names(book)])
+    self.assertEqual([f"{page:04d}" for page in range(1, 401)], [name.split(".")[0] for name in names(book)])
     self.ok("/api/admin/convert", {})
     self.job()
-    self.assertEqual([f"{page:03d}.webp" for page in range(1, 401)], names(book))
+    self.assertEqual([f"{page:04d}.webp" for page in range(1, 401)], names(book))
 
   def test_stop_inside_a_manga(self):
     """The pictures of the manga that was not finished are counted too."""
     shutil.rmtree(ALPHA / "Book")                              # only the long one, so every number is about it
     book = make_manga("Alpha", "Long", 400)
-    (book / "001.png").write_bytes(b"broken")
+    (book / "0001.png").write_bytes(b"broken")
     self.ok("/api/admin/convert", {})
     for _ in range(1000):                                      # until a few pictures are done
       if any(name.endswith(".webp") for name in names(book)):
@@ -428,7 +428,7 @@ class AdminTest(WebTest):
     self.assertEqual(f"Stopped. The folders finished so far are remembered. {done} images converted, 0 renamed, 0 skipped, 1 failed. "
                      "1 folders changed, 0 had nothing to do.", job["summary"])
     self.assertEqual(["warn", f"Alpha/Long: stopped, {done} converted so far"], job["lines"][0])
-    self.assertIn("[FAILED] 001.png", job["lines"][1][1])
+    self.assertIn("[FAILED] 0001.png", job["lines"][1][1])
 
   def test_names(self):
     make_manga("Alpha", "Added", 4, (1, 2, 4))
@@ -442,10 +442,10 @@ class AdminTest(WebTest):
     make_manga("Beta", "Taken", 2, (1, 2))
     make_manga("Beta", "Taken Chapters 1-2", 2, (1, 2))
     gap, twice, order = (make_manga("Beta", name, 3, (1, 2)) for name in ("Gap", "Twice", "Wrong order"))
-    (gap / "003.png").rename(gap / "003-chapter4.png")
-    (twice / "003.png").rename(twice / "003-chapter2.png")
-    (order / "001-chapter1.png").rename(order / "001-chapter3.png")
-    (order / "003.png").rename(order / "003-chapter1.png")
+    (gap / "0003.png").rename(gap / "0003-chapter4.png")
+    (twice / "0003.png").rename(twice / "0003-chapter2.png")
+    (order / "0001-chapter1.png").rename(order / "0001-chapter3.png")
+    (order / "0003.png").rename(order / "0003-chapter1.png")
 
     before = snapshot()
     found = {f["name"]: f for f in self.ok("/api/admin/names")["found"]}

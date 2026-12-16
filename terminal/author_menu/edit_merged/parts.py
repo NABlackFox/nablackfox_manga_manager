@@ -76,14 +76,13 @@ def print_shift(change):
 
 
 def print_totals(change):
-  """The page count before and after, and a warning when all pages get one more digit."""
+  """The page count before and after, and a warning when all pages get more digits."""
   before, splice = len(change.manga.numbered), change.splice
   print(f"\n  {before} pages -> {before + splice.delta} pages in total.")
   if change.subs:
     print(f"  {chapter_text(change.count + change.added, change.subs)} in total.")
   if splice.repad:
-    print(f"\n  {YELLOW}The page count now needs {splice.digits} digits, so all {before} existing pages "
-          f"are renamed to {splice.digits} digits.{RESET}")
+    print(f"\n  {YELLOW}Page names get {splice.digits} digits, so every page is renamed.{RESET}")
 
 
 def print_folder_name(change):
