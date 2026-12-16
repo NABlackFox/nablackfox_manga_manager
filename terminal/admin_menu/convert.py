@@ -3,8 +3,8 @@ import shutil
 from collections import Counter
 
 from core.webp.convert import convert_library
-from terminal.shared.prompts import pause
-from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW
+from terminal.shared.prompts import confirm, pause
+from terminal.shared.ui import DIM, GREEN, RED, RESET, YELLOW, Screen
 
 BAR_WIDTH = 20             # width of the progress bar, in characters
 COLORS = {"warn": YELLOW, "bad": RED}
@@ -61,7 +61,14 @@ def _fit(text):
 
 
 def convert_to_webp(library):
-  print(f"\nScanning manga library: {library}\n")
+  Screen(library, "Convert images to WebP and fix page names", "Admin").open()
+  print("  Goes through the whole library. Images that are not WebP are converted, and pages get")
+  print("  the names 001, 002, ...")
+  print("  The originals are deleted after each new file was checked. This can take long the first time.\n")
+  if not confirm():
+    return
+
+  print(f"\n\nScanning manga library: {library}\n")
   totals = Counter()
   convert_library(library, PrintedReport(), totals)
 

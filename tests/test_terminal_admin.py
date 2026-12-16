@@ -123,7 +123,17 @@ class GrabByHandTest(TerminalTest):
 
 class ConvertTest(TerminalTest):
   def convert(self):
-    return self.admin("3", ENTER)
+    return self.admin("3", "y", ENTER)
+
+  def test_asks_first(self):
+    make_manga("Alpha", "Book", 2, width=1)
+    before = snapshot()
+    for key in ("n", ESC):
+      self.admin("3", key)
+      self.assertShown("The originals are deleted", "Continue? (y/n)")
+      self.assertNotIn("Scanning", self.shown)
+      self.assertEqual(before, snapshot())
+    self.assertFalse((PROGRAM / "webp_converted.json").exists())
 
   def test_convert(self):
     book = make_manga("Alpha", "Book Chapters 1-2", 3, (1, 3))
@@ -173,7 +183,7 @@ class ConvertTest(TerminalTest):
 
   def test_empty_library(self):
     (LIBRARY / "Alpha").mkdir()
-    self.admin("3", ESC)
+    self.admin("3", "y", ESC)
     self.assertShown("Found 1 author folder(s), 0 chapter folder(s).")
     self.assertEqual(["Alpha"], list({path.split("/")[1] for path in snapshot()}))
 

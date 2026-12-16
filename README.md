@@ -363,7 +363,7 @@ If you add or insert a folder that is itself a merged manga, it keeps all its ch
 |---|---|
 | **Grab zip file** | Finds the author of every downloaded zip, shows the plan, and moves them after you said yes. It does not unzip them: use **Unzip manga** in the author menu, or the Admin page for all authors at once. For zips without a folder it offers to create one, with a name from the file or **any name you type**. Zips with only a number in their name are asked one by one. `n` skips the zips of one author, `Esc` stops asking. After each new folder the remaining zips are matched again. A name you made up is not remembered for later zips |
 | **Grab zip file (manual mode)** | You pick the zips and the author yourself. Also only moves them. Repeats until you are done |
-| **Convert images to WebP and fix page names** | The same as in the browser |
+| **Convert images to WebP and fix page names** | The same as in the browser. It asks once before it starts |
 | **Check chapter names** | The same as in the browser. It asks once for the sure ones and once for names that count too many chapters |
 
 ---
