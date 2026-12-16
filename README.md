@@ -355,7 +355,6 @@ If you add or insert a folder that is itself a merged manga, it keeps all its ch
   2  Grab zip file (manual mode)
   3  Convert images to WebP and fix page names
   4  Check chapter names
-  5  Move old chapter markers into meta.json (one time)
 ```
 
 | Function | What it does |
@@ -364,7 +363,6 @@ If you add or insert a folder that is itself a merged manga, it keeps all its ch
 | **Grab zip file (manual mode)** | You pick the zips and the author yourself. Also only moves them. Repeats until you are done |
 | **Convert images to WebP and fix page names** | The same as in the browser |
 | **Check chapter names** | The same as in the browser. It asks once for the sure ones and once for names that count too many chapters |
-| **Move old chapter markers into meta.json** | One time only: shows every manga with markers in its [page names](#folders-and-file-names) and switches them all after you said yes. A manga with a problem is skipped and not changed. Back up the library first |
 
 ---
 
