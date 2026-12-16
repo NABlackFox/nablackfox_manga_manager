@@ -30,7 +30,7 @@ window.MM = (() => {
     let res;
     try {
       res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}) });
-    } catch (_) { throw new Error("Could not reach the program. Is read mode still running in the terminal?"); }
+    } catch (_) { throw new Error("Could not reach the program. Is it still running in the terminal?"); }
     let answer = {};
     try { answer = await res.json(); } catch (_) {}
     if (!res.ok) throw new Error(answer.error || "That did not work (" + res.status + ").");
@@ -69,7 +69,7 @@ window.MM = (() => {
     } catch (error) {
       await MM.tell({
         title: "The manga was not deleted", bad: true,
-        text: error.message === "Failed to fetch" ? "Could not reach the program. Is read mode still running in the terminal?" : error.message,
+        text: error.message === "Failed to fetch" ? "Could not reach the program. Is it still running in the terminal?" : error.message,
       });
       return false;
     }
@@ -83,7 +83,7 @@ window.MM = (() => {
     box.doc = MM.meta.doc({ name, author, pages, meta });
 
     const a = document.createElement("a");
-    a.className = "card-link"; a.href = "/manga?" + q;
+    a.className = "card-link"; a.href = "/edit?" + q;
 
     const cover = document.createElement("div");
     cover.className = "cover";

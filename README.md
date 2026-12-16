@@ -1,12 +1,12 @@
 # Manga Manager
 
-Keeps a **local manga library** tidy and lets you read it in your browser. It runs only on your own computer: nothing is uploaded, it never connects to any website, and no other device can open the reader.
+Keeps a **local manga library** tidy. You manage it in your browser or in the terminal. It runs only on your own computer: nothing is uploaded, it never connects to any website, and no other device can open the pages.
 
 ![The library page](docs/images/library.png)
 
 There are two ways to use it. They share one library folder and the same code, so both do exactly the same thing:
 
-- **In the browser** ("Read"): search, read, and manage with buttons.
+- **In the browser** ("Browser"): search and manage with buttons.
 - **In the terminal** ("Manager"): the same functions with menus.
 
 *(The manga in these pictures are made up.)*
@@ -46,8 +46,8 @@ ZIP_SOURCE_FOLDER=C:\Users\YourName\Downloads
 **3. Start.**
 
 ```bash
-py main.py            # asks: 1 = Read (browser), 2 = Manager (terminal)
-py main.py read       # opens the library in your browser straight away
+py main.py            # asks: 1 = Browser, 2 = Manager (terminal)
+py main.py web        # opens the library in your browser straight away
 py main.py manage     # opens the terminal menus straight away
 py main.py -h         # help
 ```
@@ -74,7 +74,7 @@ The program was made for Windows Terminal / PowerShell, but runs there as well.
 - `ModuleNotFoundError`: run the install command again. This can happen after updating the program or Python.
 - **No quotes** around the paths in `.env`. If you do want quotes, use forward slashes (`"D:/Manga"`): inside quotes, a backslash followed by a letter such as `\n` is read as a special character.
 - `~` works (for example `~/manga`).
-- These spellings are all accepted: `read`, `-read`, `--read`, `-r`; `manage`, `manager`, `-manage`, `--manage`, `-manager`, `--manager`, `-m`.
+- These spellings are all accepted: `web`, `-web`, `--web`, `-w`, and the old name `read`, `-read`, `--read`, `-r`; `manage`, `manager`, `-manage`, `--manage`, `-manager`, `--manager`, `-m`.
 </details>
 
 <details>
@@ -82,7 +82,7 @@ The program was made for Windows Terminal / PowerShell, but runs there as well.
 
 | Package | Used for |
 |---|---|
-| `pillow` | converting images to WebP, image sizes, thumbnails |
+| `pillow` | converting images to WebP, thumbnails |
 | `python-dotenv` | reading the `.env` file |
 | `prompt_toolkit` | the menus and the author list in the terminal |
 | `send2trash` | moving deleted things to the recycle bin instead of erasing them |
@@ -104,12 +104,11 @@ Then always start the program with the last line. To undo it, delete the `.venv`
 
 | I want to ... | Go to |
 |---|---|
-| find something to read | [Library](#library-find-a-manga) |
+| find a manga | [Library](#library-find-a-manga) |
 | filter by tag | [Search by tag](#search-by-tag) |
-| read | [Reader](#reader) |
 | put downloaded zips into the library | [Admin](#admin-get-new-manga-into-the-library) |
 | put several parts into one manga | [Author page](#author-page-merge-manga) |
-| fix chapters, add a chapter, delete pages | [Edit page](#edit-page-chapters-and-pages) |
+| see the facts and tags of a manga, fix chapters, look at pages, delete | [Edit page](#edit-page-one-manga) |
 
 Press `?` on any page to see its keyboard shortcuts.
 
@@ -132,30 +131,6 @@ A card shows the title, the number of pages and the likes (`♥ 13.5K`). Without
 3. Click it again: only manga **without** it are shown. A third click clears it.
 
 You can combine several tags. The panel only writes into the search box, so you can also type there yourself. An address like `/?q=tag:space` opens the library already filtered.
-
-### Manga page
-
-![One manga: facts, buttons, tags and pages](docs/images/manga.png)
-
-- **Start reading** opens page 1. To start somewhere else, click a page further down. **Load 10 more** and **Load all** show more pages.
-- **Edit** opens the [Edit page](#edit-page-chapters-and-pages), **Delete** moves the manga to the recycle bin (it asks first).
-- Click a tag to see every manga that has it.
-
-### Reader
-
-![The reader with its top bar](docs/images/reader.png)
-
-Click the **right half** of the page to go on and the **left half** to go back, or use the arrow keys. The bar hides itself; move the mouse to the top to see it again.
-
-| Button | Key | What it does |
-|---|---|---|
-| `‹` Chapter `›` | `p` `n` | jump to another chapter |
-| Info | `i` | title, facts and tags (only with a `meta.json`). A tag opens in a new tab, so you keep your place here |
-| Page / Scroll | `m` | one page at a time, or one long strip |
-| Screen / Width | `w` | fit the whole page, or its width. `+` and `-` make it wider or narrower |
-| `⛶` | `f` | fullscreen |
-
-Your place is **not saved**: the reader opens on page 1, or on the page you clicked.
 
 ### Admin: get new manga into the library
 
@@ -204,9 +179,11 @@ Click an author's name to see only their manga. To put several parts into one ma
 
 The pages are copied into one new folder and numbered from `0001`. Every part becomes a full chapter; a part that already has [sub chapters](#sub-chapters) keeps them. The old folders go to the recycle bin only after the copy was checked. If something fails, the half-made folder goes to the recycle bin and your old folders stay as they were. A folder that already exists and is not empty is never merged into.
 
-### Edit page: chapters and pages
+### Edit page: one manga
 
-Open a manga and press **Edit**.
+Click a manga in the library. Everything about it is on this one page.
+
+At the top are the cover, the title, the folder name when it is different, and the facts. **Tags** opens the list of tags; click one to see every manga that has it. **Delete this manga** moves the whole folder to the recycle bin (it asks first).
 
 ![Edit: where chapters start, and adding chapters](docs/images/edit-chapters.png)
 
@@ -296,7 +273,7 @@ It is the same in every question: `y` or `n` without Enter, and **`Esc` goes one
   Author >
 ```
 
-Type an author's name (Tab completes it) to open the **author menu**, or `admin` for the **Admin menu**. `read` opens the browser side. Enter on an empty line looks for new folders.
+Type an author's name (Tab completes it) to open the **author menu**, or `admin` for the **Admin menu**. `web` opens the browser side. Enter on an empty line looks for new folders.
 
 ### Author menu
 
@@ -440,21 +417,12 @@ Capitals do not matter. A half-typed term such as `tag:` is ignored until it is 
 | | `Esc` | clear the search |
 | | `r` | random manga |
 | | `t` | show / hide the tags |
-| Manga page | `/` | search all manga |
-| Reader, page mode | `←` `→`, `PageUp` `PageDown`, `Space` | previous / next page (Shift+Space goes back) |
-| | `Home` `End` | first / last page |
-| Reader | `p` `n` (or `[` `]`) | previous / next chapter |
-| | `i` | info |
-| | `m` | page mode / scroll mode |
-| | `w` | fit screen / fit width |
-| | `+` `-` | wider / narrower |
-| | `f` | fullscreen |
-| | `h` | keep the top bar hidden |
+| Edit page | `/` | search all manga |
 | Every page | `?` | show / hide the shortcuts |
 
 ### meta.json
 
-An optional file next to the pages with the title, tags, likes and upload date. The reader shows and searches it. A manga without one works just as well.
+An optional file next to the pages with the title, tags, likes and upload date. The browser side shows and searches it. A manga without one works just as well.
 
 Read from it: `id`, `title.english` / `title.japanese` / `title.pretty`, `upload_date`, `num_favorites`, `scanlator` and `tags` (each with a `type` and a `name`). The number of pages is counted, not read. Because the file comes from the internet, every value is checked and shortened and only shown as plain text. A broken file, or one over 2 MB, simply counts as "no information".
 
@@ -526,7 +494,7 @@ web/             SHOWS it in the browser
   routes.py      which address calls which function
   server.py      receives and answers, nothing else
   shared/        what all pages use: finding the manga, background jobs, common.js, dialog.js (popups), base.css
-  library/  reader/  admin/    the pages. Each has its Python files, templates/ and static/
+  library/  admin/    the pages. Each has its Python files, templates/ and static/
 tests/           checks every function from the outside
 docs/images/     the pictures in this file
 ```
@@ -580,7 +548,7 @@ They type into the menus and call the web addresses like a user would, in a temp
 | `tests/test_structure.py` | the one rule, that the web only uses its own popup, and that the terminal only asks with `prompts.py` |
 | `tests/support.py` | helpers: fake manga, typed keys, web requests |
 
-The tests do not click through the browser pages. After changing JavaScript or CSS, start `py main.py read` and look at the page.
+The tests do not click through the browser pages. After changing JavaScript or CSS, start `py main.py web` and look at the page.
 
 ### Changing a function
 
@@ -690,23 +658,23 @@ def manga_rename(request):
     "/api/manga/rename": (changes.manga_rename, True),
 ```
 
-**6. The button.** In `web/library/templates/manga.html`, above the Delete button:
+**6. The button.** In `web/admin/templates/edit.html`, above the button **Delete this manga**:
 
 ```html
-        <button class="btn ghost" id="rename" type="button">Rename</button>
+      <button class="btn ghost" id="rename" type="button">Rename</button>
 ```
 
-and in `web/library/static/js/manga.js`, above `$("delete").onclick`:
+and in `web/admin/static/js/edit.js`, above `$("delete").onclick`:
 
 ```js
-    $("rename").onclick = async () => {
-      const name = await MM.ask({ title: "New folder name", input: manga, button: "Rename" });
-      if (!name) return;
-      try {
-        const done = await MM.post("/api/manga/rename?" + query, { name });
-        location.replace("/manga?" + mangaQuery(author, done.name));
-      } catch (error) { MM.tell({ title: "It was not renamed", text: error.message, bad: true }); }
-    };
+  $("rename").onclick = async () => {
+    const name = await MM.ask({ title: "New folder name", input: manga, button: "Rename" });
+    if (!name) return;
+    try {
+      const done = await post("/api/manga/rename?" + query, { name });
+      location.replace("/edit?" + mangaQuery(author, done.name));
+    } catch (error) { MM.tell({ title: "It was not renamed", text: error.message, bad: true }); }
+  };
 ```
 
 **7. A test**, so it still works after the next change. `self.author(...)` opens an author and types the answers, one per question. `self.ok(...)` and `self.refused(...)` call a web address.

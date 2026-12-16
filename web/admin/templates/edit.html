@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Edit</title>
   <link rel="stylesheet" href="/static/css/base.css">
-  <link rel="stylesheet" href="/static/css/manga.css">
+  <link rel="stylesheet" href="/static/css/edit.css">
   <link rel="stylesheet" href="/static/css/admin.css">
 </head>
 <body>
@@ -15,14 +15,33 @@
     <span class="sep">/</span>
     <a id="crumb-author" href="/">Library</a>
     <span class="sep">/</span>
-    <a id="crumb-manga" href="/">Manga</a>
-    <span class="sep">/</span>
-    <span class="here">Edit</span>
+    <span class="here" id="crumb-title">Loading...</span>
   </nav>
+  <div class="header-tools">
+    <a class="navlink" href="/admin" title="Grab zips, unzip and convert images">Admin</a>
+    <form class="search" action="/" method="get" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="quick-search" name="q" placeholder="Search all manga" aria-label="Search all manga" autocomplete="off">
+      <kbd>/</kbd>
+    </form>
+  </div>
 </header>
 
 <main class="page" id="main" hidden>
-  <h1 class="edit-title" id="title"></h1>
+  <section class="hero">
+    <div class="hero-cover"><img id="cover" alt=""></div>
+    <div class="hero-info">
+      <h1 id="title"></h1>
+      <p class="alt-title" id="alt-title" lang="ja" hidden></p>
+      <p class="folder" id="folder" hidden></p>
+      <ul class="facts" id="facts"></ul>
+      <button class="btn ghost danger" id="delete" type="button">Delete this manga</button>
+    </div>
+  </section>
+  <details class="tags" id="tags" hidden>
+    <summary>Tags <span id="tags-count"></span></summary>
+    <div id="tags-list"></div>
+  </details>
   <p class="note" id="note" role="alert"></p>
 
   <section class="tool" id="chapters">
@@ -75,6 +94,7 @@
 
 <script src="/static/js/common.js"></script>
 <script src="/static/js/dialog.js"></script>
+<script src="/static/js/meta.js"></script>
 <script src="/static/js/edit.js"></script>
 </body>
 </html>

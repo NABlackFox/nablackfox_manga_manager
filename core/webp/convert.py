@@ -52,7 +52,7 @@ def _work_quietly():
 
 
 def _temp_file(source):
-  """001.png -> 001.png.__webp_tmp__. Not an image name, so the reader never shows a half-written file as a page."""
+  """001.png -> 001.png.__webp_tmp__. Not an image name, so the browser never shows a half-written file as a page."""
   return source.with_name(source.name + TEMP_TAG)
 
 

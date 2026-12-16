@@ -1,25 +1,26 @@
-"""Starts the program: reads the arguments, then opens the reader or the manager."""
+"""Starts the program: reads the arguments, then opens the browser side or the manager."""
 import sys
 
 from config import MANGA_ROOT
+from terminal.browser_mode import run_browser_mode
 from terminal.main_menu import ask_mode, run_manager
-from terminal.read_mode import run_read_mode
 from terminal.shared.ui import RED, RESET, YELLOW, clear_screen, enable_ansi
 
 USAGE = """Manga library
 
 Usage:
-  python main.py            ask what to do (1 = read, 2 = manager)
-  python main.py read       open the library in the browser straight away
+  python main.py            ask what to do (1 = browser, 2 = manager)
+  python main.py web        open the library in the browser straight away
   python main.py manage     open the manager straight away
 
-Also accepted: -read  --read  -r   |   -manage  --manage  -manager  --manager  -m
-On Windows you can type  py main.py read  instead of  python main.py read.
+Also accepted: -web  --web  -w  read  -read  --read  -r   |   -manage  --manage  -manager  --manager  -m
+On Windows you can type  py main.py web  instead of  python main.py web.
 """
 
-# every spelling of an argument -> "read" or "manage"
+# every spelling of an argument -> "web" or "manage"
 ALIASES = {
-    "read": "read", "r": "read",
+    "web": "web", "w": "web",
+    "read": "web", "r": "web",            # the old name
     "manage": "manage", "manager": "manage", "m": "manage",
 }
 
@@ -28,7 +29,7 @@ MOVED = {"download", "downloader", "d"}
 
 
 def parse_mode(args):
-  """'read', 'manage' or None (ask). Exits with a short help text for -h or something unknown."""
+  """'web', 'manage' or None (ask). Exits with a short help text for -h or something unknown."""
   if not args:
     return None
   word = args[0].lstrip("-").casefold()
@@ -59,8 +60,8 @@ def main():
       mode = forced or ask_mode(MANGA_ROOT)
       if mode is None:
         break
-      if mode == "read":
-        run_read_mode(MANGA_ROOT)
+      if mode == "web":
+        run_browser_mode(MANGA_ROOT)
       else:
         run_manager(MANGA_ROOT)
       if forced:       # started with an argument: stop when that part is done

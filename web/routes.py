@@ -10,8 +10,6 @@ from web.shared import jobs
 PAGES = {
     "/": "library.html",
     "/author": "library.html",
-    "/manga": "manga.html",
-    "/read": "reader.html",
     "/admin": "admin.html",
     "/edit": "edit.html",
 }
@@ -21,7 +19,6 @@ PAGES = {
 READS = {
     "/api/library": (library.library, True),
     "/api/author": (library.author, True),
-    "/api/manga": (library.manga, True),
     "/api/edit": (edit.view, True),
     "/api/admin/downloads": (zips.downloads, True),
     "/api/admin/waiting": (zips.waiting, True),

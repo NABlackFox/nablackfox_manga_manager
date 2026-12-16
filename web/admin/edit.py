@@ -7,6 +7,7 @@ from core.chapters.renumber import apply_plan
 from core.manga import delete_pages
 from core.pages import MangaPages, parse_page
 from web.admin.add_chapters import others
+from web.library import meta as gallery_meta
 from web.shared.requests import ActionError, require_manga, unchanged_manga, version_of
 
 
@@ -22,6 +23,7 @@ def view(request):
   return {
       "title": folder.name,
       "version": version_of(folder),
+      "meta": gallery_meta.read(folder),       # title, tags and facts from the meta.json, or None
       "merged": merged,
       # a folder without "Chapters 1-N" offers one chapter more than it has, so a first marker can be set
       "chapters": [{"chapter": n, "starts": [number for number, _file in manga.markers.get(n, [])]}

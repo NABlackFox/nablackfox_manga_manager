@@ -25,8 +25,8 @@ class MarksTest(WebTest):
     self.assertEqual(before, snapshot())
 
   def shown(self, name=BOOK):
-    """The chapter of every page, like the reader shows it."""
-    return [page["chapter"] for page in self.ok("/api/manga" + manga("Alpha", name))["pages"]]
+    """The chapter of every page, like the Edit page shows it."""
+    return [page["chapter"] for page in self.ok("/api/edit" + manga("Alpha", name))["pages"]]
 
   def test_both_kinds_look_the_same(self):
     starts = {1: "1", 3: "2", 4: "2-5", 5: "3"}

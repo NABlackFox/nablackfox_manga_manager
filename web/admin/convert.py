@@ -33,7 +33,7 @@ class JobReport:
 
   def progress(self, index, total, key, done, count):
     self.job.check()           # between two images: the same safe place as Ctrl+C in the terminal
-    self.gate.breathe()        # you can keep reading while it runs
+    self.gate.breathe()        # the pages can still be opened while it runs
     self.job.step(index - 1, total, f"{key}  ({done} / {count})" if count else key)
 
   def folder_done(self, index, total, key, result):

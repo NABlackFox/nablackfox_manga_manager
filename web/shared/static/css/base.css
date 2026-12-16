@@ -191,7 +191,7 @@ a { color: inherit; }
 .dialog-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; padding: 18px 24px 22px; }
 
-/* ---------- gallery information from meta.json (manga page + reader) ---------- */
+/* ---------- gallery information from meta.json (Edit page) ---------- */
 .alt-title { margin: -8px 0 14px; color: var(--dim); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 
 .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }

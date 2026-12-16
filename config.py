@@ -1,4 +1,4 @@
-"""Settings shared by the terminal app and the local web reader."""
+"""Settings shared by the terminal app and the local web pages."""
 import os
 from pathlib import Path
 

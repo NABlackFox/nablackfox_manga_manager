@@ -78,7 +78,7 @@ def _only_once(manga, number):
 
 
 def _shown(manga, file):
-  """The page number the reader shows for a file."""
+  """The page number the browser shows for a file."""
   return manga.images.index(file) + 1
 
 

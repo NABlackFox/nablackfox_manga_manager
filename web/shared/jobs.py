@@ -2,7 +2,7 @@
 
 Everything that changes the library goes through `Jobs`: a short change holds the lock while it runs, a long one
 (unzipping, converting) runs as a job that the page follows with /api/job. Two changes can therefore never
-touch the same files together, and close() waits for the running one before the reader stops.
+touch the same files together, and close() waits for the running one before the program stops.
 
 Windows refuses to rename or delete a file that is being read. So a page picture is only read while no file is
 being changed, and the other way round: see Gate.
@@ -16,7 +16,7 @@ MAX_LINES = 5000
 
 
 class Stopped(Exception):
-  """Raised inside a job when the user pressed Stop (or the reader is closing)."""
+  """Raised inside a job when the user pressed Stop (or the program is closing)."""
 
 
 class Gate:
@@ -111,7 +111,7 @@ class Jobs:
 
   def _take(self):
     if self._closing:
-      raise ActionError("The reader is closing.", 409)
+      raise ActionError("The program is closing.", 409)
     if not self._lock.acquire(blocking=False):
       raise ActionError("Something else is still running. Wait for it to finish and try again.", 409)
 

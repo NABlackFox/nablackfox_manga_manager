@@ -40,11 +40,11 @@ class LookingTest(WebTest):
     self.assertEqual(f"{self.folder.stat().st_mtime_ns:x}", book["v"])
 
   def test_manga(self):
-    answer = self.ok("/api/manga" + manga("Alpha", "Book"))
-    self.assertEqual(("Alpha", "Book", 99, "The Book"), (answer["author"], answer["title"], answer["meta"]["pages"], answer["meta"]["title"]))
-    self.assertEqual([{"chapter": 1, "w": 6, "h": 9}, {"chapter": None, "w": 6, "h": 9}, {"chapter": 2, "w": 6, "h": 9}], answer["pages"])
+    answer = self.ok("/api/edit" + manga("Alpha", "Book"))
+    self.assertEqual(("Book", 99, "The Book"), (answer["title"], answer["meta"]["pages"], answer["meta"]["title"]))
+    self.assertEqual([1, None, 2], [page["chapter"] for page in answer["pages"]])
     (self.folder / "0003-chapter2.png").unlink()
-    again = self.ok("/api/manga" + manga("Alpha", "Book"))
+    again = self.ok("/api/edit" + manga("Alpha", "Book"))
     self.assertNotEqual(answer["version"], again["version"])
     self.assertEqual(2, len(again["pages"]))
 
@@ -53,14 +53,14 @@ class LookingTest(WebTest):
                           ('{"id": 7.0}', {"id": 7})):
       (self.folder / "meta.json").write_text(raw, encoding="utf-8")
       os.utime(self.folder / "meta.json", ns=(1, abs(hash(raw)) % 10 ** 15))
-      got = self.ok("/api/manga" + manga("Alpha", "Book"))["meta"]
+      got = self.ok("/api/edit" + manga("Alpha", "Book"))["meta"]
       self.assertEqual(None if expected is None else {k: v for k, v in expected.items() if v is not None}, got, raw)
 
   def test_nested_meta(self):
     """JSON with far too many lists inside each other counts as no information. The pages still open."""
     (self.folder / "meta.json").write_text('{"id": 5, "x": ' + "[" * 100_000 + "]" * 100_000 + "}", encoding="utf-8")
     self.assertIsNone(self.ok("/api/author?a=Alpha")["manga"][0]["meta"])
-    self.assertEqual(3, len(self.ok("/api/manga" + manga("Alpha", "Book"))["pages"]))
+    self.assertEqual(3, len(self.ok("/api/edit" + manga("Alpha", "Book"))["pages"]))
 
   def test_pictures(self):
     book = manga("Alpha", "Book")
@@ -76,24 +76,21 @@ class LookingTest(WebTest):
   def test_other_formats_are_not_opened(self):
     """Pillow goes by the content. A rare format under the name of a page is not opened."""
     (self.folder / "0002.png").write_bytes(picture("rare", "TIFF"))
-    page = self.ok("/api/manga" + manga("Alpha", "Book"))["pages"][1]
-    self.assertEqual((None, None), (page["w"], page["h"]))
     self.refused(404, "/pthumb" + manga("Alpha", "Book") + "&i=1", says="Not found")
     for kind in ("JPEG", "PNG", "WEBP", "GIF", "BMP"):
       folder = make_manga("Alpha", kind, 1)
       (folder / "0001.png").write_bytes(picture("page", kind))         # a wrong name is harmless
-      self.assertEqual(6, self.ok("/api/manga" + manga("Alpha", kind))["pages"][0]["w"], kind)
+      self.assertTrue(self.ok("/pthumb" + manga("Alpha", kind) + "&i=0").startswith(b"\xff\xd8"), kind)
 
   def test_pages_and_files(self):
-    for path, text in (("/", "library.js"), ("/author?a=Alpha", "library.js"), ("/manga", "manga.js"), ("/read", "reader.js"),
-                       ("/admin", "admin.js"), ("/edit", "edit.js")):
+    for path, text in (("/", "library.js"), ("/author?a=Alpha", "library.js"), ("/admin", "admin.js"), ("/edit", "edit.js")):
       page = self.ok(path).decode()
       self.assertIn(text, page)
       self.assertNotIn("{{>", page)
       for part in page.split('"/static/')[1:]:
         self.assertTrue(self.ok("/static/" + part.split('"')[0]), part[:40])
-    for path in ("/nothing", "/static/js/nothing.js", "/static/../server.py", "/static/..%2f..%2fserver.py", "/api/nothing", "/api/author?a=Nobody",
-                 "/api/author", "/api/manga" + manga("Alpha", "Nothing")):
+    for path in ("/read", "/manga", "/nothing", "/static/js/nothing.js", "/static/../server.py", "/static/..%2f..%2fserver.py", "/api/nothing", "/api/author?a=Nobody",
+                 "/api/author"):
       self.refused(404, path, says="Not found")
 
   def headers(self, path):

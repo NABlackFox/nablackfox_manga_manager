@@ -19,7 +19,7 @@ from web.shared.requests import ActionError, Request
 MAX_REQUEST_BYTES = 1024 * 1024
 
 # Each part of the web side has its own templates and static folder
-PARTS = [Path(__file__).resolve().parent / name for name in ("shared", "library", "reader", "admin")]
+PARTS = [Path(__file__).resolve().parent / name for name in ("shared", "library", "admin")]
 TEMPLATE_ROOTS = [part / "templates" for part in PARTS]
 STATIC_ROOTS = [part / "static" for part in PARTS]
 
@@ -170,7 +170,7 @@ class LibraryServer(ThreadingHTTPServer):
     super().__init__(*args)
 
   def server_close(self):
-    self.jobs.close()          # never leave a change running after the reader is closed
+    self.jobs.close()          # never leave a change running after the program is closed
     super().server_close()
 
 

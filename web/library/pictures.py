@@ -32,7 +32,7 @@ def _page(request):
   index = int(request.query.get("i", ""))
   if not 0 <= index < len(pages):
     raise LookupError
-  return pages[index]["file"]
+  return pages[index]
 
 
 def _found(thing):

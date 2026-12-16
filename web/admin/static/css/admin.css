@@ -67,7 +67,6 @@
 }
 
 /* ---------- edit page ---------- */
-.edit-title { margin: 0 0 20px; font-size: clamp(20px, 3vw, 28px); line-height: 1.25; overflow-wrap: anywhere; }
 #note { margin: 0 0 20px; padding: 12px 16px; background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); border-radius: var(--radius); }
 #note:empty { display: none; }
 body.busy { cursor: progress; }

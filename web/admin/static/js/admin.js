@@ -38,7 +38,7 @@
         await new Promise((f) => setTimeout(f, 400));
       }
     } catch (_) {
-      $("job").hidden = false; $("job-title").textContent = "Lost contact. Is read mode still running in the terminal?";
+      $("job").hidden = false; $("job-title").textContent = "Lost contact. Is the program still running in the terminal?";
       $("job-stop").hidden = true;
     } finally { running = false; updateButtons(); }
   }
@@ -219,7 +219,7 @@
       $("names-state").textContent = done + (found.length ? plural(found.length, "folder") + " to look at." : "Every folder name fits its chapters.");
     } catch (_) {
       found = []; $("names-state").textContent = done;
-      $("names-note").textContent = "Could not check. Is read mode still running in the terminal?";
+      $("names-note").textContent = "Could not check. Is the program still running in the terminal?";
     } finally { checking = false; drawNames(); updateButtons(); }
   }
   $("names-check").onclick = () => { $("names-note").textContent = ""; checkNames(); };
@@ -259,7 +259,7 @@
 
   async function load() {
     try { await Promise.all([loadDownloads(), loadWaiting()]); }
-    catch (_) { $("grab-note").textContent = "Could not load. Is read mode still running in the terminal?"; }
+    catch (_) { $("grab-note").textContent = "Could not load. Is the program still running in the terminal?"; }
     updateButtons();
   }
 

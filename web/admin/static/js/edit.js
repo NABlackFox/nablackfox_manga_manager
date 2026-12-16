@@ -1,9 +1,9 @@
-/* edit.js — change one manga (/edit?a=...&m=...) */
+/* edit.js — the page of one manga: what it is, its chapters and its pages (/edit?a=...&m=...) */
 (() => {
   const { $, enc, params, mangaQuery, getJson, post, el } = MM;
   const author = params.get("a") || "", manga = params.get("m") || "";
   const query = mangaQuery(author, manga);
-  let data = null;                 // what the server said about this manga: { title, version, merged, chapters, pages, others }
+  let data = null;                 // what the server said about this manga: { title, version, meta, merged, chapters, pages, others }
   let busy = false;
 
   // ---------- changing something ----------
@@ -257,10 +257,35 @@
     }),
     async (result) => { await load(); $("note").textContent = result.warning; });
 
+  // ---------- the top: what this manga is ----------
+  const authorHref = "/author?a=" + enc(author);
+  const several = (n, word) => ({ value: String(n), after: " " + word + (n === 1 ? "" : "s") });
+
+  // data.title is the folder name. The real title, the facts and the tags come from the meta.json, when there is one.
+  function drawTop() {
+    const meta = data.meta, title = MM.meta.title(meta, data.title), chapters = data.pages.map((p) => p.chapter).filter(Boolean);
+    const full = chapters.filter(isFull).length, subs = chapters.length - full;
+    const optional = (id, text) => { $(id).textContent = text || ""; $(id).hidden = !text; };
+    document.title = title;
+    $("title").textContent = $("crumb-title").textContent = title;
+    optional("alt-title", meta && meta.japanese !== title && meta.japanese);
+    optional("folder", title !== data.title && "Folder: " + data.title);
+    $("cover").src = "/thumb?" + query + "&v=" + data.version;
+    $("facts").replaceChildren(...[several(data.pages.length, "page"), ...(full ? [several(full, "chapter")] : []),
+      ...(subs ? [several(subs, "sub chapter")] : []), ...MM.meta.facts(meta)].map(MM.meta.factItem));
+    const tags = MM.meta.renderTags(meta);
+    $("tags").hidden = !tags;
+    $("tags-count").textContent = tags ? meta.tags.length : "";
+    $("tags-list").replaceChildren(...(tags ? [tags] : []));
+  }
+
+  $("delete").onclick = async () => {
+    if (await MM.deleteManga(author, manga, MM.meta.title(data.meta, data.title))) location.replace(authorHref);
+  };
+
   // ---------- page ----------
   function draw() {
-    document.title = "Edit " + data.title;
-    $("title").textContent = data.title;
+    drawTop();
     $("chapter-list").replaceChildren(...data.chapters.map(chapterRow));
     if (!data.chapters.length) $("chapter-list").append(el("li", { className: "empty" }, "The pages of this manga are not numbered 0001, 0002, ... Use Admin > Convert to WebP and fix page names first."));
     order = order.filter((name) => data.others.some((o) => o.name === name));
@@ -278,14 +303,25 @@
     window.scrollTo(0, y);
   }
 
-  $("crumb-author").href = "/author?a=" + enc(author); $("crumb-author").textContent = author || "Library";
-  $("crumb-manga").href = "/manga?" + query; $("crumb-manga").textContent = manga;
-  MM.shortcuts([]);
+  $("crumb-author").href = authorHref; $("crumb-author").textContent = author || "Library";
+  // Coming from the library: go back in history so its scroll position and filter are kept
+  $("crumb-author").onclick = (e) => {
+    if (e.button || e.ctrlKey || e.shiftKey || e.metaKey) return;          // opens another tab
+    try {
+      const from = new URL(document.referrer);
+      if (from.origin === location.origin && (from.pathname === "/" || from.pathname === "/author") && history.length > 1) {
+        e.preventDefault();
+        history.back();
+      }
+    } catch (_) { /* no referrer: follow the normal link */ }
+  };
+  MM.shortcuts([["/", "Search all manga"]]);
   load().then(() => {
     const page = /^#page-\d+$/.test(location.hash) && $(location.hash.slice(1));      // see reopen
     if (page) page.scrollIntoView({ block: "center" });
   }, () => {
-    $("msg").innerHTML = "<strong>Could not load this manga</strong>Was it renamed or deleted? Is read mode still running in the terminal?";
+    $("crumb-title").textContent = "Not found";
+    $("msg").innerHTML = "<strong>Could not load this manga</strong>Was it renamed or deleted? Is the program still running in the terminal?";
     $("msg").hidden = false;
   });
 })();

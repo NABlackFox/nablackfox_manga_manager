@@ -24,7 +24,7 @@
   const enc = encodeURIComponent;
 
   // ---------- tag kinds ----------
-  // The kinds that nhentai uses, in the order they are shown on a manga page.
+  // The kinds that nhentai uses, in the order they are shown on the Edit page.
   const TYPE_ORDER = ["artist", "group", "parody", "character", "category", "language", "tag"];
   const TYPE_LABEL = {
     artist: "Artists", group: "Groups", parody: "Parodies", character: "Characters",
@@ -205,7 +205,7 @@
     return isNaN(d) ? "" : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
   }
 
-  // [{before, value, after}] for the small fact chips of a manga page (pages and chapters are added by the page itself)
+  // [{before, value, after}] for the small fact chips of the Edit page (pages and chapters are added by the page itself)
   function facts(meta) {
     const out = [];
     if (!meta) return out;
@@ -250,8 +250,8 @@
   const tagHref = (type, label) => "/?q=" + enc(tagToken(type, label));
 
   // The tag lists of one manga: a row per kind, each tag a link to the library filtered by it.
-  // Returns null when there are no tags. newTab: open the library in a new tab (used inside the reader, which should keep its place).
-  function renderTags(meta, { newTab = false } = {}) {
+  // Returns null when there are no tags.
+  function renderTags(meta) {
     const groups = groupTags(meta);
     if (!groups.length) return null;
     const root = document.createElement("div");
@@ -269,7 +269,6 @@
         a.href = tagHref(group.type, name);
         a.textContent = name;
         a.title = "Show every manga with this tag";
-        if (newTab) { a.target = "_blank"; a.rel = "noopener"; }
         list.appendChild(a);
       }
       row.append(label, list);

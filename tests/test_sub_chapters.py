@@ -153,7 +153,7 @@ class OtherFunctionsTest(SubWebTest):
   def test_shown(self):
     view = self.ok("/api/edit" + manga("Alpha", self.NAME))
     self.assertEqual([1, 2, 2.5, 2.6, 3], [row["chapter"] for row in view["chapters"]])
-    self.assertEqual([1, None, 2, None, 2.5, 2.6, 3, None], [page["chapter"] for page in self.ok("/api/manga" + manga("Alpha", self.NAME))["pages"]])
+    self.assertEqual([1, None, 2, None, 2.5, 2.6, 3, None], [page["chapter"] for page in view["pages"]])
 
   def test_move_start(self):
     self.assertEqual({"lines": ["Chapter 2.5: page 5 → page 4"], "old_names": 5}, self.edit("marker/run", self.NAME, chapter=2.5, start=4))

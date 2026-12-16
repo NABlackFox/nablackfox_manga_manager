@@ -486,7 +486,7 @@
   });
 
   start().catch(() => {
-    $("empty").textContent = "Could not load. Is read mode still running in the terminal?";
+    $("empty").textContent = "Could not load. Is the program still running in the terminal?";
     $("empty").hidden = false;
   });
 })();

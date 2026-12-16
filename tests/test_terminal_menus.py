@@ -29,13 +29,14 @@ class StartTest(TerminalTest):
         self.type(start=self.start(*arguments))
       self.assertEqual(code, stop.exception.code, text)
 
-  def test_read_mode(self):
+  def test_browser_mode(self):
     make_manga("Alpha", "Book", 1)
     with mock.patch.object(webbrowser, "open", return_value=True) as opened:
-      self.type(ENTER, start=self.start("read"))
-      self.assertShown("Read mode", "http://127.0.0.1:")
-      self.type("read" + ENTER, ESC, ESC)                  # Esc stops reading too
-    self.assertEqual(2, opened.call_count)
+      for word in ("web", "read"):                         # read: the old name
+        self.type(ENTER, start=self.start(word))
+        self.assertShown("Browser", "http://127.0.0.1:")
+        self.type(word + ENTER, ESC, ESC)                  # Esc stops it too
+    self.assertEqual(4, opened.call_count)
     with mock.patch.object(webbrowser, "open", return_value=False):
       self.type("1", ENTER, ESC, start=self.start())
       self.assertShown("Could not open the browser automatically")
