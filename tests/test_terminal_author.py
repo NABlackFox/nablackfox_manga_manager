@@ -1,6 +1,9 @@
 """The author menu: unzip, merge, edit merged chapters, chapter markers, delete pages."""
 import shutil
+import struct
+import warnings
 import zipfile
+import zlib
 
 from tests.support import (
     ENTER, ESC, LIBRARY, TRASH, TerminalTest, chapters, content, make_manga, make_zip, meta_of, names, picture, rename_fails_at,
@@ -33,6 +36,31 @@ class UnzipTest(TerminalTest):
     self.author("Alpha", "1", "y", ENTER)
     self.assertShown("meta.json holds no gallery information", "meta.json is for gallery 8", "points outside its own folder",
                      "the zip is empty", "File is not a zip file")
+    self.assertEqual(before, snapshot())
+
+  def test_broken_pictures(self):
+    """They start like a picture, but the rest is missing or wrong."""
+    good = picture("good")
+    header = b"\x89PNG\r\n\x1a\n"
+
+    def claims(side):
+      """A tiny file that says it is side x side pixels."""
+      size = b"IHDR" + struct.pack(">IIBBBBB", side, side, 8, 0, 0, 0, 0)
+      return header + struct.pack(">I", 13) + size + struct.pack(">I", zlib.crc32(size)) + good[33:]
+
+    for name, data in (("big.zip", claims(10_000)), ("cut.zip", picture("cut", "JPEG")[:-200]), ("garbage.zip", header + b"garbage" * 50),
+                       ("huge.zip", claims(30_000))):
+      ALPHA.mkdir(exist_ok=True)
+      with zipfile.ZipFile(ALPHA / name, "w") as file:
+        for page, content_of in (("001.png", good), ("002.png", data), ("003.png", good)):
+          file.writestr(zipfile.ZipInfo(page), content_of)
+    before = snapshot()
+    with warnings.catch_warnings():
+      warnings.simplefilter("ignore")                      # Pillow warns about the huge one by itself
+      self.author("Alpha", "1", "y", ENTER)
+    self.assertEqual(2, self.shown.count("(002.png is broken or incomplete)"))
+    self.assertEqual(2, self.shown.count("(002.png has an absurd number of pixels)"))
+    self.assertShown("Finished with 4 failure(s)")
     self.assertEqual(before, snapshot())
 
   def zip_of(self, name, *files, meta=None):

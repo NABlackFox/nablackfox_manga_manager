@@ -206,6 +206,8 @@ Long work shows a progress bar and a **Stop** button. Stopping is always safe, a
 
 A zip may only hold page images and one `meta.json`. The images must really be images (a JPEG saved as `.png` is fine), and the `meta.json` must be valid and belong to the gallery number in the zip's name. Anything else is refused: programs, scripts, links, passwords, paths that lead out of the folder or to another drive, names with a special meaning in Windows (`CON.png`, `note.txt:001.png`), two files with the same name, absurd sizes. Then nothing is unzipped and the zip stays where it is.
 
+After unzipping, every picture is opened completely. If one is broken or incomplete, the message names it, the new folder is removed and the zip stays: download it again. (Of an animated GIF only the first picture is checked.)
+
 A zip is deleted only after it was unzipped successfully.
 </details>
 

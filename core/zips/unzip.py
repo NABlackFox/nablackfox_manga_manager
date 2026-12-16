@@ -1,16 +1,21 @@
 """Check a downloaded zip, unzip it into its own folder, then delete the zip.
 
-A zip is only unzipped when it holds nothing but page pictures and one valid meta.json.
+A zip is only unzipped when it holds nothing but page pictures and one valid meta.json. It is only deleted when every
+picture could be opened completely.
 """
 import json
 import re
 import shutil
 import stat
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import PurePosixPath
+
+from PIL import Image
 
 from core import gallery_meta
 from core.files import IMAGE_EXTENSIONS, is_inside, natural_key
+from core.pictures import open_picture
 from core.zips.downloads import FORBIDDEN, RESERVED
 
 # How a real image file starts. The extension is NOT trusted either way: sites often save a JPEG or WebP
@@ -21,7 +26,10 @@ MAX_FILES = 5000
 MAX_FILE_BYTES = 100 * 1024 ** 2
 MAX_TOTAL_BYTES = 4 * 1024 ** 3
 MAX_META_BYTES = 2 * 1024 ** 2
+MAX_PIXELS = Image.MAX_IMAGE_PIXELS              # about 89 million. A tiny file can claim more and fill the memory
+TOO_MANY_PIXELS = "has an absurd number of pixels"
 MAX_REASON = 300
+WORKERS = 4                                      # pictures checked at the same time
 
 
 class UnsafeZip(ValueError):
@@ -175,14 +183,42 @@ def _extract(zf, places, output_folder):
         destination.write(chunk)
 
 
+def _picture_problem(file):
+  """Why this picture cannot be used, or None. Opens it completely, so a download that was cut off is noticed too."""
+  try:
+    with open_picture(file) as image:
+      if image.width * image.height > MAX_PIXELS:
+        return TOO_MANY_PIXELS
+      image.load()
+  except Image.DecompressionBombError:     # far over the limit: Pillow refuses by itself
+    return TOO_MANY_PIXELS
+  except Exception:                        # Pillow has many kinds of errors for a broken file
+    return "is broken or incomplete"
+  return None
+
+
+def _check_pictures(places, output_folder):
+  """Open every unzipped picture. Raises UnsafeZip at the first one that is not good."""
+  names = ["/".join(parts) for _entry, parts in places if PurePosixPath(parts[-1]).suffix.lower() in IMAGE_EXTENSIONS]
+  pool = ThreadPoolExecutor(WORKERS)
+  try:
+    for name, problem in zip(names, pool.map(_picture_problem, [output_folder / name for name in names])):
+      if problem:
+        raise UnsafeZip(f"{name} {problem}")
+  finally:
+    pool.shutdown(cancel_futures=True)     # waits for the pictures that are open right now, so the folder can be removed
+
+
 def unzip_one(zip_file, output_folder):
-  """Check a zip, unzip it into output_folder, then delete the zip.
+  """Check a zip, unzip it into output_folder, check the pictures, then delete the zip.
 
   When anything goes wrong the zip is left alone and the half-made folder is removed.
   """
   try:
     with zipfile.ZipFile(zip_file) as zf:
-      _extract(zf, check_zip(zf, zip_file.stem), output_folder)
+      places = check_zip(zf, zip_file.stem)
+      _extract(zf, places, output_folder)
+    _check_pictures(places, output_folder)
   except BaseException:
     shutil.rmtree(output_folder, ignore_errors=True)
     raise
