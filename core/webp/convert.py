@@ -9,11 +9,12 @@ from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
-from PIL import Image, ImageOps
+from PIL import ImageOps
 
 from core.chapters.marks import rename_and_mark
 from core.files import IMAGE_EXTENSIONS, list_subfolders, natural_key
 from core.pages import MIN_DIGITS, PAGE_RE, MangaPages, page_name
+from core.pictures import open_picture
 from core.webp import finished
 
 WEBP = ".webp"
@@ -54,14 +55,14 @@ def _make_webp(source):
     return "skipped", _name_taken(source)
   temp = _temp_file(source)
   try:
-    with Image.open(source) as image:
+    with open_picture(source) as image:
       if getattr(image, "is_animated", False):
         return "skipped", f"{source.name}: animated image"        # it would lose its animation
       image = ImageOps.exif_transpose(image)
       image.load()
       transparent = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
       image.convert("RGBA" if transparent else "RGB").save(temp, format="WEBP", quality=QUALITY, method=4)
-    with Image.open(temp) as check:
+    with open_picture(temp) as check:
       check.verify()
     return "made", ""
   except Exception as exc:                 # also pictures over 16383 pixels, which WebP cannot store

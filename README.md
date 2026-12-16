@@ -504,6 +504,7 @@ config.py        reads the .env file
 core/            DOES the work
   files.py       folders, images, natural order, recycle bin
   pages.py       the pages of a manga, the rule for their names, and reading old markers (007-chapter2.webp)
+  pictures.py    open a picture, only of the image types we use
   renames.py     rename many files, and undo everything when one fails
   gallery_meta.py  meta.json of merged manga
   zips/          find the author of a zip, move it, check and unzip it

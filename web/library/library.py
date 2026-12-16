@@ -3,14 +3,10 @@ import threading
 
 from core.files import list_images, list_subfolders
 from core.pages import MangaPages
+from core.pictures import open_picture
 from core.zips.unzip import find_new_zips
 from web.library import meta as gallery_meta
 from web.shared.requests import find_author, find_manga, state_of, version_of
-
-try:
-  from PIL import Image
-except ImportError:
-  Image = None
 
 _scan_lock = threading.Lock()
 _scan_cache = {}              # manga folder -> (state of its files, its pages)
@@ -81,10 +77,8 @@ def scan_pages(folder):
 
 
 def _size(file):
-  if Image is None:
-    return None, None
   try:
-    with Image.open(file) as image:
+    with open_picture(file) as image:
       return image.size
   except Exception:
     return None, None

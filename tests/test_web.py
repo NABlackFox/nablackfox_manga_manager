@@ -69,6 +69,17 @@ class LookingTest(WebTest):
     (ALPHA / "face.png").write_bytes(picture("face"))
     self.assertTrue(self.ok("/thumb?a=Alpha").startswith(b"\xff\xd8"))
 
+  def test_other_formats_are_not_opened(self):
+    """Pillow goes by the content. A rare format under the name of a page is not opened."""
+    (self.folder / "002.png").write_bytes(picture("rare", "TIFF"))
+    page = self.ok("/api/manga" + manga("Alpha", "Book"))["pages"][1]
+    self.assertEqual((None, None), (page["w"], page["h"]))
+    self.refused(404, "/pthumb" + manga("Alpha", "Book") + "&i=1", says="Not found")
+    for kind in ("JPEG", "PNG", "WEBP", "GIF", "BMP"):
+      folder = make_manga("Alpha", kind, 1)
+      (folder / "001.png").write_bytes(picture("page", kind))         # a wrong name is harmless
+      self.assertEqual(6, self.ok("/api/manga" + manga("Alpha", kind))["pages"][0]["w"], kind)
+
   def test_pages_and_files(self):
     for path, text in (("/", "library.js"), ("/author?a=Alpha", "library.js"), ("/manga", "manga.js"), ("/read", "reader.js"),
                        ("/admin", "admin.js"), ("/edit", "edit.js")):

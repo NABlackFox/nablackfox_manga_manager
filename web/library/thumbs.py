@@ -1,12 +1,10 @@
 """Small cached JPEG previews so the grids load fast."""
 import hashlib
 
-from config import PROJECT_ROOT
+from PIL import ImageOps
 
-try:
-  from PIL import Image, ImageOps
-except ImportError:
-  Image = None
+from config import PROJECT_ROOT
+from core.pictures import open_picture
 
 CACHE_FOLDER = PROJECT_ROOT / ".reader_cache"
 THUMB_WIDTH = 360
@@ -24,9 +22,7 @@ def make_thumb(source):
   except OSError:
     pass
 
-  if Image is None:
-    return source.read_bytes()
-  with Image.open(source) as image:
+  with open_picture(source) as image:
     image = ImageOps.exif_transpose(image)
     try:
       image.seek(0)
