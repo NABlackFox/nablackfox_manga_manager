@@ -23,6 +23,10 @@ PARTS = [Path(__file__).resolve().parent / name for name in ("shared", "library"
 TEMPLATE_ROOTS = [part / "templates" for part in PARTS]
 STATIC_ROOTS = [part / "static" for part in PARTS]
 
+# Python asks Windows for the type of a file, and other programs can change that. With nosniff (see _send) a browser
+# does not run a script that has a wrong type, so these two are fixed.
+STATIC_TYPES = {".js": "text/javascript", ".css": "text/css"}
+
 # {{> name}} in a template is replaced by templates/partials/name.html
 INCLUDE = re.compile(r"\{\{>\s*([\w-]+)\s*\}\}")
 
@@ -128,6 +132,7 @@ def make_handler(manga_root):
       self.send_response(status)
       self.send_header("Content-Type", content_type)
       self.send_header("Content-Length", str(len(body)))
+      self.send_header("X-Content-Type-Options", "nosniff")      # the browser never guesses that a picture is a web page
       if cache:
         self.send_header("Cache-Control", cache)
       self.end_headers()
@@ -149,8 +154,8 @@ def make_handler(manga_root):
 
     def _static(self, relative):
       file = _find(STATIC_ROOTS, relative)
-      kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-      if kind.startswith("text/") or kind == "application/javascript":
+      kind = STATIC_TYPES.get(file.suffix) or mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+      if kind.startswith("text/"):
         kind += "; charset=utf-8"
       self._send(200, file.read_bytes(), kind)
 

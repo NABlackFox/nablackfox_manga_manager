@@ -2,6 +2,8 @@
 import http.client
 import json
 import os
+import urllib.error
+import urllib.request
 from unittest import mock
 
 from tests.support import (
@@ -91,6 +93,21 @@ class LookingTest(WebTest):
     for path in ("/nothing", "/static/js/nothing.js", "/static/../server.py", "/static/..%2f..%2fserver.py", "/api/nothing", "/api/author?a=Nobody",
                  "/api/author", "/api/manga" + manga("Alpha", "Nothing")):
       self.refused(404, path, says="Not found")
+
+  def headers(self, path):
+    try:
+      with urllib.request.urlopen(self.url + path, timeout=30) as reply:
+        return reply.headers
+    except urllib.error.HTTPError as error:
+      error.close()
+      return error.headers
+
+  def test_browser_does_not_guess_types(self):
+    for path in ("/", "/static/js/common.js", "/api/library", "/img" + manga("Alpha", "Book") + "&i=0", "/nothing"):
+      self.assertEqual("nosniff", self.headers(path)["X-Content-Type-Options"], path)
+    with mock.patch("mimetypes.guess_type", return_value=("text/plain", None)):      # another program changed it in Windows
+      self.assertEqual("text/javascript; charset=utf-8", self.headers("/static/js/common.js")["Content-Type"])
+      self.assertEqual("text/css; charset=utf-8", self.headers("/static/css/base.css")["Content-Type"])
 
   def test_who_may_ask(self):
     for headers, status in (({"Host": "evil.example"}, 403), ({"Origin": "http://evil.example"}, 403), ({"Origin": self.url}, 200)):
