@@ -44,6 +44,9 @@ class JobReport:
     elif result.converted or result.renamed:
       self.job.say("ok", done)
 
+  def folder_stopped(self, key, result):
+    self.job.say("warn", f"{key}: stopped, {result.converted} converted so far")
+
 
 def start_convert(request):
   gate = request.jobs.gate

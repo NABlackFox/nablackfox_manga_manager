@@ -50,6 +50,10 @@ class PrintedReport:
       color, text = DIM, f"OK      {key}  (nothing to change)"
     print(f"\r\033[K{color}{_fit(f'[{index}/{total}] {text}')}{RESET}")
 
+  def folder_stopped(self, key, result):
+    """Ctrl+C in the middle of a folder. Replaces the progress line too."""
+    print(f"\r\033[K{YELLOW}{_fit(f'STOPPED  {key}: {result.converted} converted so far')}{RESET}")
+
   def not_remembered(self, text):
     print(f"{RED}{text}{RESET}")
 

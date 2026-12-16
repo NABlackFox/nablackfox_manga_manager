@@ -2,6 +2,8 @@
 import http.client
 import json
 import os
+import shutil
+import time
 import urllib.error
 import urllib.request
 from unittest import mock
@@ -408,6 +410,25 @@ class AdminTest(WebTest):
     self.ok("/api/admin/convert", {})
     self.job()
     self.assertEqual([f"{page:03d}.webp" for page in range(1, 401)], names(book))
+
+  def test_stop_inside_a_manga(self):
+    """The pictures of the manga that was not finished are counted too."""
+    shutil.rmtree(ALPHA / "Book")                              # only the long one, so every number is about it
+    book = make_manga("Alpha", "Long", 400)
+    (book / "001.png").write_bytes(b"broken")
+    self.ok("/api/admin/convert", {})
+    for _ in range(1000):                                      # until a few pictures are done
+      if any(name.endswith(".webp") for name in names(book)):
+        break
+      time.sleep(0.01)
+    self.ok("/api/job/stop", {})
+    job = self.job()
+    done = len([name for name in names(book) if name.endswith(".webp")])
+    self.assertTrue(0 < done < 399, done)
+    self.assertEqual(f"Stopped. The folders finished so far are remembered. {done} images converted, 0 renamed, 0 skipped, 1 failed. "
+                     "1 folders changed, 0 had nothing to do.", job["summary"])
+    self.assertEqual(["warn", f"Alpha/Long: stopped, {done} converted so far"], job["lines"][0])
+    self.assertIn("[FAILED] 001.png", job["lines"][1][1])
 
   def test_names(self):
     make_manga("Alpha", "Added", 4, (1, 2, 4))

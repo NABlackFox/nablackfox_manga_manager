@@ -5,7 +5,6 @@ convert_library tells a "report" about every step. The terminal has a report tha
 """
 import ctypes
 import sys
-from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
@@ -22,8 +21,19 @@ QUALITY = 80                  # 90 = looks the same, still much smaller than jpg
 WORKERS = 4                   # pictures converted at the same time. More is faster, but keeps the computer busier
 TEMP_TAG = ".__webp_tmp__"    # marks half-written files, so they can be cleaned up
 
-# What happened to one folder. issues: [("warn" or "bad", text)]
-FolderResult = namedtuple("FolderResult", "converted skipped failed renamed issues")
+
+class FolderResult:
+  """What happened to one folder so far. It is filled in along the way, so it is right even when the work is stopped."""
+
+  def __init__(self):
+    self.converted = self.skipped = self.failed = self.renamed = 0
+    self.issues = []            # [("warn" or "bad", text)]
+
+  def add(self, status, text):
+    """One picture is done. status: "converted", "skipped" or "failed"."""
+    setattr(self, status, getattr(self, status) + 1)
+    if status != "converted":
+      self.issues.append(("warn" if status == "skipped" else "bad", f"[{status.upper()}] {text}"))
 
 
 # ---------- one picture ----------
@@ -148,17 +158,17 @@ def plan_names(manga):
 
 # ---------- one folder ----------
 
-def convert_folder(folder, label, on_progress=None, rename=True):
+def convert_folder(folder, label, result, on_progress=None, rename=True):
   """First convert the pictures that are not .webp yet, then give the pages proper names.
 
-  rename=False skips the names; used for the author pictures. on_progress(done, total) is called before the first
-  picture and after each one.
+  result is a new FolderResult, it is filled in here. rename=False skips the names; used for the author pictures.
+  on_progress(done, total) is called before the first picture and after each one.
   """
-  counts, issues = {"converted": 0, "skipped": 0, "failed": 0}, []
   try:
     files = sorted((f for f in folder.iterdir() if f.is_file()), key=natural_key)
   except OSError as exc:
-    return FolderResult(0, 0, 1, 0, [("bad", f"[FAILED] {label}: {exc}")])
+    result.add("failed", f"{label}: {exc}")
+    return
 
   todo = []
   for file in files:
@@ -174,25 +184,18 @@ def convert_folder(folder, label, on_progress=None, rename=True):
     on_progress(0, len(todo))
   with closing(convert_images(todo)) as results:       # closing: also cleans up when on_progress stops the work
     for done, (status, text) in enumerate(results, start=1):
-      counts[status] += 1
-      if status == "skipped":
-        issues.append(("warn", f"[SKIPPED] {text}"))
-      elif status == "failed":
-        issues.append(("bad", f"[FAILED] {text}"))
+      result.add(status, text)
       if on_progress:
         on_progress(done, len(todo))
 
-  renamed = 0
   if rename:                               # after converting, so a page that failed to convert is renamed too
     try:
       renames, marks = plan_names(MangaPages(folder))
       if renames:
         rename_and_mark(folder, renames, marks)
-      renamed = len(renames)
+      result.renamed = len(renames)
     except OSError as exc:
-      issues.append(("bad", f"[FAILED] {label}: could not rename pages ({exc}). Nothing was renamed."))
-      counts["failed"] += 1
-  return FolderResult(**counts, renamed=renamed, issues=issues)
+      result.add("failed", f"{label}: could not rename pages ({exc}). Nothing was renamed.")
 
 
 # ---------- the whole library ----------
@@ -220,7 +223,8 @@ def convert_library(library, report, totals):
   try:
     # 3. Pictures directly in an author folder (the author's picture).
     for author in authors:
-      result = convert_folder(author, author.name, rename=False)
+      result = FolderResult()
+      convert_folder(author, author.name, result, rename=False)
       _count(totals, result)
       if result.converted:
         report.author_image(author.name, result.converted)
@@ -244,7 +248,17 @@ def _convert_manga(folder, library, remembered, report, totals, index, total):
     return
 
   report.progress(index, total, key, 0, 0)
-  result = convert_folder(folder, key, on_progress=lambda done, count: report.progress(index, total, key, done, count))
+  result = FolderResult()
+  try:
+    convert_folder(folder, key, result, on_progress=lambda done, count: report.progress(index, total, key, done, count))
+  except BaseException:                    # Stop in the web, Ctrl+C in the terminal: tell what is done, then really stop
+    _count(totals, result)
+    if result.converted:
+      totals["folders_converted"] += 1
+    if result.converted or result.issues:
+      report.folder_stopped(key, result)
+      _tell_issues(report, result)
+    raise
   _count(totals, result)
   problem = result.skipped or result.failed
   if problem:
