@@ -57,22 +57,28 @@ def add_mark(marks, page, chapter):
 
 # ---------- saving ----------
 
-def save(folder, marks, log=None):
+def save(folder, marks, log=None, meta=None):
   """Write the marks into the meta.json. Everything else in that file stays. Raises OSError when it cannot be done.
 
   log: the Renames of undo_on_failure. When something fails after this, the old meta.json comes back too.
+  meta: what the rest of the file becomes (see for_added in core/gallery_meta.py), when that changes too.
   """
   path = folder / gallery_meta.META_NAME
-  meta = gallery_meta.read(folder)
-  if _marks_in(meta) == marks or (not marks and _marks_in(meta) is None):
+  saved = gallery_meta.read(folder)
+  old_marks = _marks_in(saved)
+  same_marks = old_marks == marks or (not marks and old_marks is None)
+  if same_marks and meta in (None, saved):
     return                                   # nothing new. A manga without chapters does not get a meta.json
   before = path.read_bytes() if path.exists() else None
-  if meta is None and before is not None:
+  if saved is None and before is not None:
     raise OSError("its meta.json is broken or too big. Repair or delete that file first, it is not overwritten")
 
-  block = (meta or {}).get(BLOCK)
-  chapters = [{"chapter": chapter, "page": page} for page, chapter in sorted(marks.items())]
-  error = gallery_meta.write(folder, {**(meta or {}), BLOCK: {**(block if isinstance(block, dict) else {}), "chapters": chapters}})
+  new = dict(meta or saved or {})
+  if not same_marks:
+    block = new.get(BLOCK)
+    chapters = [{"chapter": chapter, "page": page} for page, chapter in sorted(marks.items())]
+    new[BLOCK] = {**(block if isinstance(block, dict) else {}), "chapters": chapters}
+  error = gallery_meta.write(folder, new)
   if error:
     raise OSError(error)
   if log:

@@ -263,7 +263,7 @@ Merging makes every part a full chapter, so this is where you correct it. Press 
 
 The deleted pages go to the recycle bin, the rest is numbered from `001` again, and chapters keep their start. Full chapters also keep their numbers; sub chapters are counted from .5 again.
 
-Every change on this page is shown first, and undone if a rename or copy fails. If the folder was changed somewhere else meanwhile (another tab, the terminal), the page asks you to reload instead, so a change can never hit the wrong page.
+Every change on this page is shown first, and undone if copying, renaming or saving fails. If the folder was changed somewhere else meanwhile (another tab, the terminal), the page asks you to reload instead, so a change can never hit the wrong page.
 
 ---
 

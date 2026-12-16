@@ -8,6 +8,7 @@ from collections import namedtuple
 
 from core.chapters.marks import add_mark, save
 from core.chapters.number import moved
+from core.files import list_images
 from core.pages import MIN_DIGITS, page_name
 from core.renames import undo_on_failure
 
@@ -53,10 +54,11 @@ def plan_splice(manga, start, end, new_pages, chapter_shift):
   return Splice(start, end, removed, renames, placements, marks, delta, digits, digits > manga.digits)
 
 
-def apply_splice(folder, splice, progress=None):
+def apply_splice(folder, splice, expected, meta=None, progress=None):
   """Do the change. If anything fails (Ctrl+C too), the folder is put back as it was.
 
   Returns the folder that holds the pages that were taken out (not recycled yet), or None when there are none.
+  expected: how many images the folder has afterwards. meta: the new content of the meta.json, without the chapters.
   progress(done, total) is called after every copied page.
   """
   staging = folder / STAGING_NAME
@@ -84,8 +86,11 @@ def apply_splice(folder, splice, progress=None):
       for _file, name in splice.placements:
         renames.move(staging / name, folder / name)
 
-      # 4. Save where the chapters start now. Before staging goes: an undo needs it.
-      save(folder, splice.marks, renames)
+      # 4. Check the result and save the meta.json. Before staging goes: an undo needs it.
+      found = len(list_images(folder))
+      if found != expected:
+        raise OSError(f"Expected {expected} images but found {found}.")
+      save(folder, splice.marks, renames, meta)
       staging.rmdir()
   except BaseException:
     shutil.rmtree(staging, ignore_errors=True)

@@ -1,5 +1,6 @@
 """Where the chapters are saved: our block in the meta.json, next to what the site wrote, and old markers in file names."""
 import json
+import shutil
 from pathlib import Path
 from unittest import mock
 
@@ -91,6 +92,33 @@ class MarksTest(WebTest):
                            ("chapters/run", {"action": "insert", "names": ["New"], "chapter": 2}),
                            ("chapters/run", {"action": "replace", "names": ["New"], "chapter": 1})):
           self.refuse(500, "the disk is full", path, name, **data)
+
+  def test_saving_the_ids_fails(self):
+    """As many pages as before: no chapter moves, so only the gallery ids are new."""
+    make_manga("Alpha", "Same", 2, meta={"id": 9})
+    make_manga("Alpha", BOOK, 6, (1, 3, 5), meta=META, saved=True)
+    data = {"action": "replace", "names": ["Same"], "chapter": 2}
+    with saving_fails():
+      self.refuse(500, "the disk is full", "chapters/run", **data)
+    self.send("chapters/run", **data)
+    self.assertEqual(([5, 9], {1: 1, 3: 2, 5: 3}), (meta_of(ALPHA / BOOK)["ids"], chapters(ALPHA / BOOK)))
+    self.assertEqual(["Same/1", "Same/2"], [content(ALPHA / BOOK)[page] for page in ("003.png", "004.png")])
+
+  def test_wrong_page_count_is_undone(self):
+    book, copy = make_manga("Alpha", BOOK, 6, (1, 3, 5), meta=META, saved=True), shutil.copy2
+    make_manga("Alpha", "New", 3)
+    at = manga("Alpha", BOOK)
+    data = {"version": self.ok("/api/edit" + at)["version"], "action": "insert", "names": ["New"], "chapter": 2}
+    before = snapshot()
+
+    def copy_and_disturb(source, target):
+      (book / "extra.png").write_bytes(b"somebody else puts a picture here")
+      return copy(source, target)
+
+    with mock.patch("shutil.copy2", copy_and_disturb):
+      self.refused(500, "/api/edit/chapters/run" + at, data, "Expected 9 images but found 10. Everything was rolled back.")
+    (book / "extra.png").unlink()
+    self.assertEqual(before, snapshot())
 
   def test_old_file_comes_back(self):
     make_manga("Alpha", BOOK, 6, (1, 3, 5), meta=META, saved=True)

@@ -27,11 +27,9 @@ ChangeResult = namedtuple("ChangeResult", "id_count recycled rename_error")
 
 
 class ChangeError(Exception):
-  """The change was not finished. step: "splice" (undone), "count" or "meta"; hint: what that means for the files."""
+  """The change could not be done. hint: what that means for the files."""
 
-  def __init__(self, step, message, hint):
-    super().__init__(message)
-    self.step, self.hint = step, hint
+  hint = "Everything was rolled back. Nothing was changed."
 
 
 # ---------- checking a chapter number that was typed ----------
@@ -101,24 +99,15 @@ def _needs_pages(manga):
 # ---------- doing it ----------
 
 def apply_change(change, progress=None):
-  """Change the pages, check the result, save the gallery ids, then recycle what is left over and rename the folder."""
+  """Change the pages and the meta.json (completely, or not at all), then recycle what is left over and rename the folder."""
   folder, splice = change.manga.folder, change.splice
-  try:
-    taken_out = apply_splice(folder, splice, progress=progress)
-  except Exception as exc:
-    raise ChangeError("splice", str(exc), "Everything was rolled back. Nothing was changed.") from exc
-
   expected = len(change.manga.images) - len(splice.removed) + len(splice.placements)
-  found = len(list_images(folder))
-  if found != expected:
-    raise ChangeError("count", f"expected {expected} images but found {found}.",
-                      "Nothing was recycled or renamed. Please check the folder.")
-
-  # The new folders (and their meta.json) are about to go to the recycle bin: keep their ids first.
-  meta_error, id_count = gallery_meta.write_for_added(folder, change.new_folders)
-  if meta_error:
-    raise ChangeError("meta", f"Could not update meta.json: {meta_error}",
-                      "Nothing was recycled or renamed. Please check the folder.")
+  try:
+    # The new folders (and their meta.json) go to the recycle bin afterwards, so their ids are kept here.
+    meta = gallery_meta.for_added(folder, change.new_folders)
+    taken_out = apply_splice(folder, splice, expected, meta, progress)
+  except Exception as exc:
+    raise ChangeError(str(exc)) from exc
 
   left_over = ([taken_out] if taken_out else []) + list(change.new_folders)
   recycled = [(item, recycle(item)) for item in left_over]
@@ -129,4 +118,4 @@ def apply_change(change, progress=None):
       folder.rename(change.renamed_folder)
     except Exception as exc:
       rename_error = exc
-  return ChangeResult(id_count, recycled, rename_error)
+  return ChangeResult(len((meta or {}).get("ids", [])), recycled, rename_error)

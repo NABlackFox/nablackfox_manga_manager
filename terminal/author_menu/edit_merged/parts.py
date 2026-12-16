@@ -101,8 +101,7 @@ def apply_and_finish(change, done_text):
   try:
     result = apply_change(change, progress=lambda done, total: print(f"\r  Copying pages... {done}/{total}", end="", flush=True))
   except ChangeError as exc:
-    label = {"splice": "Failed: ", "count": "Warning: ", "meta": ""}[exc.step]
-    print(f"\n\n  {RED}{label}{exc}{RESET}")
+    print(f"\n\n  {RED}Failed: {exc}{RESET}")
     print(f"  {exc.hint}\n")
     pause()
     return

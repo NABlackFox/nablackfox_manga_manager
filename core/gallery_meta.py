@@ -131,9 +131,3 @@ def write_for_merge(output_folder, source_folders):
   """Merge: save the ids (and tags) of the sources. -> (error or None, number of ids written)."""
   meta = for_merge(source_folders)
   return write(output_folder, meta), len((meta or {}).get("ids", []))
-
-
-def write_for_added(merged_folder, new_folders):
-  """Add / insert / update chapters: add the new ids to the merged folder's meta.json. -> (error or None, ids)."""
-  meta = for_added(merged_folder, new_folders)
-  return write(merged_folder, meta), len((meta or {}).get("ids", []))
