@@ -10,7 +10,8 @@ import zipfile
 from pathlib import PurePosixPath
 
 from core import gallery_meta
-from core.files import IMAGE_EXTENSIONS, natural_key
+from core.files import IMAGE_EXTENSIONS, is_inside, natural_key
+from core.zips.downloads import FORBIDDEN, RESERVED
 
 # How a real image file starts. The extension is NOT trusted either way: sites often save a JPEG or WebP
 # under a .png name, which is harmless. What matters is that the bytes are an image and not something else.
@@ -20,10 +21,18 @@ MAX_FILES = 5000
 MAX_FILE_BYTES = 100 * 1024 ** 2
 MAX_TOTAL_BYTES = 4 * 1024 ** 3
 MAX_META_BYTES = 2 * 1024 ** 2
+MAX_REASON = 300
 
 
 class UnsafeZip(ValueError):
-  """The zip is not a plain manga zip. Nothing was unzipped and the zip is kept."""
+  """The zip is not a plain manga zip. Nothing was unzipped and the zip is kept.
+
+  The reason often names a file of the zip. Such a name can hold codes that clear or fake text in the terminal, so
+  only characters that can be shown are kept.
+  """
+
+  def __init__(self, reason):
+    super().__init__("".join(c if c.isprintable() else "?" for c in reason[:MAX_REASON]))
 
 
 def looks_like_image(head):
@@ -34,7 +43,7 @@ def _meta_problem(raw, zip_stem):
   """Why this meta.json looks wrong, or None. Checks shape and that it belongs to this zip's gallery."""
   try:
     meta = json.loads(raw.decode("utf-8-sig"))
-  except (UnicodeDecodeError, ValueError):
+  except (ValueError, RecursionError):       # RecursionError: thousands of lists inside each other
     return "meta.json is not valid JSON"
   if not isinstance(meta, dict):
     return "meta.json is not a JSON object"
@@ -57,8 +66,31 @@ def _meta_problem(raw, zip_stem):
   return None
 
 
+def _places(entries):
+  """[(entry, the parts of its path in the manga folder)]. One folder around everything is left out."""
+  paths = [PurePosixPath(entry.filename).parts for entry in entries]
+  one_folder = len({parts[0] for parts in paths}) == 1 and all(len(parts) > 1 for parts in paths)
+  return [(entry, parts[1:] if one_folder else parts) for entry, parts in zip(entries, paths)]
+
+
+def _check_places(places):
+  """Refuse names that mean something else to Windows than what they look like, and two files with one name."""
+  seen = set()
+  for info, parts in places:
+    for part in parts:
+      # "Z:" is another drive, "a.txt:b.png" hides b.png inside a.txt, "CON" is a device, and "001. " becomes "001"
+      if FORBIDDEN.search(part) or RESERVED.fullmatch(part) or part[-1] in " .":
+        raise UnsafeZip(f"{info.filename} has a name that is not safe in Windows")
+    key = tuple(part.lower() for part in parts)          # capitals do not count in Windows
+    if key in seen:
+      raise UnsafeZip(f"it holds two files named {info.filename}")
+    seen.add(key)
+
+
 def check_zip(zf, zip_stem):
-  """Look inside an open zip before anything is written. Raises UnsafeZip with a short reason; returns the entries to extract.
+  """Look inside an open zip before anything is written. Raises UnsafeZip with a short reason.
+
+  Returns what to extract: [(entry, the parts of its path in the manga folder)].
 
   Only names, sizes and the first bytes of each file are read here.
   """
@@ -110,7 +142,9 @@ def check_zip(zf, zip_stem):
       problem = _meta_problem(source.read(MAX_META_BYTES + 1), zip_stem)
     if problem:
       raise UnsafeZip(problem)
-  return wanted
+  places = _places(wanted)
+  _check_places(places)
+  return places
 
 
 def find_new_zips(folder):
@@ -123,16 +157,15 @@ def find_new_zips(folder):
   return new, len(zips) - len(new)
 
 
-def _extract(zf, entries, output_folder):
-  """Write the entries that check_zip approved into output_folder. One folder around everything is left out."""
-  paths = [PurePosixPath(entry.filename).parts for entry in entries]
-  one_folder = len({parts[0] for parts in paths}) == 1 and all(len(parts) > 1 for parts in paths)
-
+def _extract(zf, places, output_folder):
+  """Write the files that check_zip approved into output_folder."""
   output_folder.mkdir(parents=True, exist_ok=True)
-  for info, parts in zip(entries, paths):
-    target = output_folder.joinpath(*(parts[1:] if one_folder else parts))
+  for info, parts in places:
+    target = output_folder.joinpath(*parts)
+    if not is_inside(target, output_folder):             # check_zip refuses these already. This is the second lock
+      raise UnsafeZip(f"{info.filename} has a path that points outside its own folder")
     target.parent.mkdir(parents=True, exist_ok=True)
-    with zf.open(info) as source, open(target, "wb") as destination:
+    with zf.open(info) as source, open(target, "xb") as destination:         # x: never write over an existing file
       # a zip can lie about its sizes: never write more than it declared
       written = 0
       while chunk := source.read(1024 * 1024):

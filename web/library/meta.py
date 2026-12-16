@@ -114,7 +114,7 @@ def read(folder):
   if stat.st_size <= MAX_FILE_BYTES:
     try:
       meta = _normalise(json.loads(path.read_text(encoding="utf-8-sig")))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):        # RecursionError: thousands of lists inside each other
       meta = None
   with _lock:
     _cache[path] = (signature, meta)

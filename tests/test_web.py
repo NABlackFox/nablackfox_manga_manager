@@ -52,6 +52,12 @@ class LookingTest(WebTest):
       got = self.ok("/api/manga" + manga("Alpha", "Book"))["meta"]
       self.assertEqual(None if expected is None else {k: v for k, v in expected.items() if v is not None}, got, raw)
 
+  def test_nested_meta(self):
+    """JSON with far too many lists inside each other counts as no information. The pages still open."""
+    (self.folder / "meta.json").write_text('{"id": 5, "x": ' + "[" * 100_000 + "]" * 100_000 + "}", encoding="utf-8")
+    self.assertIsNone(self.ok("/api/author?a=Alpha")["manga"][0]["meta"])
+    self.assertEqual(3, len(self.ok("/api/manga" + manga("Alpha", "Book"))["pages"]))
+
   def test_pictures(self):
     book = manga("Alpha", "Book")
     self.assertEqual(picture("Book/2"), self.ok("/img" + book + "&i=1"))

@@ -1,8 +1,9 @@
 """The author menu: unzip, merge, edit merged chapters, chapter markers, delete pages."""
 import shutil
+import zipfile
 
 from tests.support import (
-    ENTER, ESC, LIBRARY, TRASH, TerminalTest, chapters, content, make_manga, make_zip, meta_of, names, rename_fails_at,
+    ENTER, ESC, LIBRARY, TRASH, TerminalTest, chapters, content, make_manga, make_zip, meta_of, names, picture, rename_fails_at,
     snapshot, trash_refuses,
 )
 
@@ -33,6 +34,36 @@ class UnzipTest(TerminalTest):
     self.assertShown("meta.json holds no gallery information", "meta.json is for gallery 8", "points outside its own folder",
                      "the zip is empty", "File is not a zip file")
     self.assertEqual(before, snapshot())
+
+  def zip_of(self, name, *files, meta=None):
+    """A zip with pictures under exactly these names."""
+    ALPHA.mkdir(exist_ok=True)
+    with zipfile.ZipFile(ALPHA / name, "w") as file:
+      for inside in files:
+        file.writestr(zipfile.ZipInfo(inside), picture(inside))
+      if meta:
+        file.writestr(zipfile.ZipInfo("meta.json"), meta)
+
+  def test_names_that_trick_windows(self):
+    self.zip_of("code.zip", "m/001.png", "m/\x1b[2Jhi.exe")
+    self.zip_of("device.zip", "m/001.png", "m/CON.png")
+    self.zip_of("dots.zip", "m/001.png", "m/.. /002.png")
+    self.zip_of("drive.zip", "m/Q:/stolen/001.png")
+    self.zip_of("hidden.zip", "m/001.png", "m/note.txt:002.png")
+    self.zip_of("nested.zip", "001.png", meta='{"id": 5, "x": ' + "[" * 100_000 + "]" * 100_000 + "}")
+    self.zip_of("twice.zip", "m/001.png", "m/001.PNG")
+    before = snapshot()
+    self.author("Alpha", "1", "y", ENTER)
+    self.assertShown("Finished with 7 failure(s)", "it contains ?[2Jhi.exe", "it holds two files named m/001.PNG", "meta.json is not valid JSON")
+    for name in ("m/CON.png", "m/.. /002.png", "m/Q:/stolen/001.png", "m/note.txt:002.png"):
+      self.assertShown(name + " has a name that is not safe in Windows")
+    self.assertNotIn("\x1b[2Jhi", self.shown)
+    self.assertEqual(before, snapshot())
+
+  def test_outer_folder_may_have_any_name(self):
+    self.zip_of("good.zip", "What?/001.png", "What?/002.png")
+    self.author("Alpha", "1", "y", ENTER)
+    self.assertEqual(["001.png", "002.png"], names(ALPHA / "good"))
 
   def test_cancel_and_nothing(self):
     make_zip(ALPHA, "a.zip")
@@ -118,6 +149,15 @@ class EditMergedTest(TerminalTest):
     self.assertEqual(["New/1", "Other Chapters 1-2/1", "Other Chapters 1-2/2"],
                      [pages[n] for n in ("007.png", "010.png", "011.png")])
     self.assertEqual(([1, 2, 3, 9], {1: 1, 3: 2, 5: 3, 7: 4, 10: 5, 11: 6}), (meta_of(book)["ids"], chapters(book)))
+
+  def test_add_with_a_broken_character(self):
+    """Half an emoji cannot be saved. That may not stop the change after the pages were put in."""
+    (ALPHA / "New" / "meta.json").write_text('{"id": 9, "tags": [{"type": "tag", "name": "half \\ud83d"}]}', encoding="utf-8")
+    (ALPHA / BOOK / "meta.json").write_text('{"ids": [1, 2, 3], "title": "half \\ud83d"}', encoding="utf-8")
+    self.author("Alpha", "3", "1", "1" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)
+    book = ALPHA / "Book Chapters 1-4"
+    self.assertEqual([book.name], names(ALPHA))
+    self.assertEqual(([1, 2, 3, 9], "half ?"), (meta_of(book)["ids"], meta_of(book)["title"]))
 
   def test_insert(self):
     self.author("Alpha", "3", "2", "1" + ENTER, "x" + ENTER, "5" + ENTER, "2" + ENTER, "1" + ENTER, ENTER, "y", ENTER, ESC)

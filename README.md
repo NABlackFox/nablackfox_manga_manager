@@ -204,7 +204,7 @@ Long work shows a progress bar and a **Stop** button. Stopping is always safe, a
 <details>
 <summary><b>How a zip is checked before it is unzipped</b></summary>
 
-A zip may only hold page images and one `meta.json`. The images must really be images (a JPEG saved as `.png` is fine), and the `meta.json` must be valid and belong to the gallery number in the zip's name. Anything else is refused: programs, scripts, links, passwords, paths that lead out of the folder, absurd sizes. Then nothing is unzipped and the zip stays where it is.
+A zip may only hold page images and one `meta.json`. The images must really be images (a JPEG saved as `.png` is fine), and the `meta.json` must be valid and belong to the gallery number in the zip's name. Anything else is refused: programs, scripts, links, passwords, paths that lead out of the folder or to another drive, names with a special meaning in Windows (`CON.png`, `note.txt:001.png`), two files with the same name, absurd sizes. Then nothing is unzipped and the zip stays where it is.
 
 A zip is deleted only after it was unzipped successfully.
 </details>

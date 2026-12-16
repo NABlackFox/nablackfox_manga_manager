@@ -36,7 +36,7 @@ def read(folder):
     if path.stat().st_size > MAX_FILE_BYTES:
       return None
     data = json.loads(path.read_text(encoding="utf-8-sig"))
-  except (OSError, ValueError):
+  except (OSError, ValueError, RecursionError):          # RecursionError: thousands of lists inside each other
     return None
   return data if isinstance(data, dict) else None
 
@@ -107,16 +107,19 @@ def for_added(merged_folder, new_folders):
 
 
 def write(folder, meta):
-  """Save meta.json in folder (all or nothing). Returns an error text, or None."""
+  """Save meta.json in folder (all or nothing). Returns an error text, or None.
+
+  A broken character (half an emoji) is saved as "?". It cannot be written, and is no reason to stop a merge halfway.
+  """
   if not meta:
     return None
   path = folder / META_NAME
   temp = folder / (META_NAME + ".tmp")
   try:
-    temp.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    temp.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", errors="replace")
     os.replace(temp, path)
     return None
-  except OSError as exc:
+  except (OSError, ValueError, RecursionError) as exc:
     try:
       temp.unlink()
     except OSError:
