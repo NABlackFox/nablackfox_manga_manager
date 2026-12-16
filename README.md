@@ -151,31 +151,11 @@ Click the **right half** of the page to go on and the **left half** to go back, 
 |---|---|---|
 | `‹` Chapter `›` | `p` `n` | jump to another chapter |
 | Info | `i` | title, facts and tags (only with a `meta.json`). A tag opens in a new tab, so you keep your place here |
-| + Chapter | `c` | start a new chapter or [sub chapter](#sub-chapters) on this page, see below |
 | Page / Scroll | `m` | one page at a time, or one long strip |
 | Screen / Width | `w` | fit the whole page, or its width. `+` and `-` make it wider or narrower |
 | `⛶` | `f` | fullscreen |
 
 Your place is **not saved**: the reader opens on page 1, or on the page you clicked.
-
-<details>
-<summary><b>What "+ Chapter" does exactly</b></summary>
-
-It works for every manga whose pages are numbered like `0001.webp`. A question lets you choose **Full chapter** or **Sub chapter** and shows what will happen before anything is changed.
-
-A full chapter:
-
-- No chapters yet: page 1 becomes chapter 1 and this page chapter 2 (only chapter 1 if you are on page 1).
-- This page is after the start of the last chapter: it becomes the next chapter.
-- This page is inside an earlier chapter: the new chapter comes right after that one, and all later chapters move up by one. Sub chapters behind this page then belong to the new chapter.
-
-A sub chapter belongs to the chapter this page is in: it becomes 2.5 in chapter 2, or 2.6 behind 2.5. Later sub chapters of chapter 2 move up. Without any chapters, page 1 becomes chapter 1 and this page 1.5.
-
-For both:
-
-- It refuses, with the reason, when the page already starts a chapter, stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed on the Edit page.
-- The folder name follows: `Book Chapters 1-3` becomes `Book Chapters 1-4`, and a folder without that ending gets it (`Book` becomes `Book Chapters 1-2`). The rest of the name never changes. The name stays as it is when there is only one full chapter, when it already counts enough chapters, or when another folder has the new name; the chapter is added anyway.
-</details>
 
 ### Admin: get new manga into the library
 
@@ -246,15 +226,32 @@ Merging makes every part a full chapter, so this is where you correct it. Press 
 
 **Make full chapter** goes the other way: 2.5 becomes 3 and the later chapters move up. The first chapter is always a full one, and a chapter that has sub chapters of its own cannot become one.
 
-#### Adding, replacing and deleting
-
-**Add, insert or replace a chapter** (only for a merged manga, its name ends in `Chapters 1-N`):
-
-1. Choose what to do: *Add after the last chapter*, *Insert in the middle* or *Replace chapter*.
-2. Click the folders on the left that hold the new chapters, and put them in order on the right.
-3. Press **Continue**. The question shows the new chapters, the pages that shift and the new folder name.
+#### Pages: look closely, start a chapter, delete
 
 ![Edit: three pages selected for deletion](docs/images/edit-pages.png)
+
+**Look closely:** press the magnifier on a page to see it as a big picture. Click the picture for its full size, click again to fit it to the screen. The big picture has the buttons **Start chapter here** and **Delete this page**, only for this page. `Esc` closes it.
+
+**Start a chapter:** click the page where it starts, then press **Start chapter here**. Exactly one page must be selected.
+
+<details>
+<summary><b>What "Start chapter here" does exactly</b></summary>
+
+It works for every manga whose pages are numbered like `0001.webp`. A question lets you choose **Full chapter** or **Sub chapter** and shows what will happen before anything is changed.
+
+A full chapter:
+
+- No chapters yet: page 1 becomes chapter 1 and this page chapter 2 (only chapter 1 if this is page 1).
+- This page is after the start of the last chapter: it becomes the next chapter.
+- This page is inside an earlier chapter: the new chapter comes right after that one, and all later chapters move up by one. Sub chapters behind this page then belong to the new chapter.
+
+A sub chapter belongs to the chapter this page is in: it becomes 2.5 in chapter 2, or 2.6 behind 2.5. Later sub chapters of chapter 2 move up. Without any chapters, page 1 becomes chapter 1 and this page 1.5.
+
+For both:
+
+- It refuses, with the reason, when the page already starts a chapter, stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed in the list at the top.
+- The folder name follows: `Book Chapters 1-3` becomes `Book Chapters 1-4`, and a folder without that ending gets it (`Book` becomes `Book Chapters 1-2`). The rest of the name never changes. The name stays as it is when there is only one full chapter, when it already counts enough chapters, or when another folder has the new name; the chapter is added anyway.
+</details>
 
 **Delete pages:**
 
@@ -262,6 +259,14 @@ Merging makes every part a full chapter, so this is where you correct it. Press 
 2. Press **Delete**. The question tells you what will happen, also when a chapter would lose all its pages.
 
 The deleted pages go to the recycle bin, the rest is numbered from `0001` again, and chapters keep their start. Full chapters also keep their numbers; sub chapters are counted from .5 again.
+
+#### Adding and replacing whole chapters
+
+**Add, insert or replace a chapter** (only for a merged manga, its name ends in `Chapters 1-N`):
+
+1. Choose what to do: *Add after the last chapter*, *Insert in the middle* or *Replace chapter*.
+2. Click the folders on the left that hold the new chapters, and put them in order on the right.
+3. Press **Continue**. The question shows the new chapters, the pages that shift and the new folder name.
 
 Every change on this page is shown first, and undone if copying, renaming or saving fails. If the folder was changed somewhere else meanwhile (another tab, the terminal), the page asks you to reload instead, so a change can never hit the wrong page.
 
@@ -440,7 +445,6 @@ Capitals do not matter. A half-typed term such as `tag:` is ignored until it is 
 | | `Home` `End` | first / last page |
 | Reader | `p` `n` (or `[` `]`) | previous / next chapter |
 | | `i` | info |
-| | `c` | start a new chapter on this page |
 | | `m` | page mode / scroll mode |
 | | `w` | fit screen / fit width |
 | | `+` `-` | wider / narrower |
@@ -542,7 +546,7 @@ docs/images/     the pictures in this file
 | the name of a merged folder | `merged_name` in `core/chapters/merged_folder.py` |
 | adding, inserting or replacing chapters | `core/chapters/edit_merged.py` |
 | when a chapter name counts as wrong | `core/chapters/check_names.py` |
-| where the reader's *+ Chapter* puts a chapter | `core/chapters/new_chapter.py` |
+| where *Start chapter here* puts a chapter | `core/chapters/new_chapter.py` |
 | making a sub chapter or a full chapter | `core/chapters/kind.py`, and `renumber.py` for the new numbers |
 | which numbers sub chapters can have | `core/chapters/number.py`, and `PAGE_RE` in `core/pages.py` |
 | the order or text of a terminal menu | the `ITEMS` list in `author_menu.py`, `admin_menu.py` or `edit_merged_menu.py` |

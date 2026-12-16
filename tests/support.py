@@ -282,6 +282,11 @@ class WebTest(LibraryTest):
     self.assertEqual(status, got, (path, data, answer))
     self.assertIn(says, answer["error"] if isinstance(answer, dict) else answer.decode())
 
+  def edit_request(self, path, name, **data):
+    """What the Edit page sends for a manga of Alpha: (address, data with the version of the folder)."""
+    at = manga("Alpha", name)
+    return "/api/edit/" + path + at, {"version": self.ok("/api/edit" + at)["version"], **data}
+
   def job(self):
     """Wait for the running job and return it."""
     for _ in range(300):

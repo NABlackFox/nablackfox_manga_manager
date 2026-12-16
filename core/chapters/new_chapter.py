@@ -1,4 +1,4 @@
-"""Start a new chapter or sub chapter on a page (the reader's + Chapter button).
+"""Start a new chapter or sub chapter on a page (the Edit page's "Start chapter here").
 
 Works on any folder whose pages are numbered, whatever it is called. The "Chapters 1-N" at the end of the folder name is
 changed or added. A wrong marker is fixed with marker.py or kind.py.

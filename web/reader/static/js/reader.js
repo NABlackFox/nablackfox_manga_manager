@@ -242,43 +242,7 @@
     else document.documentElement.requestFullscreen().catch(() => {});
   }
 
-  // Start a new chapter or sub chapter on the page being read. The server decides the chapter number and checks it is allowed;
-  // we ask first (popup), then reload so the chapter list shows the new marker. Mistakes are fixed on the edit page.
-  let marking = false;
-  async function markChapter() {
-    if (marking) return;
-    marking = true;
-    const index = current;
-    const failed = (text) => MM.tell({ title: "No chapter was added", text: text || "Could not mark a chapter here.", bad: true });
-    const call = (action, sub) => fetch("/api/chapter/" + action + "?" + query, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ index, sub }),
-    });
-    try {
-      const [plan, subPlan] = await Promise.all([call("plan", false), call("plan", true)]);
-      const body = await plan.json(), subBody = await subPlan.json();
-      if (!plan.ok) { await failed(body.error); return; }
-      const head = body.inside ? "This page is in the middle of a chapter. Insert a new chapter here?"
-                               : "Start a new chapter here?";
-      const choice = (sub, label, result) => result.error ? { value: sub, label, off: result.error } : {
-        value: sub, label: label + ": Chapter " + result.chapter, list: result.lines,
-        note: (result.old_names ? "The chapters of this manga move from the file names into meta.json. " : "") + "A wrong chapter can be fixed on the Edit page.",
-      };
-      const sub = await MM.ask({ title: head, button: "Add chapter", choices: [choice(false, "Full chapter", body), choice(true, "Sub chapter", subBody)] });
-      if (sub === null) return;
-      const done = await call("mark", sub);
-      const result = await done.json();
-      if (!done.ok) { await failed(result.error); return; }
-      if (result.warning) await MM.tell({ title: "The folder keeps its old name", text: result.warning, bad: true });
-      const there = "/read?" + mangaQuery(author, result.name) + "&p=" + (index + 1);
-      if (result.name === manga) location.href = there;
-      else location.replace(there);        // the folder has a new name now: the old address no longer works
-    } catch (_) {
-      await failed("Could not reach the reader. Is read mode still running in the terminal?");
-    } finally { marking = false; }
-  }
-
   select.onchange = () => goToChapter(+select.value);
-  $("mark-chapter").onclick = markChapter;
   $("prev").onclick = () => goToChapter(chapterOf(current) - (isAtChapterStart() ? 1 : 0));
   $("next").onclick = () => goToChapter(chapterOf(current) + 1);
   $("narrower").onclick = () => setWidth(width - WIDTH_STEP);
@@ -305,7 +269,6 @@
       case "p": case "[": $("prev").click(); break;
       case "+": case "=": $("wider").click(); break;
       case "-": case "_": $("narrower").click(); break;
-      case "c": markChapter(); break;
       case "i": setInfo(!infoOpen()); break;
       case "f": toggleFullscreen(); break;
       case "h": barLocked = !barLocked; bar.classList.toggle("hidden", barLocked); break;
@@ -317,7 +280,7 @@
   MM.shortcuts([
     ["← →", "Previous / next page (page mode)"], ["Space", "Next page (Shift: previous)"],
     ["Home End", "First / last page (page mode)"], ["p n", "Previous / next chapter"],
-    ["i", "About this manga (title, tags)"], ["c", "Start a new chapter on this page"], ["m", "Page mode / scroll mode"], ["w", "Fit screen / fit width"],
+    ["i", "About this manga (title, tags)"], ["m", "Page mode / scroll mode"], ["w", "Fit screen / fit width"],
     ["+ -", "Wider / narrower"], ["f", "Fullscreen"], ["h", "Lock the top bar hidden"],
   ]);
 

@@ -1,4 +1,4 @@
-"""Every address of the web side: looking, the reader's + Chapter, the Edit page and the Admin page."""
+"""Every address of the web side: looking, the Edit page and the Admin page."""
 import http.client
 import json
 import os
@@ -170,14 +170,13 @@ class ChangingTest(WebTest):
 
 
 class NewChapterTest(WebTest):
-  """The reader's + Chapter button."""
+  """The Edit page's "Start chapter here"."""
 
   def plan_and_mark(self, name, index):
-    path = manga("Alpha", name)
     before = snapshot()
-    plan = self.ok("/api/chapter/plan" + path, {"index": index})
+    plan = self.ok(*self.edit_request("new/plan", name, index=index))
     self.assertEqual(before, snapshot())
-    self.assertEqual(plan, self.ok("/api/chapter/mark" + path, {"index": index}))
+    self.assertEqual(plan, self.ok(*self.edit_request("new/run", name, index=index)))
     del plan["old_names"]
     return plan
 
@@ -218,7 +217,7 @@ class NewChapterTest(WebTest):
   def test_folder_rename_fails(self):
     make_manga("Alpha", "A", 2)
     with rename_fails_at("A Chapters 1-2"):
-      answer = self.ok("/api/chapter/mark" + manga("Alpha", "A"), {"index": 1})
+      answer = self.ok(*self.edit_request("new/run", "A", index=1))
     self.assertEqual(("A", "The chapter was added, but the folder could not be renamed (the file is in use)."), (answer["name"], answer["warning"]))
     self.assertEqual({1: 1, 2: 2}, chapters(ALPHA / "A"))
 
@@ -230,10 +229,19 @@ class NewChapterTest(WebTest):
     before = snapshot()
     for index, says in ((99, "That page does not exist."), (1, "Chapter 1 already starts on this page."), (0, "A page before the first chapter"),
                         (3, "exists more than once"), (5, "is not numbered")):
-      self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": index}, says)
-    self.refused(400, "/api/chapter/plan" + manga("Alpha", "A"), {}, "Bad request.")
+      self.refused(409, *self.edit_request("new/run", "A", index=index), says)
+    self.refused(400, *self.edit_request("new/plan", "A"), "Bad request.")
     with rename_fails_at("0002.png"):
-      self.refused(409, "/api/chapter/mark" + manga("Alpha", "A"), {"index": 2}, "Could not save the chapters (the file is in use). Nothing was changed.")
+      self.refused(409, *self.edit_request("new/run", "A", index=2), "Could not save the chapters (the file is in use). Nothing was changed.")
+    self.assertEqual(before, snapshot())
+
+  def test_changed_meanwhile(self):
+    folder = make_manga("Alpha", "A", 4)
+    old = [self.edit_request(path, "A", index=2) for path in ("new/plan", "new/run")]
+    (folder / "0001.png").unlink()
+    before = snapshot()
+    for request in old:
+      self.refused(409, *request, "Reload the page and try again.")
     self.assertEqual(before, snapshot())
 
 

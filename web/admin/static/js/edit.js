@@ -9,18 +9,24 @@
   // ---------- changing something ----------
   // question: what the server would do -> the popup that asks (see dialog.js). Every request carries the version of the folder
   // that is on the screen, so the server refuses when the folder was changed somewhere else.
-  async function change(path, body, question, done) {
+  const send = (path, step, body) => post("/api/edit/" + path + "/" + step + "?" + query, { ...body, version: data.version });
+
+  const change = (path, body, question, done) => alone(async () => {
+    if (!await MM.ask(question(await send(path, "plan", body)))) return;
+    const result = await send(path, "run", body);
+    if (done) await done(result); else await load();
+  }, (message) => {
+    $("note").textContent = message;
+    $("note").scrollIntoView({ block: "center" });
+  });
+
+  // One change at a time. failed: shows what went wrong.
+  async function alone(work, failed) {
     if (busy) return;
     busy = true; $("note").textContent = ""; document.body.classList.add("busy");
-    try {
-      const send = (step) => post("/api/edit/" + path + "/" + step + "?" + query, { ...body, version: data.version });
-      if (!await MM.ask(question(await send("plan")))) return;
-      const result = await send("run");
-      if (done) await done(result); else await load();
-    } catch (error) {
-      $("note").textContent = error.message;
-      $("note").scrollIntoView({ block: "center" });
-    } finally { busy = false; document.body.classList.remove("busy"); }
+    try { await work(); }
+    catch (error) { await failed(error.message); }
+    finally { busy = false; document.body.classList.remove("busy"); }
   }
 
   // ---------- chapters ----------
@@ -59,10 +65,10 @@
       }), reopen) }, "Make " + word);
   }
 
-  // After a change that can rename the folder.
-  async function reopen(result) {
+  // After a change that can rename the folder. hash: "#page-12" goes back to that page.
+  async function reopen(result, hash = "") {
     if (result.warning) await MM.tell({ title: "Done, but something is left to do", text: result.warning, bad: true });
-    if (result.name !== manga) location.replace("/edit?" + mangaQuery(author, result.name));     // the folder has a new name now
+    if (result.name !== manga) location.replace("/edit?" + mangaQuery(author, result.name) + hash);     // the folder has a new name now
     else await load();
   }
 
@@ -134,8 +140,71 @@
       lastPick = page.number;
       drawPicked();
     };
-    return tile;
+    const zoom = el("button", { type: "button", className: "zoom", title: "Show as a big picture", onclick: () => showBig(page, i) });
+    zoom.setAttribute("aria-label", "Show " + pageLabel(page) + " as a big picture");
+    zoom.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v5M8.5 11h5"/></svg>';
+    const item = el("div", { className: "page-item" }, tile, zoom);          // a button cannot be inside a button
+    if (page.number !== null) item.id = "page-" + page.number;
+    return item;
   }
+
+  const pageLabel = (page) => page.number === null ? page.name : "Page " + page.number;
+
+  // ---------- one page as a big picture ----------
+  // Only to look closely at this page. It fits the screen first; a click shows the full size and scrolls to the clicked spot.
+  function showBig(page, i) {
+    const img = el("img", { alt: pageLabel(page), src: "/img?" + query + "&i=" + i + "&v=" + data.version });
+    const view = el("div", { className: "big-view" }, img);
+    const canZoom = () => img.classList.toggle("can-zoom", view.classList.contains("full") || img.naturalWidth > img.clientWidth + 1);
+    img.onload = canZoom;
+    img.onclick = (e) => {
+      if (e.detail > 1 || !canZoom()) return;
+      const spot = img.getBoundingClientRect(), x = (e.clientX - spot.left) / spot.width, y = (e.clientY - spot.top) / spot.height;
+      view.classList.toggle("full");
+      view.scrollTo(x * img.clientWidth - view.clientWidth / 2, y * img.clientHeight - view.clientHeight / 2);
+    };
+
+    // the questions come after the picture is closed, and are only about this page
+    const action = (text, className, run) => el("button", {
+      type: "button", className, disabled: page.number === null, title: page.number === null ? "This page has no page number" : "",
+      onclick: () => { dialog.close(); run(); },
+    }, text);
+    const close = el("button", { type: "button", className: "btn ghost", onclick: () => dialog.close() }, "Close");
+    const dialog = el("dialog", { className: "big", tabIndex: -1 },
+      el("div", { className: "big-bar" }, el("h2", {}, pageLabel(page) + (page.chapter ? ", start of chapter " + page.chapter : "")),
+        action("Start chapter here", "btn", () => newChapter(i)), action("Delete this page", "btn ghost danger", () => deletePages([page.number])), close),
+      view);
+    dialog.setAttribute("aria-label", pageLabel(page));
+
+    let pressedOutside = false;
+    dialog.onpointerdown = (e) => { pressedOutside = e.target === dialog; };
+    dialog.onclick = (e) => { if (e.target === dialog && pressedOutside && e.detail < 2) dialog.close(); };
+    dialog.onkeydown = (e) => e.stopPropagation();       // the shortcuts of the page behind must not see any key
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+    close.focus();
+  }
+
+  // ---------- starting a chapter on a page ----------
+  // The server decides the chapter number and checks that it is allowed.
+  const newChapter = (index) => alone(async () => {
+    const [full, sub] = await Promise.all([
+      send("new", "plan", { index, sub: false }),
+      send("new", "plan", { index, sub: true }).catch((error) => ({ error: error.message })),
+    ]);
+    const choice = (value, label, plan) => plan.error ? { value, label, off: plan.error } : {
+      value, label: label + ": Chapter " + plan.chapter, list: plan.lines,
+      note: [oldNames(plan.old_names), "A wrong chapter can be fixed in the list at the top of this page."].filter(Boolean).join(" "),
+    };
+    const page = pageLabel(data.pages[index]);
+    const asSub = await MM.ask({
+      title: full.inside ? page + " is in the middle of a chapter. Insert a new chapter here?" : "Start a new chapter on " + page.toLowerCase() + "?",
+      button: "Add chapter", choices: [choice(false, "Full chapter", full), choice(true, "Sub chapter", sub)],
+    });
+    if (asSub === null) return;
+    await reopen(await send("new", "run", { index, sub: asSub }), "#page-" + data.pages[index].number);
+  }, (text) => MM.tell({ title: "No chapter was added", text, bad: true }));
 
   // ---------- deleting pages ----------
   const picked = new Set();        // page numbers
@@ -157,6 +226,7 @@
     if (!keepText) { $("pick-text").value = ranges(picked); $("pick-text").setCustomValidity(""); }
     $("pick-delete").disabled = !picked.size;
     $("pick-delete").textContent = picked.size ? "Delete " + picked.size + (picked.size === 1 ? " page" : " pages") : "Delete";
+    $("pick-chapter").disabled = picked.size !== 1;
     $("pick-clear").hidden = !picked.size;
   }
 
@@ -176,10 +246,12 @@
   };
   $("pick-text").onchange = () => $("pick-text").reportValidity();
   $("pick-clear").onclick = () => { picked.clear(); lastPick = null; drawPicked(); };
-  $("pick-delete").onclick = () => change("delete", { numbers: [...picked] },
+  $("pick-chapter").onclick = () => newChapter(data.pages.findIndex((p) => picked.has(p.number)));
+  $("pick-delete").onclick = () => deletePages([...picked]);
+  const deletePages = (numbers) => change("delete", { numbers },
     (plan) => ({
-      title: "Delete " + picked.size + (picked.size === 1 ? " page?" : " pages?"), button: "Delete", danger: true,
-      list: ["Pages: " + ranges(picked), ...(plan.gone.length ? ["Nothing is left of chapter " + ranges(plan.gone)
+      title: "Delete " + numbers.length + (numbers.length === 1 ? " page?" : " pages?"), button: "Delete", danger: true,
+      list: [(numbers.length === 1 ? "Page: " : "Pages: ") + ranges(numbers), ...(plan.gone.length ? ["Nothing is left of chapter " + ranges(plan.gone)
         + ", so its marker goes too. The other chapters keep their numbers" + (plan.gone.every(isFull) ? "." : ", only later sub chapters of the same chapter move up.")] : [])],
       note: "The pages are moved to the recycle bin. The " + plan.remaining + " remaining pages are renumbered from 0001.",
     }),
@@ -209,7 +281,10 @@
   $("crumb-author").href = "/author?a=" + enc(author); $("crumb-author").textContent = author || "Library";
   $("crumb-manga").href = "/manga?" + query; $("crumb-manga").textContent = manga;
   MM.shortcuts([]);
-  load().catch(() => {
+  load().then(() => {
+    const page = /^#page-\d+$/.test(location.hash) && $(location.hash.slice(1));      // see reopen
+    if (page) page.scrollIntoView({ block: "center" });
+  }, () => {
     $("msg").innerHTML = "<strong>Could not load this manga</strong>Was it renamed or deleted? Is read mode still running in the terminal?";
     $("msg").hidden = false;
   });

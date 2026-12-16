@@ -2,9 +2,8 @@
 
 Every function gets a Request (shared/requests.py). An ActionError becomes a message on the page.
 """
-from web.admin import add_chapters, convert, edit, names, zips
+from web.admin import add_chapters, convert, edit, names, new_chapter, zips
 from web.library import changes, library, pictures
-from web.reader import new_chapter
 from web.shared import jobs
 
 # address: template file
@@ -43,8 +42,8 @@ ACTIONS = {
     "/api/manga/delete": (changes.manga_delete, True),
     "/api/merge/plan": (changes.merge_plan, False),
     "/api/merge/run": (changes.merge_run, True),
-    "/api/chapter/plan": (new_chapter.chapter_plan, False),
-    "/api/chapter/mark": (new_chapter.chapter_mark, True),
+    "/api/edit/new/plan": (new_chapter.new_plan, False),
+    "/api/edit/new/run": (new_chapter.new_run, True),
     "/api/edit/marker/plan": (edit.marker_plan, False),
     "/api/edit/marker/run": (edit.marker_run, True),
     "/api/edit/kind/plan": (edit.kind_plan, False),

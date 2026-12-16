@@ -31,9 +31,8 @@ class SubWebTest(WebTest):
     return plan["number"], result["name"]
 
   def mark(self, name, page, sub=True):
-    data = {"index": page - 1, "sub": sub}
-    plan = self.ok("/api/chapter/plan" + manga("Alpha", name), data)
-    self.assertEqual(plan, self.ok("/api/chapter/mark" + manga("Alpha", name), data))
+    plan = self.edit("new/plan", name, index=page - 1, sub=sub)
+    self.assertEqual(plan, self.edit("new/run", name, index=page - 1, sub=sub))
     del plan["old_names"]
     return plan
 
@@ -110,7 +109,7 @@ class KindTest(SubWebTest):
 
 
 class MarkTest(SubWebTest):
-  """The reader's + Chapter button with "Sub chapter"."""
+  """The Edit page's "Start chapter here" with "Sub chapter"."""
 
   def test_behind_and_in_front(self):
     make_manga("Alpha", "Book Chapters 1-3", 12, (1, 4, 10))
@@ -129,7 +128,7 @@ class MarkTest(SubWebTest):
 
   def test_first_markers(self):
     make_manga("Alpha", "Plain", 3)
-    self.refused(409, "/api/chapter/plan" + manga("Alpha", "Plain"), {"index": 0, "sub": True}, "A sub chapter needs a full chapter before it.")
+    self.refuse("A sub chapter needs a full chapter before it.", "new/plan", "Plain", index=0, sub=True)
     self.assertEqual({"chapter": 1.5, "lines": ["Page 1 becomes Chapter 1", "Page 3 becomes Chapter 1.5"], "inside": False, "name": "Plain", "warning": ""},
                      self.mark("Plain", 3))
     self.assertEqual("1 1.5", markers("Plain"))
@@ -139,7 +138,7 @@ class MarkTest(SubWebTest):
     for page in range(2, 7):
       self.mark("Book", page)
     before = snapshot()
-    self.refused(409, "/api/chapter/mark" + manga("Alpha", "Book"), {"index": 7, "sub": True}, "Chapter 1 already has 5 sub chapters (1.5 to 1.9).")
+    self.refuse("Chapter 1 already has 5 sub chapters (1.5 to 1.9).", "new/run", "Book", index=7, sub=True)
     self.assertEqual(before, snapshot())
 
 
