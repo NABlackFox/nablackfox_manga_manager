@@ -401,6 +401,14 @@
     restoreScroll();
   }
 
+  // Who to search for on the site. Never the folder name, which can differ from the name on the site:
+  // the first manga with a meta.json decides. Its artist, or its group when it names no artist.
+  function siteSearch(manga) {
+    const first = manga.find((m) => m.meta);
+    const tags = first ? MM.meta.tagsOf(first.meta) : [];
+    return tags.find((t) => t.type === "artist") || tags.find((t) => t.type === "group");
+  }
+
   async function loadAuthor(id) {
     let data;
     try { data = await getJson("/api/author?a=" + enc(author)); }
@@ -425,6 +433,14 @@
     if (data.zips) {
       $("merge-toggle").before(MM.el("a", { id: "zips-link", className: "btn ghost", href: "/admin#unzip" },
         "Unzip " + data.zips + (data.zips === 1 ? " zip" : " zips")));
+    }
+    if ($("site-link")) $("site-link").remove();        // a merge can change which manga is the first
+    const who = siteSearch(data.manga);
+    if (who) {
+      $("merge-toggle").before(MM.el("a", {
+        id: "site-link", className: "btn ghost", href: "/download?kind=" + who.type + "&name=" + enc(who.label),
+        title: (who.type === "artist" ? "Artist: " : "Group: ") + who.label,
+      }, "Search the site"));
     }
 
     const sec = makeSection(null);

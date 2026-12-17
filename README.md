@@ -174,7 +174,7 @@ Search nhentai.net, tick what you want and download the zips. It replaces the se
 
 1. Make an API key in your account settings on the site, and add the line `NHENTAI_API_KEY=your key` to the `.env` file. Restart the program.
 2. Press **Download** at the top of the library, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
-3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. The newest manga come first, **Load more** shows the next ones.
+3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. The newest manga come first, **Load more** shows the next ones. **Search the site** on an author page fills in the name for you.
 4. A click on a manga opens it on the site, in a new tab. **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. The flag shows the language: English, Japanese or Chinese.
 5. Tick the circle on a cover, or press **Select all new**, then **Download**. The zips go to `DOWNLOAD_FOLDER`.
 6. Afterwards, **Admin > Grab zip files** moves them to their authors, see [Admin](#admin-get-new-manga-into-the-library).
@@ -211,7 +211,9 @@ The key is like a password: never put it in a chat, a screenshot or a shared fol
 
 ![Merge mode with three parts selected](docs/images/merge.png)
 
-Click an author's name to see only their manga. To put several parts into one manga:
+Click an author's name to see only their manga. **Search the site** opens the [Download page](#download-search-and-download) with the name filled in. The name is the artist in the first `meta.json` on the page, or the group when there is no artist. The folder name is never used.
+
+To put several parts into one manga:
 
 1. Press **Merge mode**.
 2. Press **Select** on the parts, in the order you want to read them. The arrows change the order.

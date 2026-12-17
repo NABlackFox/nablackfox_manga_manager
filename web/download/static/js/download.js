@@ -1,6 +1,6 @@
 /* download.js — the Download page (/download): connect to the site, search, download */
 (() => {
-  const { $, getJson, post, el, store } = MM;
+  const { $, getJson, post, el, store, params } = MM;
   const OFFLINE = "Nothing is sent to the site until you press Connect.";
 
   // state: [look, title, text, button]
@@ -268,10 +268,18 @@
   if (typeof kept.hide === "string") $("hide").value = kept.hide;
   $("account").checked = kept.account !== false;
   for (const id of ["kind", "hide", "account"]) $(id).addEventListener("input", () => {
-    store.set(KEPT, JSON.stringify({ kind: $("kind").value, hide: $("hide").value, account: $("account").checked }));
+    if (id === "kind") kept.kind = $("kind").value;        // only a choice made here, not one from an author page
+    store.set(KEPT, JSON.stringify({ kind: kept.kind, hide: $("hide").value, account: $("account").checked }));
     showFilter();
   });
   showFilter();
+
+  // "Search the site" on an author page: only fills in the form, the search itself waits for a click
+  if (["artist", "group"].includes(params.get("kind")) && params.get("name")) {
+    $("kind").value = params.get("kind");
+    $("text").value = params.get("name");
+    $("text").focus();
+  }
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
