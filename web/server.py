@@ -13,8 +13,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import config
-from core.site.connection import Site
-from web.routes import ACTIONS, PAGES, PICTURES, READS
+from web.download.download import Downloader
+from web.routes import ACTIONS, PAGES, PICTURES, READS, SITE_PICTURES
 from web.shared.jobs import Jobs
 from web.shared.requests import ActionError, Request
 
@@ -64,6 +64,11 @@ def make_handler(manga_root):
         elif path in PICTURES:
           body, kind = self._look(PICTURES[path], request)
           self._send(200, body, kind, "max-age=3600")
+        elif path in SITE_PICTURES:
+          if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            return self._send(403, b"Forbidden", "text/plain")       # another website shows the address as a picture
+          body, kind = SITE_PICTURES[path](request)
+          self._send(200, body, kind, "no-store")                    # the browser does not save it on the disk
         else:
           self._not_found()
       except ConnectionError:
@@ -103,7 +108,7 @@ def make_handler(manga_root):
       """(the address without the ?..., the Request for the functions in routes.py)"""
       url = urlparse(self.path)
       query = {key: values[0] for key, values in parse_qs(url.query).items()}
-      return url.path, Request(manga_root, query, {}, self.server.jobs, self.server.site)
+      return url.path, Request(manga_root, query, {}, self.server.jobs, self.server.downloader)
 
     def _read_json(self):
       length = int(self.headers.get("Content-Length") or 0)
@@ -170,11 +175,11 @@ class LibraryServer(ThreadingHTTPServer):
 
   def __init__(self, *args):
     self.jobs = Jobs()         # first: a failed start calls server_close too
-    self.site = Site(config.NHENTAI_API_KEY)      # does not connect by itself
+    self.downloader = Downloader(config.NHENTAI_API_KEY)
     super().__init__(*args)
 
   def server_close(self):
-    self.site.disconnect()
+    self.downloader.close()
     self.jobs.close()          # never leave a change running after the program is closed
     super().server_close()
 

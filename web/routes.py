@@ -36,6 +36,11 @@ PICTURES = {
     "/img": pictures.page,
 }
 
+# GET. Like PICTURES, but from the site: does not touch the library, and the browser may not save it.
+SITE_PICTURES = {
+    "/api/download/cover": download.cover,
+}
+
 # POST. Returns what is sent back as JSON.
 # address: (function, does it change the library?)   A change runs alone; one that starts a job takes its own turn.
 ACTIONS = {
@@ -58,6 +63,7 @@ ACTIONS = {
     "/api/admin/convert": (convert.start_convert, False),
     "/api/admin/names/fix": (names.run_fix, True),
     "/api/job/stop": (jobs.job_stop, False),
-    "/api/download/connect": (download.connect, False),       # the only address that connects to the site
+    "/api/download/connect": (download.connect, False),       # only this one starts to connect
     "/api/download/disconnect": (download.disconnect, False),
+    "/api/download/search": (download.search, False),
 }
