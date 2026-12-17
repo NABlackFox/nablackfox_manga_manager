@@ -27,6 +27,7 @@ READS = {
     "/api/admin/names": (names.check, True),
     "/api/job": (jobs.job_status, False),           # shows the progress of a change, so it must not wait for it
     "/api/download/state": (download.state, False),
+    "/api/download/list": (download.downloads, False),
 }
 
 # GET. Returns (bytes, content type).
@@ -66,4 +67,9 @@ ACTIONS = {
     "/api/download/connect": (download.connect, False),       # only this one starts to connect
     "/api/download/disconnect": (download.disconnect, False),
     "/api/download/search": (download.search, False),
+    "/api/download/add": (download.add, False),
+    "/api/download/stop": (download.stop, False),
+    "/api/download/resume": (download.resume, False),
+    "/api/download/retry": (download.retry, False),
+    "/api/download/clear": (download.clear, False),
 }

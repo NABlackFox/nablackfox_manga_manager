@@ -23,7 +23,7 @@ class StartTest(TerminalTest):
     for word in ("manage", "-m", "--manager"):
       self.type(ESC, start=self.start(word))
       self.assertShown("Authors", "Goodbye!")
-    for arguments, code, text in ((("-h",), 0, "Usage:"), (("download",), 0, "separate program"),
+    for arguments, code, text in ((("-h",), 0, "Usage:"), (("download",), 0, "a page in the browser now"),
                                   (("what",), 2, "Unknown argument: what"), (("read", "now"), 2, "Unknown argument: read now")):
       with self.assertRaises(SystemExit) as stop:
         self.type(start=self.start(*arguments))

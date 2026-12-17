@@ -1,10 +1,10 @@
 """Admin > Grab zip file: find the author of every downloaded zip, show the plan, then move the zips."""
 from collections import defaultdict
 
-from config import ZIP_SOURCE_FOLDER
+import config
 from core.files import list_subfolders
 from core.zips.author_match import find_author_folder
-from core.zips.downloads import list_downloaded_zips
+from core.zips.downloads import describe_folders, list_all_zips
 from terminal.admin_menu.create_authors import create_missing_authors
 from terminal.admin_menu.move_zips import move_and_print, print_unzip_hint
 from terminal.shared.prompts import confirm, pause
@@ -32,20 +32,17 @@ def grab_zips(library):
 
 def _find_zips(library):
   """The downloaded zips. Says why when there are none."""
-  if not ZIP_SOURCE_FOLDER.is_dir():
-    print(f"{RED}Download folder does not exist or is not accessible:\n{ZIP_SOURCE_FOLDER}{RESET}")
+  zips, missing = list_all_zips(config.ZIP_FOLDERS)
+  if len(missing) == len(config.ZIP_FOLDERS):
+    print(f"{RED}Download folder does not exist or is not accessible:\n{' and '.join(map(str, missing))}{RESET}")
     return []
   if not library.is_dir():
     print(f"{RED}Manga library folder does not exist or is not accessible:\n{library}{RESET}")
     return []
-  try:
-    zips = sorted(list_downloaded_zips(ZIP_SOURCE_FOLDER), key=lambda file: file.name.casefold())
-  except OSError as exc:
-    print(f"{RED}Cannot scan a folder: {exc}{RESET}")
-    return []
+  print(f"Download folder: {describe_folders(config.ZIP_FOLDERS, missing)}\n")
   if not zips:
-    print(f"Download folder: {ZIP_SOURCE_FOLDER}\n\n{DIM}No matching ZIP files were found.{RESET}")
-  return zips
+    print(f"{DIM}No matching ZIP files were found.{RESET}")
+  return sorted(zips, key=lambda file: file.name.casefold())
 
 
 def _match(zips, authors):
@@ -63,8 +60,7 @@ def _match(zips, authors):
 
 
 def _print_plan(zips, matched, no_author, already_there, total):
-  print(f"\n{GREEN}ZIP files found: {len(zips)}{RESET}")
-  print(f"Download folder: {ZIP_SOURCE_FOLDER}\n")
+  print(f"\n{GREEN}ZIP files found: {len(zips)}{RESET}\n")
   for author in sorted(matched, key=lambda folder: folder.name.casefold()):
     print(f"{GREEN}{author.name}:{RESET}")
     for zip_file in matched[author]:

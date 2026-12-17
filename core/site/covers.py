@@ -15,7 +15,7 @@ from core.pictures import open_picture
 from core.site.connection import OWN_HOST, SiteError, exchange
 
 AT_ONCE = 4                         # connections that are kept open and used again
-TRIES = 4
+TRIES = 8                           # to open a connection, the site drops many
 PAUSE_SECONDS = 0.5
 READ_SECONDS = 10
 MAX_COVER = 5 * 1024 * 1024

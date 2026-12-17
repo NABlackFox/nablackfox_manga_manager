@@ -24,7 +24,7 @@ ALIASES = {
     "manage": "manage", "manager": "manage", "m": "manage",
 }
 
-# the downloader used to be part of this program; it is a separate program now
+# the downloader is a page in the browser now
 MOVED = {"download", "downloader", "d"}
 
 
@@ -39,7 +39,7 @@ def parse_mode(args):
   if word in ALIASES and len(args) == 1:
     return ALIASES[word]
   if word in MOVED and len(args) == 1:
-    print(f"{YELLOW}The downloader is a separate program now.{RESET} Run  python main.py  in the manga_downloader folder.\n")
+    print(f"{YELLOW}Downloading is a page in the browser now.{RESET} Run  python main.py web  and press Download.\n")
     sys.exit(0)
   print(f"{RED}Unknown argument: {' '.join(args)}{RESET}\n")
   print(USAGE)

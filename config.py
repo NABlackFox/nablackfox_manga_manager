@@ -14,7 +14,13 @@ MANGA_ROOT = Path(os.getenv("MANGA_ROOT", str(PROJECT_ROOT / "manga"))).expandus
 # The key for the Download page, a password. Taken out of the environment, so no program started from here gets it.
 NHENTAI_API_KEY = os.environ.pop("NHENTAI_API_KEY", "").strip()
 
-# Where downloaded zip files are picked up from (by Admin > Grab zip file).
+# Where your browser or another program puts zips. This program only takes them from there (Admin > Grab zip file).
 ZIP_SOURCE_FOLDER = Path(
     os.getenv("ZIP_SOURCE_FOLDER", str(Path.home() / "Downloads"))
 ).expanduser()
+
+# Where the Download page saves its zips.
+DOWNLOAD_FOLDER = Path(os.getenv("DOWNLOAD_FOLDER", str(Path.home() / "Downloads"))).expanduser()
+
+# Grab zip file looks in both
+ZIP_FOLDERS = list(dict.fromkeys([ZIP_SOURCE_FOLDER, DOWNLOAD_FOLDER]))

@@ -1,6 +1,6 @@
 # Manga Manager
 
-Keeps a **local manga library** tidy. You manage it in your browser or in the terminal. It runs only on your own computer: no other device can open the pages, and nothing connects to the internet until you press **Connect** on the optional [Download page](#download-search-the-site).
+Keeps a **local manga library** tidy. You manage it in your browser or in the terminal. It runs only on your own computer: no other device can open the pages, and nothing connects to the internet until you press **Connect** on the optional [Download page](#download-search-and-download).
 
 ![The library page](docs/images/library.png)
 
@@ -41,8 +41,9 @@ ZIP_SOURCE_FOLDER=C:\Users\YourName\Downloads
 | Setting | What it is | If you leave it out |
 |---|---|---|
 | `MANGA_ROOT` | Your library: one folder per author inside it | a folder `manga` next to `main.py` |
-| `ZIP_SOURCE_FOLDER` | Where your browser saves downloaded zips | your own `Downloads` folder |
-| `NHENTAI_API_KEY` | Optional, only for the [Download page](#download-search-the-site) | that page cannot connect, everything else works |
+| `ZIP_SOURCE_FOLDER` | Where your browser or another program saves zips. They are only taken from there | your own `Downloads` folder |
+| `DOWNLOAD_FOLDER` | Where the [Download page](#download-search-and-download) saves its zips. **Grab zip files** looks in both folders | your own `Downloads` folder |
+| `NHENTAI_API_KEY` | Optional, only for the [Download page](#download-search-and-download) | that page cannot connect, everything else works |
 
 **3. Start.**
 
@@ -108,7 +109,7 @@ Then always start the program with the last line. To undo it, delete the `.venv`
 | find a manga | [Library](#library-find-a-manga) |
 | filter by tag | [Search by tag](#search-by-tag) |
 | put downloaded zips into the library | [Admin](#admin-get-new-manga-into-the-library) |
-| search the site for new manga | [Download](#download-search-the-site) |
+| search the site and download new manga | [Download](#download-search-and-download) |
 | put several parts into one manga | [Author page](#author-page-merge-manga) |
 | see the facts and tags of a manga, fix chapters, look at pages, delete | [Edit page](#edit-page-one-manga) |
 
@@ -142,7 +143,7 @@ Press **Admin** at the top of the library.
 
 **Grab new zips**
 
-1. Download the zips as usual. The list shows every `nhentai*.zip` in your download folder and the author folder it will go to.
+1. Download the zips as usual. The list shows every `nhentai*.zip` in your download folders and the author folder it will go to.
 2. Check the names in the boxes. To choose another author, type or pick one.
 3. A zip without a folder? Press one of the suggested names, or **Another name…** for any name you like. It is filled in for all zips of that author.
 4. Press **Move**. Nothing is moved before that. The zips are not unzipped yet; they now wait under **Unzip manga**.
@@ -168,26 +169,37 @@ After unzipping, every picture is opened completely. If one is broken or incompl
 A zip is deleted only after it was unzipped successfully.
 </details>
 
-### Download: search the site
+### Download: search and download
 
-This page is being built: it can search nhentai.net, but not download yet. Until then, use the separate *Manga Downloader*.
+Search nhentai.net, tick what you want and download the zips. It replaces the separate *Manga Downloader*.
 
 1. Make an API key in your account settings on the site, and add the line `NHENTAI_API_KEY=your key` to the `.env` file. Restart the program.
 2. Press **Download** at the top of the library, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
 3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. The newest manga come first, **Load more** shows the next ones.
-4. A click on a manga opens it on the site, in a new tab. **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga.
-5. Press **Disconnect** when you are done. Closing the program does that too.
+4. A click on a manga opens it on the site, in a new tab. **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. The flag shows the language: English, Japanese or Chinese.
+5. Tick the circle on a cover, or press **Select all new**, then **Download**. The zips go to `DOWNLOAD_FOLDER`.
+6. Afterwards, **Admin > Grab zip files** moves them to their authors, see [Admin](#admin-get-new-manga-into-the-library).
+7. Press **Disconnect** when you are done. Closing the program does that too.
 
 **Hide tags** takes names or tag numbers, with commas in between. The site leaves out the named ones itself, so only the ones hidden by number or by the blacklist of your account are counted as hidden.
 
-The same search is remembered for 10 minutes, and at most 12 searches a minute go to the site, so it has no reason to block you. Covers are only kept in memory (100 MB at most) and are gone when the program stops; nothing is saved on the disk.
+The same search is remembered for 10 minutes, and at most 12 searches a minute go to the site, so it has no reason to block you. Covers are only kept in memory (100 MB at most) and are gone when the program stops; no cover is saved on the disk.
+
+**The list of downloads**
+
+- Two run at the same time, never more, and at most 6 start in a minute.
+- **Stop** ends the running ones at once and deletes their unfinished files. They keep their place and start from the beginning after **Resume**. Disconnect does the same.
+- When the site says there were too many requests, the running downloads still finish and the waiting ones pause. Wait, connect again and press **Resume**.
+- A download that broke is deleted and waits for **Try again**. When the connection broke, the waiting ones pause too.
+- **Clear saved** and **Clear failed** only tidy the list, no file is touched. The list is gone when the program stops.
+- A zip gets its name only after it was checked: a whole zip with nothing but page images and a `meta.json`. Until then it is called `nhentai-... .unfinished`. What a crash leaves behind is deleted at the next start, and nothing else in that folder.
 
 <details>
 <summary><b>What happens with the API key</b></summary>
 
 The key is like a password: never put it in a chat, a screenshot or a shared folder.
 
-- The picture servers, where the covers come from, never get it. Only servers of the site are ever asked, and only real pictures are passed on to your browser.
+- The servers of the covers and the zips never get it. A download link to any other website is refused. Only servers of the site are ever asked, and only real pictures are passed on to your browser.
 - It is only sent to `nhentai.net`, always encrypted, and only after the certificate of the site was checked. If the certificate is wrong, nothing is sent and the page says so.
 - It is never passed on when the site redirects to another address.
 - It is not in any page, message or log. The `.env` file is not part of git.
@@ -494,7 +506,7 @@ A **merged manga** gets a file of its own with the numbers of all its chapters:
 - **Deleted means recycle bin.** Manga, pages and the old folders after a merge can all be restored from there. Only two things are really deleted: a zip after it was unzipped successfully, and an original image after its WebP version was checked.
 - **Back up the library** before the first *Convert to WebP and fix page names* on a large library, because it renames many files.
 - **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped. Four images are converted at the same time, with a low priority, so other programs go first; (2) if the pages of a folder are not already named `0001`, `0002`, ..., the whole folder is renamed: pages that only miss zeros keep their number (`001` becomes `0001`), otherwise they are numbered from 1 in reading order. Chapters stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
-- **Downloading is not part of this program yet**, see [Download](#download-search-the-site). It only picks up zips that are already in your download folder. The separate, optional *Manga Downloader* saves them there with a `meta.json` inside, but zips from anywhere else work too.
+- **Downloading is optional.** Everything else works without an API key and without the internet. The [Download page](#download-search-and-download) saves zips with a `meta.json` inside, but zips from anywhere else work too.
 
 ---
 
@@ -561,6 +573,8 @@ docs/images/     the pictures in this file
 | size of the preview pictures | `web/library/thumbs.py` |
 | how many searches a minute, how long they are remembered | the numbers at the top of `core/site/search.py` |
 | how many covers at once, and how much memory for them | the numbers at the top of `core/site/covers.py` |
+| how many downloads at once and in a minute | `AT_ONCE` and `PER_MINUTE` in `core/site/downloads.py` |
+| which languages get a flag | `LANGUAGES` in `core/site/search.py`, and `FLAGS` in `web/download/static/js/download.js` |
 | how often and how long it tries to connect | the numbers at the top of `core/site/connection.py` |
 | settings in `.env` | `config.py` |
 

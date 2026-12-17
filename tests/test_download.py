@@ -1,4 +1,4 @@
-"""The Download page: connecting, searching, covers, and what must never happen with the API key. The site is a fake one on this computer."""
+"""The Download page: connecting, searching, covers, downloading, and what must never happen with the API key. The site is a fake one on this computer."""
 import contextlib
 import http.client
 import io
@@ -6,15 +6,16 @@ import json
 import ssl
 import threading
 import time
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 from tests import support                      # first: it keeps the real API key away from everything below
-from tests.support import DOWNLOADS, LIBRARY, WebTest, make_manga, make_zip, manga, picture, snapshot
+from tests.support import DOWNLOADS, LIBRARY, WebTest, make_manga, make_zip, manga, names, picture, snapshot
 
 import config
-from core.site import connection, covers, search
+from core.site import connection, covers, downloads, search
 from web.download.download import Downloader
 from web.routes import PAGES, PICTURES, READS, SITE_PICTURES
 
@@ -29,6 +30,8 @@ class FakeSite(ThreadingHTTPServer):
   def __init__(self, status=200, headers=None):
     self.asked = []
     self.answers = {}              # path -> (status, body), or a list of them: one for each time it is asked
+    self.gates = {}                # path -> Event: send the first half of the answer, and the rest when it is set
+    self.cut = set()               # paths whose answer ends in the middle
 
     class Handler(BaseHTTPRequestHandler):
       protocol_version = "HTTP/1.1"
@@ -45,7 +48,16 @@ class FakeSite(ThreadingHTTPServer):
         for name, value in {"Content-Length": str(len(body)), **(headers or {})}.items():
           self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(body)
+        path, half = urlsplit(self.path).path, len(body) // 2
+        self.wfile.write(body[:half])
+        if path in self.server.cut:
+          self.close_connection = True
+          return
+        if path in self.server.gates:
+          self.server.gates[path].wait(10)
+        self.wfile.write(body[half:])
+
+      do_POST = do_GET
 
     super().__init__(("127.0.0.1", 0), Handler)
     threading.Thread(target=self.serve_forever, args=(0.02,), daemon=True).start()      # 0.02: stops quickly
@@ -68,7 +80,8 @@ class DownloadTest(WebTest):
 
   def setUp(self):
     for patch in (mock.patch.object(config, "NHENTAI_API_KEY", self.key), mock.patch.object(connection, "PAUSE_SECONDS", 0.01),
-                  mock.patch.object(covers, "PAUSE_SECONDS", 0.01)):
+                  mock.patch.object(covers, "PAUSE_SECONDS", 0.01),
+                  mock.patch.object(downloads, "PAUSE_SECONDS", 0.01)):
       patch.start()
       self.addCleanup(patch.stop)
     support.outside.clear()
@@ -231,7 +244,7 @@ class KeyTest(DownloadTest):
     for headers in ({"Origin": "http://evil.example"}, {"Host": "evil.example"}):
       self.assertEqual(403, self.ask("/api/download/connect", b"", headers)[0])
     self.assertEqual(415, self.ask("/api/download/connect", b"", {"Content-Type": "text/plain"})[0])
-    for path in ("/api/download/connect", "/api/download/search"):           # a link or a picture cannot do it
+    for path in ("/api/download/connect", "/api/download/search", "/api/download/add", "/api/download/resume"):           # a link or a picture cannot do it
       self.assertEqual(404, self.ask(path)[0])
     self.assertEqual(403, self.ask("/api/download/cover?id=1", headers={"Sec-Fetch-Site": "cross-site"})[0])
     self.assertEqual(0, opened.call_count)
@@ -261,7 +274,7 @@ def results(*items, pages=1):
   return 200, {"result": list(items), "num_pages": pages, "per_page": 25, "total": len(items)}
 
 
-class SearchTest(DownloadTest):
+class ConnectedTest(DownloadTest):
   """Connected to a fake site. self.fake.answers says what it answers."""
 
   def setUp(self):
@@ -288,10 +301,12 @@ class SearchTest(DownloadTest):
   def ids(self, answer):
     return [item["id"] for item in answer["manga"]]
 
+
+class SearchTest(ConnectedTest):
   def test_search(self):
     self.fake.answers["/api/v2/search"] = results(found(1, english_title="  The\n Book "), found(2, english_title="", japanese_title="本"), pages=3)
     answer = self.search()
-    self.assertEqual({"id": 1, "title": "The Book", "pages": 20, "favorites": 3, "cover": True, "have": None}, answer["manga"][0])
+    self.assertEqual({"id": 1, "title": "The Book", "pages": 20, "favorites": 3, "language": None, "cover": True, "have": None}, answer["manga"][0])
     self.assertEqual(("本", 0, 2, True), (answer["manga"][1]["title"], answer["hidden"], answer["total"], answer["more"]))
     self.assertFalse(self.search(page=3)["more"])
     self.search("a group", "group")
@@ -304,6 +319,11 @@ class SearchTest(DownloadTest):
                        ({"page": 0}, "Bad request."), ({"page": "1"}, "Bad request."), ({"hide": []}, "Bad request.")):
       self.refused(400, "/api/download/search", {"text": "a", "kind": "artist", **data}, says)
     self.assertEqual([], self.asked())
+
+  def test_language(self):
+    """Also shown when the manga has more tags around it, like "translated"."""
+    self.fake.answers["/api/v2/search"] = results(found(1, tag_ids=[5, 12227, 17249]), found(2, tag_ids=[6346]), found(3, tag_ids=[29963, 1]), found(4, tag_ids=[17249]))
+    self.assertEqual(["english", "japanese", "chinese", None], [item["language"] for item in self.search()["manga"]])
 
   def test_hidden(self):
     self.fake.answers["/api/v2/search"] = results(found(1, tag_ids=[7, 8]), found(2, blacklisted=True), found(3, tag_ids=[9]))
@@ -326,7 +346,7 @@ class SearchTest(DownloadTest):
 
   def test_strange_answers(self):
     self.fake.answers["/api/v2/search"] = results(5, {}, found("7"), found(True), found(-1), found(8, english_title=None, tag_ids=None, thumbnail=None, num_pages="x"))
-    self.assertEqual([{"id": 8, "title": "#8", "pages": 0, "favorites": 3, "cover": False, "have": None}], self.search()["manga"])
+    self.assertEqual([{"id": 8, "title": "#8", "pages": 0, "favorites": 3, "language": None, "cover": False, "have": None}], self.search()["manga"])
     for number, body in enumerate((b"<html>", [], {"result": 5}, b"[" * 100_000)):
       self.fake.answers["/api/v2/search"] = (200, body)
       self.refused(502, "/api/download/search", {"text": f"x{number}", "kind": "artist"}, "The site has a problem")
@@ -456,3 +476,288 @@ class SearchTest(DownloadTest):
     self.ok("/api/download/disconnect", {})
     self.cover(1, 404)
     self.assertEqual([], self.asked_covers())
+
+
+class DownloadingTest(ConnectedTest):
+  """Every manga has a zip on the server t9, at /<id>.zip"""
+
+  def setUp(self):
+    super().setUp()
+    patch = mock.patch.object(downloads, "PER_MINUTE", 100)
+    patch.start()
+    self.addCleanup(patch.stop)
+    self.fake.answers["/api/v2/search"] = results(*(found(number, english_title=f"(C9) [Circle (Some One)] Book {number}") for number in range(1, 10)))
+    for number in range(1, 10):
+      self.offer(number)
+    self.search()
+    self.addCleanup(lambda: [gate.set() for gate in self.fake.gates.values()])
+
+  def offer(self, number, url=None, body=None, status=200, link=200):
+    self.fake.answers[f"/api/v2/galleries/{number}/download"] = (link, {"url": url or f"https://t9.nhentai.net/{number}.zip?token=a%20b", "expires_at": 1})
+    self.fake.answers[f"/{number}.zip"] = (status, self.zip(number) if body is None else body)
+
+  def zip(self, number, **files):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as file:
+      file.writestr("1.png", picture(f"page of {number}"))
+      file.writestr("meta.json", json.dumps({"id": number, "title": {"english": "x"}}))
+      for name, content in files.items():
+        file.writestr(name.replace("_", "."), content)
+    return data.getvalue()
+
+  def hold(self, *numbers):
+    """These stop in the middle until their gate is opened."""
+    for number in numbers:
+      self.fake.gates[f"/{number}.zip"] = threading.Event()
+
+  def open_gate(self, number):
+    self.fake.gates[f"/{number}.zip"].set()
+
+  def add(self, *ids):
+    return self.ok("/api/download/add", {"ids": list(ids)})
+
+  def states(self):
+    return {job["id"]: job["state"] for job in self.ok("/api/download/list")["jobs"]}
+
+  def until(self, **wanted):
+    """Wait until the list is {id: state}, written as until(_1="saved")."""
+    wanted = {int(number[1:]): state for number, state in wanted.items()}
+    for _ in range(300):
+      if self.states() == wanted:
+        return self.ok("/api/download/list")
+      time.sleep(0.02)
+    self.assertEqual(wanted, self.states())
+
+  def until_asked(self, *numbers):
+    """Wait until the zips of these are on their way."""
+    for _ in range(300):
+      if all(job["done"] for job in self.ok("/api/download/list")["jobs"] if job["id"] in numbers):
+        return
+      time.sleep(0.02)
+    self.fail("They did not start")
+
+  def zips_asked(self):
+    return [int(path[1:].split(".")[0]) for path, _ in self.fake.asked if ".zip" in path]
+
+  def why(self, number):
+    return next(job["why"] for job in self.ok("/api/download/list")["jobs"] if job["id"] == number)
+
+  def unfinished(self):
+    return [name for name in names(DOWNLOADS) if name.endswith(".unfinished")]
+
+  def test_download(self):
+    self.add(1, 2, 3)
+    answer = self.until(_1="saved", _2="saved", _3="saved")
+    self.assertEqual("", answer["pause"])
+    self.assertEqual([f"nhentai-{number} - (C9) [Circle (Some One)] Book {number}.zip" for number in (1, 2, 3)], names(DOWNLOADS))
+    self.assertEqual(self.zip(1), (DOWNLOADS / names(DOWNLOADS)[0]).read_bytes())
+    self.assertEqual({("/1.zip?token=a%20b", None), ("/2.zip?token=a%20b", None), ("/3.zip?token=a%20b", None)},      # without the key
+                     {(path, key) for path, key in self.fake.asked if ".zip" in path})
+    self.assertEqual(["zip", "zip", "zip", None], [item["have"] for item in self.search()["manga"]][:4])
+    self.assertEqual([["Circle", "Some One"]] * 3, [item["names"] for item in self.ok("/api/admin/downloads")["zips"]])
+    self.add(1)                                                             # it is there already: nothing is asked
+    self.assertEqual("It was already in the folder.", self.until(_2="saved", _3="saved", _1="saved")["jobs"][-1]["why"])
+    self.assertEqual(3, len(self.zips_asked()))
+
+  def test_two_at_a_time(self):
+    self.hold(1, 2, 3, 4)
+    self.add(1, 2, 3, 4)
+    self.add(2, 4)                                                          # already in the list
+    self.until_asked(1, 2)
+    time.sleep(0.2)
+    self.assertEqual({1: "running", 2: "running", 3: "waiting", 4: "waiting"}, self.states())
+    self.open_gate(2)
+    self.until(_1="running", _2="saved", _3="running", _4="waiting")
+    for number in (1, 3, 4):
+      self.open_gate(number)
+    self.until(_1="saved", _2="saved", _3="saved", _4="saved")
+    self.assertEqual([1, 2, 3, 4], sorted(self.zips_asked()))
+
+  def test_not_too_fast(self):
+    with mock.patch.object(downloads, "PER_MINUTE", 2):
+      self.add(1, 2, 3)
+      self.until(_1="saved", _2="saved", _3="running")
+      time.sleep(0.1)
+      self.assertEqual((True, 2), (self.ok("/api/download/list")["jobs"][2]["held"], len(self.zips_asked())))
+      self.ok("/api/download/stop", {})                                     # it does not have to wait for the limit to stop
+      self.until(_1="saved", _2="saved", _3="waiting")
+
+  def test_stop_and_resume(self):
+    self.hold(1, 2)
+    self.add(1, 2, 3)
+    self.until_asked(1, 2)
+    self.assertEqual(2, len(self.unfinished()))
+    started = time.monotonic()
+    answer = self.ok("/api/download/stop", {})
+    self.assertEqual(("stop", ["waiting"] * 3), (answer["pause"], [job["state"] for job in answer["jobs"]]))
+    while self.unfinished() and time.monotonic() - started < 5:
+      time.sleep(0.02)
+    self.assertLess(time.monotonic() - started, 2)                          # at once, although the server sends nothing
+    self.assertEqual([], names(DOWNLOADS))
+    self.add(4)                                                             # still stopped
+    time.sleep(0.1)
+    self.assertEqual({1: "waiting", 2: "waiting", 3: "waiting", 4: "waiting"}, self.states())
+    self.fake.gates.clear()
+    self.ok("/api/download/resume", {})
+    self.until(_1="saved", _2="saved", _3="saved", _4="saved")
+    self.assertEqual(4, len(names(DOWNLOADS)))
+
+  def test_too_many_requests(self):
+    """The one that runs finishes, only the waiting ones pause. Also when the zip server says it."""
+    for at in ("link", "zip"):
+      self.hold(1)
+      self.offer(2, **({"link": 429} if at == "link" else {"status": 429}))
+      self.add(1, 2, 3)
+      answer = self.until(_1="running", _2="waiting", _3="waiting")
+      self.assertEqual(("busy", "busy"), (answer["pause"], self.state()["state"]), at)
+      self.refused(409, "/api/download/resume", {}, "too many requests")
+      self.open_gate(1)
+      self.until(_1="saved", _2="waiting", _3="waiting")
+      self.assertEqual([1], [int(name.split()[0][8:]) for name in names(DOWNLOADS)])
+      for file in DOWNLOADS.iterdir():
+        file.unlink()
+      self.offer(2)
+      self.restart(KEY)
+      self.connect()
+      self.search()
+
+  def test_broken_connection(self):
+    self.hold(2)
+    self.fake.cut.add("/1.zip")
+    self.add(1, 2, 3)
+    answer = self.until(_1="failed", _2="running", _3="waiting")
+    self.assertEqual(("dropped", "The connection broke."), (answer["pause"], self.why(1)))
+    self.open_gate(2)
+    self.until(_1="failed", _2="saved", _3="waiting")
+    self.assertEqual(1, len(names(DOWNLOADS)))                              # what was there of 1 is deleted
+    self.fake.cut.clear()
+    self.ok("/api/download/resume", {})
+    self.until(_1="failed", _2="saved", _3="saved")                         # 1 is not tried again by itself
+    self.ok("/api/download/retry", {"id": 1})
+    self.until(_2="saved", _3="saved", _1="saved")
+
+  def test_clear(self):
+    self.fake.cut.add("/1.zip")
+    self.add(1)
+    self.until(_1="failed")
+    self.add(2)
+    self.until(_1="failed", _2="saved")
+    self.assertEqual({1: "failed"}, {job["id"]: job["state"] for job in self.ok("/api/download/clear", {"state": "saved"})["jobs"]})
+    self.assertEqual([], self.ok("/api/download/clear", {"state": "failed"})["jobs"])
+    self.assertEqual(1, len(names(DOWNLOADS)))                              # no file is touched
+    self.refused(400, "/api/download/clear", {"state": "waiting"}, "Bad request.")
+
+  def test_bad_zips(self):
+    for number, (body, why) in enumerate((
+        (b"<html>not a zip", "not a whole zip"), (self.zip(2)[:-30], "not a whole zip"), (self.zip(3, run_exe=b"MZ"), "run.exe"),
+        (self.zip(4, **{"2_png": b"<script>"}), "not an image"), (self.zip(9), "meta.json is for gallery 9")), start=1):
+      self.offer(number, body=body)
+      self.add(number)
+      self.until(**{f"_{n}": "failed" for n in range(1, number + 1)})
+      self.assertIn(why, self.why(number))
+    self.offer(6, status=404)
+    self.offer(7, link=404)
+    self.add(6, 7)
+    self.until(**{f"_{n}": "failed" for n in range(1, 8)})
+    self.assertEqual(("The zip server answered with error 404.", "The site does not have it any more."), (self.why(6), self.why(7)))
+    self.assertEqual([], names(DOWNLOADS))
+
+  def test_strange_links(self):
+    """The key and the request only ever go to servers of the site, always encrypted."""
+    for number, url in enumerate(("https://evil.example/1.zip", "http://t9.nhentai.net/1.zip", "https://t9.nhentai.net@evil.example/1.zip",
+                                  "https://t9.nhentai.net:99/1.zip", "file:///C:/Windows/win.ini", "https://t9.nhentai.net/a\r\nX: y"), start=1):
+      self.offer(number, url=url)
+      self.add(number)
+      self.until(**{f"_{n}": "failed" for n in range(1, number + 1)})
+    self.assertIn("another server (https://evil.example)", self.why(1))
+    self.assertEqual([], self.zips_asked())
+    self.assertEqual({"nhentai.net"}, set(self.hosts))
+    self.offer(7, status=302)                                               # a redirect is not followed
+    self.add(7)
+    self.until(**{f"_{n}": "failed" for n in range(1, 8)})
+    self.assertIn("error 302", self.why(7))
+
+  def test_names(self):
+    for title, name in (("a/b\\c:d*?\"<>|\n e.", "nhentai-5 - abcd e.zip"), ("..\\..\\x", "nhentai-5 - x.zip"),
+                        ("", "nhentai-5.zip"), ("x" * 500, f"nhentai-5 - {'x' * downloads.MAX_TITLE}.zip"), ("\u202egpj", "nhentai-5 - gpj.zip")):
+      self.assertEqual(name, downloads.file_name(5, title), title)
+
+  def test_only_found_manga(self):
+    for ids in ([99], [1, 99]):
+      self.refused(409, "/api/download/add", {"ids": ids}, "Search for them again")
+    for ids in (None, [], ["1"], [True], "x"):
+      self.refused(400, "/api/download/add", {"ids": ids}, "Select at least one manga.")
+    self.refused(400, "/api/download/retry", {"id": "1"}, "Bad request.")
+    self.ok("/api/download/retry", {"id": 1})
+    self.assertEqual({}, self.states())
+
+  def test_disconnect_and_close(self):
+    self.hold(1)
+    self.add(1, 2, 3)
+    self.until_asked(1)
+    self.ok("/api/download/disconnect", {})
+    self.assertEqual("off", self.ok("/api/download/list")["pause"])
+    self.assertNotIn("running", self.states().values())
+    for path, data in (("resume", {}), ("add", {"ids": [4]}), ("retry", {"id": 1})):
+      self.refused(409, "/api/download/" + path, data, "Press Connect first")
+    self.connect()
+    self.ok("/api/download/resume", {})
+    self.until_asked(1)
+    self.server.downloader.close()                                          # like the end of the program
+    self.assertEqual([], self.unfinished())
+
+  def test_left_behind(self):
+    """After a crash only our own unfinished files are deleted at the next start."""
+    mine = "nhentai-5-" + "0a" * 16 + ".unfinished"
+    others = ["other.unfinished", "nhentai-5 - x.zip", "nhentai-5 - x.zip.crdownload", "nhentai-5-x.unfinished", "x" + mine]
+    for name in [mine, *others]:
+      (DOWNLOADS / name).write_bytes(b"x")
+    (DOWNLOADS / ("nhentai-6-" + "0a" * 16 + ".unfinished")).mkdir()
+    self.restart(KEY)
+    self.assertEqual(sorted([*others, "nhentai-6-" + "0a" * 16 + ".unfinished"]), names(DOWNLOADS))
+
+  def test_folder_problems(self):
+    with mock.patch.object(self.server.downloader.downloads, "folder", DOWNLOADS / "away"):
+      self.add(1)
+      self.assertEqual("", self.until(_1="failed")["pause"])                # nothing waits, so there is nothing to pause
+      self.assertIn("The folder does not exist", self.why(1))
+    self.assertEqual([], names(DOWNLOADS))
+
+  def test_editing_goes_on(self):
+    """A download never blocks a change in the library."""
+    make_manga("Alpha", "Book", 1)
+    self.hold(1)
+    self.add(1)
+    self.until_asked(1)
+    self.ok("/api/manga/delete" + manga("Alpha", "Book"), {})
+    self.assertEqual({1: "running"}, self.states())
+
+
+class TwoFoldersTest(WebTest):
+  def setUp(self):
+    super().setUp()
+    self.other = DOWNLOADS / "second"
+    self.other.mkdir()
+    patch = mock.patch.object(config, "ZIP_FOLDERS", [DOWNLOADS, self.other])
+    patch.start()
+    self.addCleanup(patch.stop)
+    make_manga("Alpha", "Book", 1)
+    make_zip(DOWNLOADS, "nhentai-1 - [Alpha] a.zip")
+    make_zip(DOWNLOADS, "nhentai-3 - [Alpha] both.zip")
+    make_zip(self.other, "nhentai-2 - [Alpha] b.zip")
+    make_zip(self.other, "nhentai-3 - [Alpha] both.zip", pages=5)
+
+  def test_both_are_listed_and_moved(self):
+    answer = self.ok("/api/admin/downloads")
+    zips = [item["name"] for item in answer["zips"]]
+    self.assertEqual((f"{DOWNLOADS} and {self.other}", 3), (answer["source"], len(zips)))
+    self.ok("/api/admin/grab", {"moves": [{"zip": name, "author": "Alpha"} for name in zips]})
+    self.assertEqual("Moved 3.", self.job()["summary"])
+    self.assertEqual((["second"], ["nhentai-3 - [Alpha] both.zip"]), (names(DOWNLOADS), names(self.other)))      # the second one is never overwritten
+    self.assertTrue(self.ok("/api/admin/downloads")["zips"][0]["clash"])
+
+  def test_one_is_gone(self):
+    config.ZIP_FOLDERS[1] = DOWNLOADS / "gone"
+    answer = self.ok("/api/admin/downloads")
+    self.assertEqual(2, len(answer["zips"]))
+    self.assertIn("gone (cannot be read)", answer["source"])

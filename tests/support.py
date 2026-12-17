@@ -36,6 +36,7 @@ for _folder in (LIBRARY, DOWNLOADS, TRASH, PROGRAM):
 atexit.register(shutil.rmtree, WORK, ignore_errors=True)
 
 os.environ["MANGA_ROOT"], os.environ["ZIP_SOURCE_FOLDER"] = str(LIBRARY), str(DOWNLOADS)
+os.environ["DOWNLOAD_FOLDER"] = str(DOWNLOADS)
 os.environ["NHENTAI_API_KEY"] = ""             # a test never gets the real key
 os.environ["COLUMNS"] = "100"                  # the same screen width everywhere
 
@@ -44,7 +45,7 @@ import config  # noqa: E402
 if config.NHENTAI_API_KEY:
   raise SystemExit("Stopped: the tests would use the real API key. Run them with:  py -m unittest")
 
-if config.MANGA_ROOT != LIBRARY or config.ZIP_SOURCE_FOLDER != DOWNLOADS:
+if config.MANGA_ROOT != LIBRARY or config.ZIP_FOLDERS != [DOWNLOADS] or config.DOWNLOAD_FOLDER != DOWNLOADS:
   raise SystemExit("Stopped: the tests would touch the real folders. Run them with:  py -m unittest")
 config.PROJECT_ROOT = PROGRAM                  # webp_converted.json and the thumbnail cache
 

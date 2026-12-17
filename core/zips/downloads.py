@@ -1,4 +1,4 @@
-"""The zips in the download folder, and the author folders they go to."""
+"""The zips in the download folders, and the author folders they go to."""
 import re
 import shutil
 
@@ -16,6 +16,27 @@ def list_downloaded_zips(source_folder):
       file for file in source_folder.iterdir()
       if file.is_file() and file.suffix.casefold() == ".zip" and file.name.casefold().startswith("nhentai")
   ]
+
+
+def list_all_zips(folders):
+  """(the zips of every folder, the folders that cannot be read).
+
+  Zips are known by their name. When two folders have the same one, only the first counts; the other shows up once
+  that one was moved.
+  """
+  found, missing = {}, []
+  for folder in folders:
+    try:
+      for file in list_downloaded_zips(folder):
+        found.setdefault(file.name.casefold(), file)
+    except OSError:
+      missing.append(folder)
+  return list(found.values()), missing
+
+
+def describe_folders(folders, missing):
+  """For the screen: which folders are looked at."""
+  return " and ".join(f"{folder} (cannot be read)" if folder in missing else str(folder) for folder in folders)
 
 
 def move_zip(zip_file, author_folder):

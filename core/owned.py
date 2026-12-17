@@ -1,7 +1,7 @@
 """Which galleries are already here: in the library, or as a zip that waits to be unzipped."""
 from core import gallery_meta
 from core.files import list_subfolders
-from core.zips.downloads import list_downloaded_zips
+from core.zips.downloads import list_all_zips
 
 
 class Owned:
@@ -26,14 +26,7 @@ class Owned:
     return found
 
   @staticmethod
-  def in_zips(root, source_folder):
-    """The ids in the names of the zips, in the download folder and in the author folders."""
-    found = set()
-    for folder in [source_folder, *list_subfolders(root)]:
-      try:
-        zips = list_downloaded_zips(folder)
-      except OSError:
-        continue
-      for file in zips:
-        found.update(int(number) for number in gallery_meta.FROM_NAME.findall(file.name))
-    return found
+  def in_zips(root, zip_folders):
+    """The ids in the names of the zips, in the download folders and in the author folders."""
+    zips, _missing = list_all_zips([*zip_folders, *list_subfolders(root)])
+    return {int(number) for file in zips for number in gallery_meta.FROM_NAME.findall(file.name)}

@@ -1,7 +1,7 @@
 """Admin > Grab zip file (manual mode): pick the zips and the author yourself. Repeats until Esc."""
-from config import ZIP_SOURCE_FOLDER
+import config
 from core.files import natural_key
-from core.zips.downloads import list_downloaded_zips, move_zip
+from core.zips.downloads import describe_folders, list_all_zips, move_zip
 from terminal.admin_menu.move_zips import print_unzip_hint
 from terminal.author_picker import ask_author_name, find_author, list_authors, print_authors
 from terminal.shared.prompts import ask_several, ask_steps, confirm, pause, show_message
@@ -10,16 +10,12 @@ from terminal.shared.ui import BOLD, DIM, GREEN, RED, RESET, Screen
 
 def grab_by_hand(library):
   screen = Screen(library, "Grab zip (manual)", "Admin")
-  if not ZIP_SOURCE_FOLDER.is_dir():
-    show_message(screen, f"{RED}Download folder does not exist or is not accessible:{RESET}", str(ZIP_SOURCE_FOLDER))
-    return
-
   while True:
-    try:
-      zips = sorted(list_downloaded_zips(ZIP_SOURCE_FOLDER), key=natural_key)
-    except OSError:
-      show_message(screen, f"{RED}Cannot read {ZIP_SOURCE_FOLDER}{RESET}")
+    zips, missing = list_all_zips(config.ZIP_FOLDERS)
+    if len(missing) == len(config.ZIP_FOLDERS):
+      show_message(screen, f"{RED}Download folder does not exist or is not accessible:{RESET}", " and ".join(map(str, missing)))
       return
+    zips.sort(key=natural_key)
     if not zips:
       show_message(screen, "No nhentai ZIP files left in the download folder.")
       return
@@ -31,7 +27,7 @@ def grab_by_hand(library):
 
     answers = ask_steps(
         lambda: ask_several(screen, zips, verb="moved", noun="ZIP", label="ZIP", ordered=False, chosen_label="ZIPs to move",
-                            note=f"From: {GREEN}{ZIP_SOURCE_FOLDER}{RESET}"),
+                            note=f"From: {GREEN}{describe_folders(config.ZIP_FOLDERS, missing)}{RESET}"),
         lambda chosen: _ask_author(screen, authors, chosen),
         lambda chosen, author: _ask_move(screen, chosen, library / author),
     )

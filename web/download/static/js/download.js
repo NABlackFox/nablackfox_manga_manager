@@ -1,4 +1,4 @@
-/* download.js — the Download page (/download): connect to the site, search, look at what was found */
+/* download.js — the Download page (/download): connect to the site, search, download */
 (() => {
   const { $, getJson, post, el, store } = MM;
   const OFFLINE = "Nothing is sent to the site until you press Connect.";
@@ -54,9 +54,10 @@
   $("switch").onclick = async () => {
     $("switch").disabled = true;
     await ask(post("/api/download/" + (current === "connecting" || current === "connected" ? "disconnect" : "connect")));
+    refreshList();                    // Disconnect stops the downloads
     $("switch").disabled = false;
   };
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });   // another tab may have changed it
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); refreshList(); } });   // another tab may have changed it
 
   // ---------- search ----------
   let last = null, page = 0, searching = false, count = 0, hidden = 0;
@@ -66,6 +67,8 @@
     const ready = current === "connected" && !searching;
     $("go").disabled = !ready;
     $("more").disabled = !ready;
+    $("download").disabled = $("resume").disabled = current !== "connected";
+    $("jobs").querySelectorAll("button").forEach((button) => { button.disabled = current !== "connected"; });
     $("go").textContent = searching ? "Searching…" : "Search";
     $("more").textContent = searching ? "Loading…" : "Load more";
   }
@@ -73,6 +76,25 @@
   function note(text, bad) {
     $("note").textContent = text;
     $("note").classList.toggle("bad", Boolean(bad));
+  }
+
+  // Drawn here, because Windows has no flags among its emojis
+  const star = (x, y, r) => '<path fill="#ffde00" d="M' + Array.from({ length: 10 }, (_, i) => {
+    const angle = Math.PI * (i / 5 - 0.5), radius = i % 2 ? r * 0.38 : r;
+    return (x + radius * Math.cos(angle)).toFixed(2) + " " + (y + radius * Math.sin(angle)).toFixed(2);
+  }).join("L") + 'z"/>';
+  const FLAGS = {
+    japanese: ["Japanese", '<path fill="#fff" d="M0 0h30v20H0z"/><circle cx="15" cy="10" r="6" fill="#bc002d"/>'],
+    chinese: ["Chinese", '<path fill="#de2910" d="M0 0h30v20H0z"/>' + star(6, 6, 4) + [[12, 2], [14, 4.5], [14, 7.5], [12, 10]].map(([x, y]) => star(x, y, 1.4)).join("")],
+    english: ["English", '<path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0l30 20M30 0L0 20"/>' +
+      '<path stroke="#c8102e" stroke-width="1.6" d="M0 0l30 20M30 0L0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/>' +
+      '<path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/>'],
+  };
+  function flag(language) {
+    const [name, drawing] = FLAGS[language];
+    const box = el("span", { className: "flag", title: name, innerHTML: '<svg viewBox="0 0 30 20" aria-hidden="true">' + drawing + "</svg>" });
+    box.setAttribute("role", "img"); box.setAttribute("aria-label", name);
+    return box;
   }
 
   // A click opens the manga on the site, in a new tab
@@ -84,19 +106,132 @@
       img.onerror = () => img.remove();
       cover.append(img);
     }
-    if (manga.have) cover.append(el("span", { className: "badge" }, manga.have === "library" ? "In library" : "Zip waiting"));
+    if (FLAGS[manga.language]) cover.append(flag(manga.language));
     const facts = [manga.pages + " pages", "♥ " + manga.favorites.toLocaleString("en"), "#" + manga.id].join(" · ");
-    return el("div", { className: "card" + (manga.have ? " have" : "") },
+    const box = el("div", { className: "card" },
       el("a", { className: "card-link", href: "https://nhentai.net/g/" + manga.id + "/", target: "_blank", rel: "noopener noreferrer" },
         cover, el("div", { className: "name", title: manga.title }, manga.title), el("div", { className: "sub" }, facts)));
+    const tick = el("button", { type: "button", className: "tick", title: "Select for download", onclick: () => select(manga.id, !picked.has(manga.id)) }, "✓");
+    tick.setAttribute("aria-label", "Select " + manga.title);
+    box.append(tick);
+    cards.set(manga.id, { box, cover, tick, have: null });
+    if (manga.have) mark(manga.id, manga.have);
+    select(manga.id, picked.has(manga.id));
+    return box;
   }
+
+  // ---------- choosing ----------
+  const cards = new Map();            // id -> the card on the page
+  const picked = new Set();           // also from earlier searches
+
+  function mark(id, have) {
+    const card = cards.get(id);
+    if (!card || card.have) return;
+    card.have = have;
+    card.box.classList.add("have");
+    card.cover.append(el("span", { className: "badge" }, have === "library" ? "In library" : "Zip waiting"));
+  }
+
+  function select(id, on) {
+    if (on) picked.add(id); else picked.delete(id);
+    const card = cards.get(id);
+    if (card) { card.box.classList.toggle("picked", on); card.tick.setAttribute("aria-pressed", on); }
+    $("selected-bar").hidden = !picked.size;
+    $("selected-count").textContent = picked.size + " selected";
+    $("download").textContent = "Download " + picked.size;
+  }
+
+  $("select-new").onclick = () => cards.forEach((card, id) => { if (!card.have && !busyIds.has(id)) select(id, true); });
+  $("select-none").onclick = () => [...picked].forEach((id) => select(id, false));
+
+  // ---------- the list of downloads ----------
+  const PAUSES = {
+    stop: "Stopped. Press Resume to go on.",
+    busy: "Paused: the site says there were too many requests. Running downloads still finish. Wait, connect again, then press Resume.",
+    dropped: "Paused: the connection broke. Press Resume to go on, and Try again for the failed one.",
+    off: "Paused: not connected. Connect, then press Resume.",
+    problem: "Paused: see why the last one failed. Press Resume to go on with the others.",
+  };
+  const rows = new Map();             // id -> { box, ... }: kept, so a button does not move away under the mouse
+  const busyIds = new Set();          // waiting or running
+  let listTimer = 0, listAsked = 0, lastPause = "";
+  const mb = (bytes) => (bytes / 1e6).toFixed(1) + " MB";
+
+  function row(job) {
+    const name = el("span", { className: "job-name", title: job.title }, job.title);
+    const text = el("span", { className: "job-text" }), bar = el("span"), meter = el("div", { className: "job-meter" }, bar);
+    const again = el("button", { type: "button", className: "chip", onclick: () => list(post("/api/download/retry", { id: job.id })) }, "Try again");
+    return { box: el("li", {}, el("div", { className: "job-main" }, name, text, meter), again), text, bar, meter, again };
+  }
+
+  function showList(answer) {
+    const jobs = answer.jobs, number = (state) => jobs.filter((job) => job.state === state).length;
+    const seen = new Set(jobs.map((job) => job.id));
+    rows.forEach((item, id) => { if (!seen.has(id)) { item.box.remove(); rows.delete(id); } });
+    busyIds.clear();
+    jobs.forEach((job, i) => {
+      if (!rows.has(job.id)) rows.set(job.id, row(job));
+      const item = rows.get(job.id), running = job.state === "running";
+      if (running || job.state === "waiting") busyIds.add(job.id);
+      if (job.state === "saved") mark(job.id, "zip");
+      item.box.dataset.state = job.state;
+      item.text.textContent = {
+        waiting: "Waiting", saved: "Saved" + (job.why ? ". " + job.why : ""), failed: "Failed: " + job.why,
+        running: job.held ? "Waiting a moment, so the site does not block you" : !job.done ? "Starting…" : mb(job.done) + (job.total ? " of " + mb(job.total) : ""),
+      }[job.state];
+      item.meter.hidden = !running;
+      item.bar.style.width = (job.total ? job.done / job.total * 100 : 0) + "%";
+      item.again.hidden = job.state !== "failed";
+      if ($("jobs").children[i] !== item.box) $("jobs").insertBefore(item.box, $("jobs").children[i] || null);
+    });
+    const [waiting, running, saved, failed] = ["waiting", "running", "saved", "failed"].map(number);
+    $("downloads").hidden = !jobs.length;
+    $("downloads-count").textContent = [[running, "running"], [waiting, "waiting"], [saved, "saved"], [failed, "failed"]]
+      .filter(([n]) => n).map(([n, word]) => n + " " + word).join(", ");
+    $("pause").textContent = PAUSES[answer.pause] || "";
+    $("stop").hidden = !(running || waiting && !answer.pause);
+    $("resume").hidden = !(answer.pause && waiting);
+    $("clear-saved").hidden = !saved;
+    $("clear-failed").hidden = !failed;
+    updateButtons();
+    if (answer.pause !== lastPause) { lastPause = answer.pause; refresh(); }        // the connection may have ended
+    clearTimeout(listTimer);
+    if (running || waiting && !answer.pause) listTimer = setTimeout(() => list(getJson("/api/download/list")), 700);
+  }
+
+  // Returns if it worked
+  async function list(question) {
+    const mine = ++listAsked;
+    try {
+      const answer = await question;
+      if (mine === listAsked) showList(answer);
+      return true;
+    } catch (error) {
+      if (error.status === undefined) note(error.message, true);
+      clearTimeout(listTimer);
+      refresh();
+      return false;
+    }
+  }
+  const refreshList = () => list(getJson("/api/download/list"));
+
+  $("download").onclick = async () => {
+    const chosen = [...picked];
+    note("");
+    if (await list(post("/api/download/add", { ids: chosen }))) chosen.forEach((id) => select(id, false));
+    else refreshList();
+  };
+  $("stop").onclick = () => list(post("/api/download/stop"));
+  $("resume").onclick = () => list(post("/api/download/resume"));
+  $("clear-saved").onclick = () => list(post("/api/download/clear", { state: "saved" }));
+  $("clear-failed").onclick = () => list(post("/api/download/clear", { state: "failed" }));
 
   async function search(question, wanted) {
     if (searching || current !== "connected") return;
     searching = true; updateButtons(); note("");
     try {
       const found = await post("/api/download/search", { ...question, page: wanted });
-      if (wanted === 1) { $("grid").replaceChildren(); ids.clear(); count = hidden = 0; }
+      if (wanted === 1) { $("grid").replaceChildren(); ids.clear(); cards.clear(); count = hidden = 0; }
       last = question; page = wanted;
       const fresh = found.manga.filter((manga) => !ids.has(manga.id));
       fresh.forEach((manga) => ids.add(manga.id));
@@ -144,4 +279,5 @@
   });
   MM.shortcuts([["/", "Search the site"]]);
   refresh();
+  refreshList();
 })();

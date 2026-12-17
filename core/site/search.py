@@ -12,6 +12,7 @@ MAX_REMEMBERED = 60
 MAX_TEXT = 200
 MAX_HIDDEN = 50
 KINDS = {"artist": 'artist:"{}"', "group": 'group:"{}"', "text": '"{}"'}
+LANGUAGES = {12227: "english", 6346: "japanese", 29963: "chinese"}       # the numbers of these tags on the site
 
 
 class TooFast(Exception):
@@ -48,10 +49,11 @@ def _manga(item):
     return None
   titles = [" ".join(t.split())[:400] for t in (item.get("english_title"), item.get("japanese_title")) if isinstance(t, str) and t.strip()]
   tags = item.get("tag_ids")
+  tags = {tag for tag in tags if isinstance(tag, int)} if isinstance(tags, list) else set()
   return {
       "id": item["id"], "title": titles[0] if titles else f"#{item['id']}", "pages": _number(item.get("num_pages")),
       "favorites": _number(item.get("num_favorites")), "thumbnail": item.get("thumbnail"),
-      "tags": {tag for tag in tags if isinstance(tag, int)} if isinstance(tags, list) else set(),
+      "tags": tags, "language": next((name for number, name in LANGUAGES.items() if number in tags), None),
       "blacklisted": item.get("blacklisted") is True,
   }
 

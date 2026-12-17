@@ -1,18 +1,18 @@
 """Admin page: move downloaded zips into the author folders, and unzip the zips that are there (same code as the terminal)."""
-from config import ZIP_SOURCE_FOLDER
+import config
 from core.files import list_subfolders, natural_key
 from core.zips.author_match import author_names, find_author_folder, group_by_author
-from core.zips.downloads import find_same_folder, folder_name_problem, list_downloaded_zips, move_zip
+from core.zips.downloads import describe_folders, find_same_folder, folder_name_problem, list_all_zips, move_zip
 from core.zips.unzip import find_new_zips, unzip_all
 from web.shared.jobs import Stopped
 from web.shared.requests import ActionError
 
 
 def _downloaded():
-  try:
-    return sorted(list_downloaded_zips(ZIP_SOURCE_FOLDER), key=natural_key)
-  except OSError as exc:
-    raise ActionError(f"The download folder cannot be read: {ZIP_SOURCE_FOLDER}", 404) from exc
+  zips, missing = list_all_zips(config.ZIP_FOLDERS)
+  if len(missing) == len(config.ZIP_FOLDERS):
+    raise ActionError(f"The download folder cannot be read: {' and '.join(map(str, missing))}", 404)
+  return sorted(zips, key=natural_key), missing
 
 
 def _size(file):
@@ -25,10 +25,11 @@ def _size(file):
 # ---------- looking ----------
 
 def downloads(request):
-  """The zips in the download folder, each with the author folder it belongs to (None when no folder matches)."""
+  """The zips in the download folders, each with the author folder it belongs to (None when no folder matches)."""
   authors = list_subfolders(request.root)
   zips = []
-  for file in _downloaded():
+  files, missing = _downloaded()
+  for file in files:
     author = find_author_folder(file.name, authors)
     zips.append({
         "name": file.name,
@@ -37,7 +38,7 @@ def downloads(request):
         "clash": bool(author and (author / file.name).exists()),     # that author already has a zip with this name
         "names": author_names(file.name),          # what a new author folder could be called
     })
-  return {"source": str(ZIP_SOURCE_FOLDER), "authors": [f.name for f in authors], "zips": zips}
+  return {"source": describe_folders(config.ZIP_FOLDERS, missing), "authors": [f.name for f in authors], "zips": zips}
 
 
 def waiting(request):
@@ -61,7 +62,7 @@ def create_author(request):
   problem = folder_name_problem(name)
   if problem:
     raise ActionError(problem)
-  files = next((zips for _names, zips in group_by_author(_downloaded()) if zip_name in [f.name for f in zips]), None)
+  files = next((zips for _names, zips in group_by_author(_downloaded()[0]) if zip_name in [f.name for f in zips]), None)
   if files is None:
     raise ActionError(f"The zip is not in the download folder any more: {zip_name}", 409)
   same = find_same_folder(request.root, name)
@@ -93,7 +94,7 @@ def start_grab(request):
   moves = request.data.get("moves")
   if not isinstance(moves, list) or not moves:
     raise ActionError("Select at least one zip.")
-  zips = {f.name: f for f in _downloaded()}
+  zips = {f.name: f for f in _downloaded()[0]}
   authors = {f.name: f for f in list_subfolders(request.root)}
   plan = []
   for move in moves:

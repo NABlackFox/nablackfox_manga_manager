@@ -48,12 +48,34 @@
     </details>
   </form>
 
+  <section class="downloads" id="downloads" hidden>
+    <div class="downloads-head">
+      <h2>Downloads</h2>
+      <span class="count" id="downloads-count"></span>
+      <button class="chip" id="stop" type="button">Stop</button>
+      <button class="chip go" id="resume" type="button">Resume</button>
+      <button class="chip" id="clear-saved" type="button">Clear saved</button>
+      <button class="chip" id="clear-failed" type="button">Clear failed</button>
+    </div>
+    <p class="pause" id="pause" role="status"></p>
+    <ul id="jobs"></ul>
+  </section>
+
   <section id="results" hidden>
-    <div class="page-title"><h1 id="heading"></h1><span class="count" id="count"></span></div>
+    <div class="page-title">
+      <h1 id="heading"></h1><span class="count" id="count"></span>
+      <div class="tools"><button class="chip" id="select-new" type="button">Select all new</button></div>
+    </div>
     <div class="grid" id="grid"></div>
   </section>
   <p class="find-note" id="note" role="status"></p>
   <button class="toggle" id="more" type="button" hidden>Load more</button>
+
+  <div class="selected-bar" id="selected-bar" hidden>
+    <span id="selected-count" role="status"></span>
+    <button class="linklike" id="select-none" type="button">Clear selection</button>
+    <button class="btn" id="download" type="button">Download</button>
+  </div>
 </main>
 
 {{> footer}}

@@ -1,8 +1,9 @@
-"""The Download page: connect to the site, search, and show the covers. The work is done in core/site."""
-from config import ZIP_SOURCE_FOLDER
+"""The Download page: connect to the site, search, show the covers, and download zips. The work is done in core/site."""
+import config
 from core.owned import Owned
 from core.site.connection import Site, SiteError
 from core.site.covers import Covers
+from core.site.downloads import Downloads
 from core.site.search import KINDS, Search, TooFast, hidden_tags, query_for
 from web.shared.requests import ActionError
 
@@ -29,10 +30,16 @@ class Downloader:
     self.covers = Covers(self.site)
     self.search = Search(self.site)
     self.owned = Owned()
+    self.downloads = Downloads(self.site, config.DOWNLOAD_FOLDER)
 
-  def close(self):
+  def disconnect(self):
+    self.downloads.stop("off")
     self.site.disconnect()
     self.covers.close_idle()
+
+  def close(self):
+    self.disconnect()
+    self.downloads.close()
 
 
 def state(request):
@@ -45,7 +52,7 @@ def connect(request):
 
 
 def disconnect(request):
-  request.downloader.close()
+  request.downloader.disconnect()
   return state(request)
 
 
@@ -71,12 +78,14 @@ def search(request):
 
   with request.jobs.gate.reading():            # only for the library, not while the site is asked
     library = downloader.owned.in_library(request.root)
-    zips = downloader.owned.in_zips(request.root, ZIP_SOURCE_FOLDER)
+    zips = downloader.owned.in_zips(request.root, config.ZIP_FOLDERS)
   shown = [manga for manga in found["manga"]
            if not manga["tags"] & numbers and not (data.get("account") is True and manga["blacklisted"])]
+  for manga in shown:
+    downloader.downloads.remember(manga["id"], manga["title"])
   return {
       "manga": [{
-          "id": manga["id"], "title": manga["title"], "pages": manga["pages"], "favorites": manga["favorites"],
+          "id": manga["id"], "title": manga["title"], "pages": manga["pages"], "favorites": manga["favorites"], "language": manga["language"],
           "cover": downloader.covers.remember(manga["id"], manga["thumbnail"]),
           "have": "library" if manga["id"] in library else "zip" if manga["id"] in zips else None,
       } for manga in shown],
@@ -87,3 +96,53 @@ def search(request):
 def cover(request):
   """(bytes, content type) of the cover of a found manga."""
   return request.downloader.covers.get(int(request.query.get("id", "")))
+
+
+# ---------- downloading ----------
+
+def downloads(request):
+  """The list with the state of every download."""
+  return request.downloader.downloads.view()
+
+
+def _connected(request):
+  now = state(request)["state"]
+  if now != "connected":
+    raise ActionError(WHY[now], 409)
+
+
+def add(request):
+  ids = request.data.get("ids")
+  if not isinstance(ids, list) or not ids or any(type(i) is not int for i in ids):
+    raise ActionError("Select at least one manga.")
+  _connected(request)
+  if not request.downloader.downloads.add(ids):
+    raise ActionError("These cannot be added. Search for them again, and clear the list when it is very long.", 409)
+  return downloads(request)
+
+
+def stop(request):
+  request.downloader.downloads.stop()
+  return downloads(request)
+
+
+def resume(request):
+  _connected(request)
+  request.downloader.downloads.resume()
+  return downloads(request)
+
+
+def retry(request):
+  _connected(request)
+  if type(request.data.get("id")) is not int:
+    raise ActionError("Bad request.")
+  request.downloader.downloads.retry(request.data["id"])
+  return downloads(request)
+
+
+def clear(request):
+  """Only takes them off the list, no file is deleted."""
+  if request.data.get("state") not in ("saved", "failed"):
+    raise ActionError("Bad request.")
+  request.downloader.downloads.clear(request.data["state"])
+  return downloads(request)
