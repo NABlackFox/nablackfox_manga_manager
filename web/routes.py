@@ -3,6 +3,7 @@
 Every function gets a Request (shared/requests.py). An ActionError becomes a message on the page.
 """
 from web.admin import add_chapters, convert, edit, names, new_chapter, zips
+from web.download import download
 from web.library import changes, library, pictures
 from web.shared import jobs
 
@@ -12,6 +13,7 @@ PAGES = {
     "/author": "library.html",
     "/admin": "admin.html",
     "/edit": "edit.html",
+    "/download": "download.html",
 }
 
 # GET, never changes anything. Returns what is sent back as JSON.
@@ -24,6 +26,7 @@ READS = {
     "/api/admin/waiting": (zips.waiting, True),
     "/api/admin/names": (names.check, True),
     "/api/job": (jobs.job_status, False),           # shows the progress of a change, so it must not wait for it
+    "/api/download/state": (download.state, False),
 }
 
 # GET. Returns (bytes, content type).
@@ -55,4 +58,6 @@ ACTIONS = {
     "/api/admin/convert": (convert.start_convert, False),
     "/api/admin/names/fix": (names.run_fix, True),
     "/api/job/stop": (jobs.job_stop, False),
+    "/api/download/connect": (download.connect, False),       # the only address that connects to the site
+    "/api/download/disconnect": (download.disconnect, False),
 }

@@ -1,6 +1,6 @@
 # Manga Manager
 
-Keeps a **local manga library** tidy. You manage it in your browser or in the terminal. It runs only on your own computer: nothing is uploaded, it never connects to any website, and no other device can open the pages.
+Keeps a **local manga library** tidy. You manage it in your browser or in the terminal. It runs only on your own computer: no other device can open the pages, and nothing connects to the internet until you press **Connect** on the optional [Download page](#download-connect-to-the-site).
 
 ![The library page](docs/images/library.png)
 
@@ -42,6 +42,7 @@ ZIP_SOURCE_FOLDER=C:\Users\YourName\Downloads
 |---|---|---|
 | `MANGA_ROOT` | Your library: one folder per author inside it | a folder `manga` next to `main.py` |
 | `ZIP_SOURCE_FOLDER` | Where your browser saves downloaded zips | your own `Downloads` folder |
+| `NHENTAI_API_KEY` | Optional, only for the [Download page](#download-connect-to-the-site) | that page cannot connect, everything else works |
 
 **3. Start.**
 
@@ -107,6 +108,7 @@ Then always start the program with the last line. To undo it, delete the `.venv`
 | find a manga | [Library](#library-find-a-manga) |
 | filter by tag | [Search by tag](#search-by-tag) |
 | put downloaded zips into the library | [Admin](#admin-get-new-manga-into-the-library) |
+| connect to the site | [Download](#download-connect-to-the-site) |
 | put several parts into one manga | [Author page](#author-page-merge-manga) |
 | see the facts and tags of a manga, fix chapters, look at pages, delete | [Edit page](#edit-page-one-manga) |
 
@@ -164,6 +166,27 @@ A zip may only hold page images and one `meta.json`. The images must really be i
 After unzipping, every picture is opened completely. If one is broken or incomplete, the message names it, the new folder is removed and the zip stays: download it again. (Of an animated GIF only the first picture is checked.)
 
 A zip is deleted only after it was unzipped successfully.
+</details>
+
+### Download: connect to the site
+
+This page is being built: it can connect to nhentai.net, but not search or download yet. Until then, use the separate *Manga Downloader*.
+
+1. Make an API key in your account settings on the site, and add the line `NHENTAI_API_KEY=your key` to the `.env` file. Restart the program.
+2. Press **Download** at the top of the library, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
+3. Press **Disconnect** when you are done. Closing the program does that too.
+
+<details>
+<summary><b>What happens with the API key</b></summary>
+
+The key is like a password: never put it in a chat, a screenshot or a shared folder.
+
+- It is only sent to `nhentai.net`, always encrypted, and only after the certificate of the site was checked. If the certificate is wrong, nothing is sent and the page says so.
+- It is never passed on when the site redirects to another address.
+- It is not in any page, message or log. The `.env` file is not part of git.
+- Nothing connects by itself. Other websites open in your browser cannot press Connect.
+- When the site says there were too many requests, Connect stays off until the time it asked for is over.
+- The site sees your IP address and which account the key belongs to. That cannot be avoided.
 </details>
 
 ### Author page: merge manga
@@ -464,7 +487,7 @@ A **merged manga** gets a file of its own with the numbers of all its chapters:
 - **Deleted means recycle bin.** Manga, pages and the old folders after a merge can all be restored from there. Only two things are really deleted: a zip after it was unzipped successfully, and an original image after its WebP version was checked.
 - **Back up the library** before the first *Convert to WebP and fix page names* on a large library, because it renames many files.
 - **What the conversion does:** (1) images that are not WebP are converted; an existing WebP file is left alone and animated images are skipped. Four images are converted at the same time, with a low priority, so other programs go first; (2) if the pages of a folder are not already named `0001`, `0002`, ..., the whole folder is renamed: pages that only miss zeros keep their number (`001` becomes `0001`), otherwise they are numbered from 1 in reading order. Chapters stay on their pages, and everything is undone if one rename fails. An author's picture is converted but never renamed. To check everything again, delete `webp_converted.json`.
-- **Downloading is not part of this program.** It only picks up zips that are already in your download folder. The separate, optional *Manga Downloader* saves them there with a `meta.json` inside, but zips from anywhere else work too.
+- **Downloading is not part of this program yet**, see [Download](#download-connect-to-the-site). It only picks up zips that are already in your download folder. The separate, optional *Manga Downloader* saves them there with a `meta.json` inside, but zips from anywhere else work too.
 
 ---
 
@@ -485,6 +508,7 @@ core/            DOES the work
   chapters/      chapter markers, sub chapters and folder names; add, insert and replace chapters
   manga/         merge manga, delete pages
   webp/          convert images, remember finished folders
+  site/          the only code that connects to the internet, and only after Connect was pressed
 terminal/        SHOWS it in the terminal
   main_menu.py   start menu and author list
   shared/        menu.py (every menu), prompts.py (every question), ui.py (colors, banner)
@@ -494,7 +518,7 @@ web/             SHOWS it in the browser
   routes.py      which address calls which function
   server.py      receives and answers, nothing else
   shared/        what all pages use: finding the manga, background jobs, common.js, dialog.js (popups), base.css
-  library/  admin/    the pages. Each has its Python files, templates/ and static/
+  library/  admin/  download/    the pages. Each has its Python files, templates/ and static/
 tests/           checks every function from the outside
 docs/images/     the pictures in this file
 ```
@@ -527,6 +551,7 @@ docs/images/     the pictures in this file
 | how all popups look and behave | `web/shared/static/js/dialog.js`, and `.dialog` in `web/shared/static/css/base.css` |
 | the search language | `web/shared/static/js/meta.js` |
 | size of the preview pictures | `web/library/thumbs.py` |
+| how often and how long it tries to connect | the numbers at the top of `core/site/connection.py` |
 | settings in `.env` | `config.py` |
 
 ### Running the tests
@@ -536,7 +561,7 @@ py -m unittest                                # everything, about half a minute
 py -m unittest tests.test_terminal_author     # one file
 ```
 
-They type into the menus and call the web addresses like a user would, in a temporary library with a pretend recycle bin. **They never touch your real manga.** Run them before and after every change: `OK` at the end means nothing they check is broken.
+They type into the menus and call the web addresses like a user would, in a temporary library with a pretend recycle bin. **They never touch your real manga,** never use your API key and never connect to the internet. Run them before and after every change: `OK` at the end means nothing they check is broken.
 
 | File | Tests |
 |---|---|
@@ -544,6 +569,7 @@ They type into the menus and call the web addresses like a user would, in a temp
 | `tests/test_terminal_author.py` | functions of the author menu |
 | `tests/test_terminal_admin.py` | functions of the Admin menu |
 | `tests/test_web.py` | every web address |
+| `tests/test_download.py` | the Download page with a fake site, and that the API key stays secret |
 | `tests/test_sub_chapters.py` | sub chapters, in every function |
 | `tests/test_structure.py` | the one rule, that the web only uses its own popup, and that the terminal only asks with `prompts.py` |
 | `tests/support.py` | helpers: fake manga, typed keys, web requests |

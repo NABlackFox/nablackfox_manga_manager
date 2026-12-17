@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import config
+from core.site.connection import Site
 from web.routes import ACTIONS, PAGES, PICTURES, READS
 from web.shared.jobs import Jobs
 from web.shared.requests import ActionError, Request
@@ -19,7 +21,7 @@ from web.shared.requests import ActionError, Request
 MAX_REQUEST_BYTES = 1024 * 1024
 
 # Each part of the web side has its own templates and static folder
-PARTS = [Path(__file__).resolve().parent / name for name in ("shared", "library", "admin")]
+PARTS = [Path(__file__).resolve().parent / name for name in ("shared", "library", "admin", "download")]
 TEMPLATE_ROOTS = [part / "templates" for part in PARTS]
 STATIC_ROOTS = [part / "static" for part in PARTS]
 
@@ -101,7 +103,7 @@ def make_handler(manga_root):
       """(the address without the ?..., the Request for the functions in routes.py)"""
       url = urlparse(self.path)
       query = {key: values[0] for key, values in parse_qs(url.query).items()}
-      return url.path, Request(manga_root, query, {}, self.server.jobs)
+      return url.path, Request(manga_root, query, {}, self.server.jobs, self.server.site)
 
     def _read_json(self):
       length = int(self.headers.get("Content-Length") or 0)
@@ -133,6 +135,7 @@ def make_handler(manga_root):
       self.send_header("Content-Type", content_type)
       self.send_header("Content-Length", str(len(body)))
       self.send_header("X-Content-Type-Options", "nosniff")      # the browser never guesses that a picture is a web page
+      self.send_header("X-Frame-Options", "DENY")                # no other website can show our pages inside its own
       if cache:
         self.send_header("Cache-Control", cache)
       self.end_headers()
@@ -167,9 +170,11 @@ class LibraryServer(ThreadingHTTPServer):
 
   def __init__(self, *args):
     self.jobs = Jobs()         # first: a failed start calls server_close too
+    self.site = Site(config.NHENTAI_API_KEY)      # does not connect by itself
     super().__init__(*args)
 
   def server_close(self):
+    self.site.disconnect()
     self.jobs.close()          # never leave a change running after the program is closed
     super().server_close()
 

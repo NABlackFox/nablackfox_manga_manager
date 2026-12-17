@@ -1,0 +1,24 @@
+/* download.css — the Download page */
+
+.connect {
+  display: flex; align-items: center; gap: 16px; padding: 18px 22px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.connect-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.connect-text strong { font-size: 16px; }
+.connect-text p { margin: 2px 0 0; color: var(--dim); font-size: 13px; }
+.connect-text p:empty { display: none; }
+.connect .btn { flex: none; min-width: 120px; }
+.connect .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--faint); }
+.connect[data-look="busy"] .dot { background: var(--accent); animation: blink 1s ease-in-out infinite alternate; }
+.connect[data-look="on"] { border-color: var(--accent); }
+.connect[data-look="on"] .dot { background: #7fb87a; }
+.connect[data-look="bad"] .dot { background: var(--danger); }
+@keyframes blink { to { opacity: .25; } }
+
+@media (max-width: 560px) {
+  .connect { flex-wrap: wrap; }
+  .connect .btn { width: 100%; }
+}

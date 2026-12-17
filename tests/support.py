@@ -14,6 +14,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import time
@@ -35,9 +36,13 @@ for _folder in (LIBRARY, DOWNLOADS, TRASH, PROGRAM):
 atexit.register(shutil.rmtree, WORK, ignore_errors=True)
 
 os.environ["MANGA_ROOT"], os.environ["ZIP_SOURCE_FOLDER"] = str(LIBRARY), str(DOWNLOADS)
+os.environ["NHENTAI_API_KEY"] = ""             # a test never gets the real key
 os.environ["COLUMNS"] = "100"                  # the same screen width everywhere
 
 import config  # noqa: E402
+
+if config.NHENTAI_API_KEY:
+  raise SystemExit("Stopped: the tests would use the real API key. Run them with:  py -m unittest")
 
 if config.MANGA_ROOT != LIBRARY or config.ZIP_SOURCE_FOLDER != DOWNLOADS:
   raise SystemExit("Stopped: the tests would touch the real folders. Run them with:  py -m unittest")
@@ -58,6 +63,21 @@ def _pretend_trash(path):
 
 
 sys.modules["send2trash"] = types.SimpleNamespace(send2trash=_pretend_trash)
+
+# ---------- no internet ----------
+
+outside = []                                   # where the program tried to connect to, outside this computer
+_real_create_connection = socket.create_connection
+
+
+def _only_this_computer(address, *args, **options):
+  if address[0] not in ("127.0.0.1", "localhost"):
+    outside.append(address)
+    raise OSError("the tests do not use the internet")
+  return _real_create_connection(address, *args, **options)
+
+
+socket.create_connection = _only_this_computer
 
 # ---------- typed keys ----------
 

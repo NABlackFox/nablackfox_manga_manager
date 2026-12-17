@@ -83,7 +83,7 @@ class LookingTest(WebTest):
       self.assertTrue(self.ok("/pthumb" + manga("Alpha", kind) + "&i=0").startswith(b"\xff\xd8"), kind)
 
   def test_pages_and_files(self):
-    for path, text in (("/", "library.js"), ("/author?a=Alpha", "library.js"), ("/admin", "admin.js"), ("/edit", "edit.js")):
+    for path, text in (("/", "library.js"), ("/author?a=Alpha", "library.js"), ("/admin", "admin.js"), ("/edit", "edit.js"), ("/download", "download.js")):
       page = self.ok(path).decode()
       self.assertIn(text, page)
       self.assertNotIn("{{>", page)

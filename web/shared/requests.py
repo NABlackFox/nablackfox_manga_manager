@@ -9,8 +9,9 @@ from collections import namedtuple
 from core.files import list_images, list_subfolders
 from core.gallery_meta import META_NAME
 
-# root: the library folder, query: the ?a=..&m=.. part, data: the JSON that was sent, jobs: see jobs.py
-Request = namedtuple("Request", "root query data jobs")
+# root: the library folder, query: the ?a=..&m=.. part, data: the JSON that was sent, jobs: see jobs.py,
+# site: see core/site/connection.py
+Request = namedtuple("Request", "root query data jobs site")
 
 
 class ActionError(Exception):

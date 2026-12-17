@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download</title>
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/download.css">
+</head>
+<body>
+<header class="site-header">
+  {{> brand}}
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <span class="sep">/</span>
+    <span class="here">Download</span>
+  </nav>
+  <div class="header-tools">
+    <a class="navlink" href="/admin" title="Grab zips, unzip and convert images">Admin</a>
+  </div>
+</header>
+
+<main class="page">
+  <section class="connect" id="connect" data-look="off">
+    <span class="dot" aria-hidden="true"></span>
+    <div class="connect-text" role="status">
+      <strong id="state">Loading…</strong>
+      <p id="detail"></p>
+    </div>
+    <button class="btn" id="switch" type="button" hidden></button>
+  </section>
+</main>
+
+{{> footer}}
+
+<script src="/static/js/common.js"></script>
+<script src="/static/js/download.js"></script>
+</body>
+</html>
