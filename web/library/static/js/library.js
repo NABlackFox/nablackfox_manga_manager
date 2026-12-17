@@ -440,13 +440,6 @@
     return author === null ? loadLibrary(id) : loadAuthor(id);
   }
 
-  // ---------- random ----------
-  function openRandom() {
-    const pool = sections.filter((s) => !s.el.hidden).flatMap((s) => s.cards.filter((c) => !c.hidden));
-    if (!pool.length) return;
-    location.href = pool[Math.floor(Math.random() * pool.length)].querySelector(".card-link").href;
-  }
-  $("random").addEventListener("click", openRandom);
   $("merge-preview").addEventListener("click", previewMerge);
   $("merge-run").addEventListener("click", runMerge);
 
@@ -473,11 +466,10 @@
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
     if (e.key === "/" && !typing) { e.preventDefault(); $("search").focus(); }
     else if (e.key === "Escape") { $("search").value = ""; $("search").blur(); render(); }
-    else if (e.key === "r" && !typing) openRandom();
     else if (e.key === "t" && !typing) tagPanel.toggle();
   });
   MM.shortcuts([["/", "Search manga, authors and tags"], ["Enter", "Open the match (when only one is left)"],
-    ["Esc", "Clear the search"], ["r", "Open a random manga from what is shown"], ["t", "Show / hide the tag filter"],
+    ["Esc", "Clear the search"], ["t", "Show / hide the tag filter"],
     ...MM.meta.searchHelp]);
   // back from another page: show what changed there (deleted, merged, new chapters)
   window.addEventListener("pageshow", (e) => {

@@ -120,7 +120,6 @@ Press `?` on any page to see its keyboard shortcuts.
 The first page (picture at the top). Every author has a row of manga; **Show more** opens the rest, and the letters at the top jump to an author.
 
 - **Search** (`/`): type a word from a title, an author or a tag. `Enter` opens the manga when only one is left, `Esc` clears the box. [Much more is possible](#search-language).
-- **Random** (`r`): opens a random manga from what is shown right now.
 - **Delete**: move the mouse over a cover and press the trash icon. It asks first, and the folder goes to the recycle bin. Handy for removing duplicates while looking at the covers.
 
 A card shows the title, the number of pages and the likes (`♥ 13.5K`). Without a `meta.json` it shows the folder name.
@@ -457,7 +456,6 @@ Capitals do not matter. A half-typed term such as `tag:` is ignored until it is 
 | Library, author | `/` | search |
 | | `Enter` | open the match (when one is left) |
 | | `Esc` | clear the search |
-| | `r` | random manga |
 | | `t` | show / hide the tags |
 | Edit page | `/` | search all manga |
 | Every page | `?` | show / hide the shortcuts |

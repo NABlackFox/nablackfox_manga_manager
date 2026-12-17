@@ -70,10 +70,9 @@
 .del:disabled { cursor: wait; opacity: .5; }
 @media (hover: none) { .del { opacity: 1; } }
 
-/* filter chips + random button next to the title */
+/* filter chips next to the title */
 .tools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
 .chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-.chip.action { margin-left: 8px; }
 
 /* one row per author: extra manga are tucked away until "Show more" */
 .card.clipped { display: none; }
