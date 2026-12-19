@@ -61,7 +61,7 @@ def _plan(author_folder, names):
   author_folder = author_folder.resolve()
   folders = _choose_folders(author_folder, names)
   try:
-    incoming = read_incoming(folders)
+    incoming = read_incoming(folders, keep_prologue=True)
   except NoPages as exc:
     raise MergeError("No image files found in the selected manga folders.") from exc
   output_folder = author_folder / merged_name(folders[0].name, incoming.chapters)
@@ -112,7 +112,7 @@ def _fill(plan):
   if error:
     raise MergeError(f"Could not save meta.json: {error}.")
   try:
-    save(output_folder, {number: chapter for number, (_file, chapter) in enumerate(pages, start=1) if chapter})
+    save(output_folder, {number: chapter for number, (_file, chapter) in enumerate(pages, start=1) if chapter is not None})
   except OSError as exc:
     raise MergeError(f"Could not save the chapters: {exc}.") from exc
   return id_count

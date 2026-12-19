@@ -41,16 +41,16 @@ def plan_splice(manga, start, end, new_pages, chapter_shift):
     chapter = manga.chapter_of(file)
     if number > end:
       number += delta
-      if chapter:
+      if chapter is not None:
         chapter = moved(chapter, chapter_shift)
     target = file.with_name(page_name(number, digits, file.suffix))
     if target != file:
       renames.append((file, target))
-    if chapter:
+    if chapter is not None:
       add_mark(marks, number, chapter)
 
   placements = [(file, page_name(start + i, digits, file.suffix)) for i, (file, _chapter) in enumerate(new_pages)]
-  marks.update({start + i: chapter for i, (_file, chapter) in enumerate(new_pages) if chapter})
+  marks.update({start + i: chapter for i, (_file, chapter) in enumerate(new_pages) if chapter is not None})
   return Splice(start, end, removed, renames, placements, marks, delta, digits, digits > manga.digits)
 
 

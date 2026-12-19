@@ -63,7 +63,7 @@ class MarksTest(WebTest):
   def test_strange_values(self):
     book = make_manga("Alpha", BOOK, 6)
     good, bad = {"chapter": 2.0, "page": 3}, [
-        None, 7, {}, {"chapter": 1}, {"page": 1}, {"chapter": True, "page": 1}, {"chapter": 1, "page": True}, {"chapter": 0, "page": 1},
+        None, 7, {}, {"chapter": 1}, {"page": 1}, {"chapter": True, "page": 1}, {"chapter": 1, "page": True}, {"chapter": 0.5, "page": 1},
         {"chapter": 2.3, "page": 1}, {"chapter": 2.55, "page": 1}, {"chapter": "1", "page": 1}, {"chapter": 1, "page": 1.0}, {"chapter": -1, "page": 1},
         {"chapter": float("nan"), "page": 1}, {"chapter": float("inf"), "page": 1}, {"chapter": 10 ** 400, "page": 1}, {"chapter": 9, "page": 99},
     ]

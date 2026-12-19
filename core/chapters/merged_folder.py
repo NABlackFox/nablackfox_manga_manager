@@ -1,7 +1,8 @@
-"""Merged manga: folders whose name ends in "Chapters 1-N". N counts the full chapters, not the sub chapters (2.5)."""
+"""Merged manga: folders whose name ends in "Chapters 1-N". N counts the full chapters, not the sub
+chapters (2.5) and not the prologue (0)."""
 import re
 
-from core.chapters.number import is_sub
+from core.chapters.number import PROLOGUE, is_sub
 
 
 def chapters_in_name(folder):
@@ -25,8 +26,12 @@ def sub_chapters(manga):
 
 
 def all_chapters(manga):
-  """The numbers of all chapters in reading order: 1, 2, 2.5, 3. Also full chapters that have no marker."""
-  return sorted([*range(1, chapter_count(manga) + 1), *sub_chapters(manga)])
+  """The numbers of all chapters in reading order: 1, 2, 2.5, 3. Also full chapters that have no marker.
+
+  The prologue (0) is only there when it is marked.
+  """
+  prologue = [PROLOGUE] if PROLOGUE in manga.markers else []
+  return sorted([*prologue, *range(1, chapter_count(manga) + 1), *sub_chapters(manga)])
 
 
 def editable_chapters(manga):

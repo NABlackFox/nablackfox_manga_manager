@@ -72,7 +72,7 @@ class MangaPages:
         chapter = saved.get(number) if number not in self.pages else None      # 001.png and 001.jpg: the first one counts
       self.numbered.append((number, file))
       self.pages.setdefault(number, []).append(file)
-      if chapter:
+      if chapter is not None:
         self._chapters[file] = chapter
         self.markers.setdefault(chapter, []).append((number, file))
 

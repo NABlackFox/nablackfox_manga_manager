@@ -1,10 +1,12 @@
 """Chapter numbers. A full chapter is a whole number (2), a sub chapter is 2.5, 2.6 ... 2.9.
+Chapter 0 is the prologue: there is at most one, in front of chapter 1, and it has no sub chapters.
 
 A sub chapter belongs to the full chapter before it. Everything that calculates with these numbers is in this file;
 comparing, sorting and showing them works as with any other number.
 """
 import re
 
+PROLOGUE = 0                  # careful: 0 counts as False, so always ask "is not None" for "is there a chapter"
 FIRST_SUB = 5                 # the first sub chapter of 2 is 2.5
 MAX_SUBS = 5                  # and the last one is 2.9
 
@@ -35,5 +37,5 @@ def parse_chapter(text, chapters):
   match = re.fullmatch(r"(\d+)(?:\.(\d))?", text.strip())
   chapter = make_number(*match.groups()) if match else None
   if chapter not in chapters:
-    raise ValueError(f"Enter a chapter from 1 to {int(max(chapters, default=0))}.")
+    raise ValueError(f"Enter a chapter from {int(min(chapters, default=1))} to {int(max(chapters, default=0))}.")
   return chapter

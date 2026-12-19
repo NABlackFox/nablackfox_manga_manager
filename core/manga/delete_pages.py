@@ -23,7 +23,7 @@ def delete_and_renumber(folder, selected):
   deleted, kept = _split(manga, selected)
   digits = max(MIN_DIGITS, len(str(manga.last_page)))
   renames = [(file, file.with_name(page_name(number, digits, file.suffix))) for number, (file, _chapter) in enumerate(kept, start=1)]
-  marks = {number: chapter for number, (_file, chapter) in enumerate(kept, start=1) if chapter}
+  marks = {number: chapter for number, (_file, chapter) in enumerate(kept, start=1) if chapter is not None}
   try:
     with undo_on_failure() as log:
       staging.mkdir()
@@ -44,8 +44,9 @@ def emptied_chapters(manga, selected):
   """The chapters that would lose every page. Their marker disappears too."""
   left, chapter = {}, None
   for number in sorted(manga.pages):
-    chapter = manga.chapter_of(manga.pages[number][0]) or chapter
-    if chapter:
+    marker = manga.chapter_of(manga.pages[number][0])
+    chapter = chapter if marker is None else marker
+    if chapter is not None:
       left[chapter] = left.get(chapter, 0) + (number not in selected)
   return [chapter for chapter, pages in left.items() if not pages]
 

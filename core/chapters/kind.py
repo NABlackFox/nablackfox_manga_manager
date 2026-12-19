@@ -5,7 +5,7 @@ First plan_kind, which changes nothing, then renumber.apply_plan.
 from collections import namedtuple
 
 from core.chapters.merged_folder import chapter_count, chapters_in_name, name_for, renamed_for
-from core.chapters.number import is_sub
+from core.chapters.number import PROLOGUE, is_sub
 from core.chapters.renumber import chapters_in_order, marks_for, number_again
 from core.pages import MangaPages
 
@@ -41,6 +41,8 @@ def _check_can_be_sub(order, place):
     raise ValueError(f"Chapter {chapter} is the first one. A sub chapter needs a full chapter before it.")
   if int(order[place - 1][0]) != chapter - 1:
     raise ValueError(f"Chapter {chapter - 1} has no marker. Set its first page first.")
+  if order[place - 1][0] == PROLOGUE:
+    raise ValueError(f"Chapter {chapter} comes right after the prologue, and a prologue has no sub chapters.")
   own = [number for number, _page, _file in order if is_sub(number) and int(number) == chapter]
   if own:
     raise ValueError(f"Chapter {chapter} has sub chapters of its own ({', '.join(map(str, own))}). Make them full chapters first.")

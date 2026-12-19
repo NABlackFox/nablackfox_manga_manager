@@ -34,6 +34,7 @@
   const oldNames = (n) => n ? "The chapters move into meta.json: " + n + (n === 1 ? " file name loses" : " file names lose") + " the old -chapter ending." : "";
 
   const isFull = (chapter) => Number.isInteger(chapter);             // 2 is a full chapter, 2.5 a sub chapter of it
+  const PROLOGUE = 0;                                                 // chapter 0, in front of chapter 1. Not counted as a chapter
 
   function chapterRow({ chapter, starts }) {
     const input = el("input", { type: "number", className: "field", min: 1, value: starts.length ? starts[0] : "", placeholder: "no marker" });
@@ -48,13 +49,14 @@
     button.onclick = move; input.oninput();
     const kind = kindButton(chapter, starts);
     const state = starts.length > 1 ? "More than one marker: pages " + starts.join(", ") : "";
-    return el("li", {}, el("span", {}, "Chapter " + chapter), el("label", {}, "starts at page ", input), button, ...(kind ? [kind] : []), el("span", { className: "row-state" }, state));
+    return el("li", {}, el("span", {}, "Chapter " + chapter + (chapter === PROLOGUE ? " (prologue)" : "")), el("label", {}, "starts at page ", input), button, ...(kind ? [kind] : []), el("span", { className: "row-state" }, state));
   }
 
-  // "Make sub chapter" (3 becomes 2.5) or "Make full chapter" (2.5 becomes 3). The first chapter can only be a full one.
+  // "Make sub chapter" (3 becomes 2.5) or "Make full chapter" (2.5 becomes 3). The first chapter can only be a full one,
+  // and a prologue has no sub chapters.
   function kindButton(chapter, starts) {
-    const sub = isFull(chapter);                         // what it becomes
-    if (!starts.length || (sub && chapter === data.chapters[0].chapter)) return null;
+    const sub = isFull(chapter), first = data.chapters[0].chapter;      // sub: what it becomes
+    if (!starts.length || (sub && (chapter === first || (first === PROLOGUE && chapter === 1)))) return null;
     const word = sub ? "sub chapter" : "full chapter";
     return el("button", { type: "button", className: "btn ghost", onclick: () => change("kind", { chapter, sub },
       (plan) => ({
@@ -78,7 +80,7 @@
   function drawAdd() {
     const action = $("add-action").value, single = action === "replace";
     if (single) order = order.slice(0, 1);
-    const full = data.chapters.map((c) => c.chapter).filter(isFull), last = full.length;
+    const full = data.chapters.map((c) => c.chapter).filter((n) => isFull(n) && n !== PROLOGUE), last = Math.max(0, ...full);
     $("add-form").hidden = !data.merged || !data.others.length;
     $("add-hint").textContent = !data.merged ? "Only for a merged manga (its name ends in Chapters 1-N). To make one, use Merge mode on the author page."
       : !data.others.length ? "This author has no other folder to take chapters from."
@@ -86,7 +88,7 @@
     const numbers = action === "insert" ? [...full, last + 1] : data.chapters.map((c) => c.chapter), before = $("add-chapter").value;
     $("add-chapter").hidden = action === "add";
     $("add-chapter").replaceChildren(...numbers.map((n) => el("option", { value: n },
-      n + (n > last && isFull(n) ? " (at the end)" : action === "insert" ? " (" + n + (last > n ? "-" + last : "") + " move up)" : ""))));
+      n + (n === PROLOGUE ? " (prologue)" : n > last && isFull(n) ? " (at the end)" : action === "insert" ? " (" + n + (last > n ? "-" + last : "") + " move up)" : ""))));
     if (before && numbers.includes(Number(before))) $("add-chapter").value = before;
 
     const find = $("add-find").value.trim().toLowerCase();
@@ -128,7 +130,7 @@
   function pageTile(page, i) {
     const img = el("img", { alt: "", decoding: "async", loading: "lazy", src: "/pthumb?" + query + "&i=" + i + "&v=" + data.version });
     const box = el("div", { className: "thumb-box" }, img);
-    if (page.chapter) box.append(el("span", { className: "chapter-tag" }, "Chapter " + page.chapter));
+    if (page.chapter !== null) box.append(el("span", { className: "chapter-tag" }, page.chapter === PROLOGUE ? "Prologue" : "Chapter " + page.chapter));
     const tile = el("button", { type: "button", className: "thumb pick", title: page.name, disabled: page.number === null }, box,
       el("div", { className: "num" }, page.number === null ? page.name : String(page.number)));
     tile.dataset.n = page.number;
@@ -171,7 +173,7 @@
     }, text);
     const close = el("button", { type: "button", className: "btn ghost", onclick: () => dialog.close() }, "Close");
     const dialog = el("dialog", { className: "big", tabIndex: -1 },
-      el("div", { className: "big-bar" }, el("h2", {}, pageLabel(page) + (page.chapter ? ", start of chapter " + page.chapter : "")),
+      el("div", { className: "big-bar" }, el("h2", {}, pageLabel(page) + (page.chapter === null ? "" : page.chapter === PROLOGUE ? ", start of the prologue" : ", start of chapter " + page.chapter)),
         action("Start chapter here", "btn", () => newChapter(i)), action("Delete this page", "btn ghost danger", () => deletePages([page.number])), close),
       view);
     dialog.setAttribute("aria-label", pageLabel(page));
@@ -187,7 +189,7 @@
   }
 
   // ---------- starting a chapter on a page ----------
-  // The server decides the chapter number and checks that it is allowed.
+  // The server decides the chapter number and checks that it is allowed. On the first page it is the prologue.
   const newChapter = (index) => alone(async () => {
     const [full, sub] = await Promise.all([
       send("new", "plan", { index, sub: false }),
@@ -199,8 +201,8 @@
     };
     const page = pageLabel(data.pages[index]);
     const asSub = await MM.ask({
-      title: full.inside ? page + " is in the middle of a chapter. Insert a new chapter here?" : "Start a new chapter on " + page.toLowerCase() + "?",
-      button: "Add chapter", choices: [choice(false, "Full chapter", full), choice(true, "Sub chapter", sub)],
+      title: full.chapter === PROLOGUE ? "Make " + page.toLowerCase() + " the prologue?" : full.inside ? page + " is in the middle of a chapter. Insert a new chapter here?" : "Start a new chapter on " + page.toLowerCase() + "?",
+      button: "Add chapter", choices: [choice(false, full.chapter === PROLOGUE ? "Prologue" : "Full chapter", full), choice(true, "Sub chapter", sub)],
     });
     if (asSub === null) return;
     await reopen(await send("new", "run", { index, sub: asSub }), "#page-" + data.pages[index].number);
@@ -263,8 +265,8 @@
 
   // data.title is the folder name. The real title, the facts and the tags come from the meta.json, when there is one.
   function drawTop() {
-    const meta = data.meta, title = MM.meta.title(meta, data.title), chapters = data.pages.map((p) => p.chapter).filter(Boolean);
-    const full = chapters.filter(isFull).length, subs = chapters.length - full;
+    const meta = data.meta, title = MM.meta.title(meta, data.title), chapters = data.pages.map((p) => p.chapter).filter((n) => n !== null);
+    const prologue = chapters.includes(PROLOGUE) ? 1 : 0, subs = chapters.filter((n) => !isFull(n)).length, full = chapters.length - subs - prologue;
     const optional = (id, text) => { $(id).textContent = text || ""; $(id).hidden = !text; };
     document.title = title;
     $("title").textContent = $("crumb-title").textContent = title;
@@ -272,7 +274,7 @@
     optional("folder", title !== data.title && "Folder: " + data.title);
     $("cover").src = "/thumb?" + query + "&v=" + data.version;
     $("facts").replaceChildren(...[several(data.pages.length, "page"), ...(full ? [several(full, "chapter")] : []),
-      ...(subs ? [several(subs, "sub chapter")] : []), ...MM.meta.facts(meta)].map(MM.meta.factItem));
+      ...(subs ? [several(subs, "sub chapter")] : []), ...(prologue ? [several(prologue, "prologue")] : []), ...MM.meta.facts(meta)].map(MM.meta.factItem));
     const tags = MM.meta.renderTags(meta);
     $("tags").hidden = !tags;
     $("tags-count").textContent = tags ? meta.tags.length : "";

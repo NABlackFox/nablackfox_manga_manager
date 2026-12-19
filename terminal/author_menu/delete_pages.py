@@ -51,8 +51,8 @@ def _page_rows(manga):
   rows = []
   for number, files in sorted(manga.pages.items()):
     name = f"Page {number}: {', '.join(file.name for file in files)}"
-    marker = next((manga.chapter_of(file) for file in files if manga.chapter_of(file)), None)
-    if marker:
+    marker = next((manga.chapter_of(file) for file in files if manga.chapter_of(file) is not None), None)
+    if marker is not None:
       name += f"  [chapter {marker} marker]"
     rows.append(PageRow(number, name))
   return rows

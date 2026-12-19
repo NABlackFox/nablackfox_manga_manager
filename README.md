@@ -246,6 +246,18 @@ Merging makes every part a full chapter, so this is where you correct it. Press 
 
 **Make full chapter** goes the other way: 2.5 becomes 3 and the later chapters move up. The first chapter is always a full one, and a chapter that has sub chapters of its own cannot become one.
 
+#### Prologue
+
+A part before chapter 1 can be the **prologue**, chapter 0. Select the **first page** and press **Start chapter here**:
+
+| | Chapters | Folder name |
+|---|---|---|
+| no chapters yet | 0, up to the end of the manga. The next chapter you start is 1 | stays |
+| after merging: 1, 2, 3, 4 | 0, 1, 2, 3 | `Chapters 1-4` becomes `Chapters 1-3` |
+| the same once more | 1, 2, 3, 4 | `Chapters 1-4` again |
+
+The folder name does not count the prologue. There is only one, and it has no sub chapters. When you merge, a prologue stays one only in the first folder; anywhere else, also when you add or insert it, it becomes a full chapter.
+
 #### Pages: look closely, start a chapter, delete
 
 ![Edit: three pages selected for deletion](docs/images/edit-pages.png)
@@ -261,15 +273,16 @@ It works for every manga whose pages are numbered like `0001.webp`. A question l
 
 A full chapter:
 
-- No chapters yet: page 1 becomes chapter 1 and this page chapter 2 (only chapter 1 if this is page 1).
+- No chapters yet: page 1 becomes chapter 1 and this page chapter 2.
+- This is the first page: it becomes the [prologue](#prologue), or chapter 1 again if it is the prologue already. To mark page 1 as chapter 1 and nothing else, use **Set** in the list at the top.
 - This page is after the start of the last chapter: it becomes the next chapter.
 - This page is inside an earlier chapter: the new chapter comes right after that one, and all later chapters move up by one. Sub chapters behind this page then belong to the new chapter.
 
-A sub chapter belongs to the chapter this page is in: it becomes 2.5 in chapter 2, or 2.6 behind 2.5. Later sub chapters of chapter 2 move up. Without any chapters, page 1 becomes chapter 1 and this page 1.5.
+A sub chapter belongs to the chapter this page is in: it becomes 2.5 in chapter 2, or 2.6 behind 2.5. Later sub chapters of chapter 2 move up. Without any chapters, page 1 becomes chapter 1 and this page 1.5. The prologue cannot have one.
 
 For both:
 
-- It refuses, with the reason, when the page already starts a chapter, stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed in the list at the top.
+- It refuses, with the reason, when the page already starts a chapter (except on the first page), stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed in the list at the top.
 - The folder name follows: `Book Chapters 1-3` becomes `Book Chapters 1-4`, and a folder without that ending gets it (`Book` becomes `Book Chapters 1-2`). The rest of the name never changes. The name stays as it is when there is only one full chapter, when it already counts enough chapters, or when another folder has the new name; the chapter is added anyway.
 </details>
 
@@ -343,7 +356,7 @@ Type an author's name (Tab completes it) to open the **author menu**, or `admin`
 | **Unzip manga** | Unzips every zip in this author's folder, after [checking it](#admin-get-new-manga-into-the-library) | Admin |
 | **Merge manga** | Puts several folders into one manga | Author page, Merge mode |
 | **Edit Merged Chapters** | Opens the menu below | Edit page |
-| **Edit chapter marker** | Changes the page where a chapter starts, also of a sub chapter (type `2.5`). Making sub chapters is only possible in the browser, where you see the pages | Edit page |
+| **Edit chapter marker** | Changes the page where a chapter starts, also of a sub chapter (type `2.5`) or the prologue (type `0`). Making those is only possible in the browser, where you see the pages | Edit page |
 | **Delete pages** | Deletes pages by number. Asks three times | Edit page |
 
 **Choosing folders or pages:** type the numbers from the list, in the order you want: `3`, `1 4 2` or `5-9`. Press Enter on an empty line when you are done. You always see the plan before anything changes:
@@ -416,10 +429,10 @@ Manga/                                  <- MANGA_ROOT
 ```
 
 - **Pages** are numbered `0001`, `0002`, ... (more digits only for 10000+ pages) and shown in the order of their numbers. Names with fewer digits (`001`) are read just the same; **Convert to WebP and fix page names** or the next change of their pages gives them 4 digits.
-- **Chapter markers** are saved in the [meta.json](#metajson). A folder without markers is one long chapter. Sub chapters are 2.5 to 2.9.
-- **Old manga** have their markers in the page names: `003-chapter2.webp` means *chapter 2 starts on page 3*, `009-chapter2-5.webp` means 2.5. They still work. The first change of their chapters or pages moves the markers into `meta.json` and gives the pages plain names.
+- **Chapter markers** are saved in the [meta.json](#metajson). A folder without markers is one long chapter. Sub chapters are 2.5 to 2.9, the prologue is 0.
+- **Old manga** have their markers in the page names: `003-chapter2.webp` means *chapter 2 starts on page 3*, `009-chapter2-5.webp` means 2.5, `001-chapter0.webp` is the prologue. They still work. The first change of their chapters or pages moves the markers into `meta.json` and gives the pages plain names.
 - **Do not rename or delete pages by hand.** The markers know only the page number and do not move along. Use the Edit page.
-- **Merged manga** have names that end in `Chapters 1-N`. The number of chapters is `N` or the highest marker, whichever is higher; sub chapters do not count. The name is made from the first part: `nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is.
+- **Merged manga** have names that end in `Chapters 1-N`. The number of chapters is `N` or the highest marker, whichever is higher; sub chapters and the prologue do not count. The name is made from the first part: `nhentai-123 - [Artist] Title` becomes `[Artist] 123 Title Chapters 1-N`; any other name is kept as it is.
 - **Hidden folders** (names that start with a dot) are ignored.
 
 Two things are created next to `main.py`. Both are safe to delete; the program then only forgets what it remembered:
@@ -480,6 +493,7 @@ Read from it: `id`, `title.english` / `title.japanese` / `title.pretty`, `upload
 }
 ```
 
+- `"chapter": 0` is the prologue.
 - A manga without a `meta.json` gets a small one with only this block when its first chapter is marked.
 - When the block is there, it counts, and markers in file names do not.
 - **Deleting the file, or replacing it with a fresh one from the site, deletes the chapters.**
@@ -595,6 +609,7 @@ They type into the menus and call the web addresses like a user would, in a temp
 | `tests/test_web.py` | every web address |
 | `tests/test_download.py` | the Download page with a fake site, and that the API key stays secret |
 | `tests/test_sub_chapters.py` | sub chapters, in every function |
+| `tests/test_prologue.py` | the prologue (chapter 0), in every function |
 | `tests/test_structure.py` | the one rule, that the web only uses its own popup, and that the terminal only asks with `prompts.py` |
 | `tests/support.py` | helpers: fake manga, typed keys, web requests |
 

@@ -156,7 +156,7 @@ def plan_names(manga):
     target = file.with_name(page_name(number, digits, file.suffix))
     if target.name != file.name:
       renames.append((file, target))
-  return renames, {number: manga.chapter_of(file) for number, file in enumerate(files, start=1) if manga.chapter_of(file)}
+  return renames, {number: manga.chapter_of(file) for number, file in enumerate(files, start=1) if manga.chapter_of(file) is not None}
 
 
 def _plan_zeros(manga):

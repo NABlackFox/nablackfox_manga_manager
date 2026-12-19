@@ -5,7 +5,7 @@ check_library only looks. fix renames one folder. Page files are never changed h
 from collections import namedtuple
 
 from core.chapters.merged_folder import chapters_in_name, name_for, sub_chapters
-from core.chapters.number import FIRST_SUB, make_number
+from core.chapters.number import FIRST_SUB, PROLOGUE, make_number
 from core.files import list_subfolders
 from core.pages import MangaPages
 
@@ -30,6 +30,8 @@ def check_folder(folder):
     return _look(folder, problem)
 
   marked = int(max(manga.markers))                              # only full chapters count
+  if marked == PROLOGUE:
+    return _look(folder, f"The name says Chapters 1-{in_name}, but only the prologue is marked.") if in_name else None
   if in_name == marked or (marked == 1 and not in_name):       # a single chapter needs no "Chapters 1-1"
     return None
   if marked == 1 and not sub_chapters(manga):
@@ -59,7 +61,7 @@ def _look(folder, why):
 def _marker_problem(markers):
   """What is wrong with the markers {chapter: [(page number, file)]}, or None.
 
-  They must be 1, 2, 3 ... in page order, with sub chapters 2.5, 2.6 ... behind their full chapter.
+  They must be 1, 2, 3 ... in page order, maybe with a prologue (0) in front, and with sub chapters 2.5, 2.6 ... behind their full chapter.
   """
   before = None
   for chapter in _expected(markers):
@@ -67,7 +69,7 @@ def _marker_problem(markers):
       return f"Chapter {chapter} has no marker."
     if len(markers[chapter]) > 1:
       return f"Chapter {chapter} is marked more than once."
-    if before and markers[chapter][0][0] <= markers[before][0][0]:
+    if before is not None and markers[chapter][0][0] <= markers[before][0][0]:
       return f"Chapter {chapter} starts before chapter {before}."
     before = chapter
   return None

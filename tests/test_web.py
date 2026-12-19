@@ -184,7 +184,7 @@ class NewChapterTest(WebTest):
     self.assertEqual(["A Chapters 1-2"], names(ALPHA))
     self.assertEqual({1: 1, 3: 2}, chapters(ALPHA / "A Chapters 1-2"))
     make_manga("Alpha", "B", 2)
-    self.assertEqual({"chapter": 1, "lines": ["Page 1 becomes Chapter 1"], "inside": False, "name": "B", "warning": ""}, self.plan_and_mark("B", 0))
+    self.ok(*self.edit_request("marker/run", "B", chapter=1, start=1))
     self.assertEqual("B Chapters 1-2", self.plan_and_mark("B", 1)["name"])          # one chapter was marked already
 
   def test_inside(self):
@@ -219,12 +219,11 @@ class NewChapterTest(WebTest):
     self.assertEqual({1: 1, 2: 2}, chapters(ALPHA / "A"))
 
   def test_refused(self):
-    folder = make_manga("Alpha", "A", 4, (2,))
+    folder = make_manga("Alpha", "A", 4, {2: "2"})
     (folder / "cover.png").write_bytes(picture("cover"))
     (folder / "0004.jpg").write_bytes(picture("twice"))
-    (folder / "0002-chapter1.png").rename(folder / "0002-chapter1.png")
     before = snapshot()
-    for index, says in ((99, "That page does not exist."), (1, "Chapter 1 already starts on this page."), (0, "A page before the first chapter"),
+    for index, says in ((99, "That page does not exist."), (1, "Chapter 2 already starts on this page."), (0, "A page before the first chapter"),
                         (3, "exists more than once"), (5, "is not numbered")):
       self.refused(409, *self.edit_request("new/run", "A", index=index), says)
     self.refused(400, *self.edit_request("new/plan", "A"), "Bad request.")

@@ -10,7 +10,7 @@ A manga without the block can still have its markers in the file names (009-chap
 change of such a manga moves them into the block.
 """
 from core import gallery_meta
-from core.chapters.number import FIRST_SUB, make_number
+from core.chapters.number import FIRST_SUB, PROLOGUE, make_number
 from core.renames import undo_on_failure
 
 BLOCK = "manga_manager"
@@ -34,17 +34,17 @@ def _marks_in(meta):
   for entry in block["chapters"][:MAX_MARKS]:
     if isinstance(entry, dict):
       page, chapter = entry.get("page"), _chapter(entry.get("chapter"))
-      if isinstance(page, int) and not isinstance(page, bool) and 1 <= page <= MAX_NUMBER and chapter:
+      if isinstance(page, int) and not isinstance(page, bool) and 1 <= page <= MAX_NUMBER and chapter is not None:
         marks.setdefault(page, chapter)
   return marks
 
 
 def _chapter(value):
-  """2 or 2.5 to 2.9, or None."""
-  if isinstance(value, bool) or not isinstance(value, (int, float)) or not 1 <= value <= MAX_NUMBER:
+  """2, 2.5 to 2.9, or 0 for the prologue. Else None."""
+  if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= MAX_NUMBER:
     return None
   full, tenth = divmod(round(value * 10), 10)
-  if abs(value * 10 - round(value * 10)) > 1e-6 or 0 < tenth < FIRST_SUB:
+  if abs(value * 10 - round(value * 10)) > 1e-6 or 0 < tenth < FIRST_SUB or (full == PROLOGUE and tenth):
     return None
   return make_number(full, tenth)
 
