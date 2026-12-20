@@ -99,6 +99,7 @@ body.busy main { opacity: .6; pointer-events: none; }
 .switch button { padding: 6px 12px; color: var(--dim); background: none; border: 0; border-radius: 6px; font: inherit; font-size: 13px; cursor: pointer; }
 .switch button:hover { color: var(--ink); }
 .switch button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
+#mode-delete[aria-pressed="true"] { color: #fff; background: #e5484d; }      /* red: this side deletes */
 
 .page-item { position: relative; }
 .zoom {
