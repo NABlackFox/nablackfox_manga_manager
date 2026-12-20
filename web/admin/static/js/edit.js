@@ -11,14 +11,17 @@
   // that is on the screen, so the server refuses when the folder was changed somewhere else.
   const send = (path, step, body) => post("/api/edit/" + path + "/" + step + "?" + query, { ...body, version: data.version });
 
-  const change = (path, body, question, done) => alone(async () => {
+  // failed: what to do with the error text. Without it, it is shown at the top of the page.
+  const change = (path, body, question, done, failed = showNote) => alone(async () => {
     if (!await MM.ask(question(await send(path, "plan", body)))) return;
     const result = await send(path, "run", body);
     if (done) await done(result); else await load();
-  }, (message) => {
+  }, failed);
+
+  function showNote(message) {
     $("note").textContent = message;
     $("note").scrollIntoView({ block: "center" });
-  });
+  }
 
   // One change at a time. failed: shows what went wrong.
   async function alone(work, failed) {
@@ -52,26 +55,38 @@
     return el("li", {}, el("span", {}, "Chapter " + chapter + (chapter === PROLOGUE ? " (prologue)" : "")), el("label", {}, "starts at page ", input), button, ...(kind ? [kind] : []), el("span", { className: "row-state" }, state));
   }
 
-  // "Make sub chapter" (3 becomes 2.5) or "Make full chapter" (2.5 becomes 3). The first chapter can only be a full one,
-  // and a prologue has no sub chapters.
-  function kindButton(chapter, starts) {
-    const sub = isFull(chapter), first = data.chapters[0].chapter;      // sub: what it becomes
-    if (!starts.length || (sub && (chapter === first || (first === PROLOGUE && chapter === 1)))) return null;
-    const word = sub ? "sub chapter" : "full chapter";
-    return el("button", { type: "button", className: "btn ghost", onclick: () => change("kind", { chapter, sub },
+  // "Make sub chapter" (3 becomes 2.5) or "Make full chapter" (2.5 becomes 3). The list at the top and the bar at the bottom use it.
+  const otherKind = (chapter) => isFull(chapter) ? "sub chapter" : "full chapter";
+
+  // The first chapter can only be a full one, and a prologue has no sub chapters.
+  function canChangeKind(chapter, starts) {
+    const first = data.chapters[0].chapter;
+    return starts.length > 0 && !(isFull(chapter) && (chapter === first || (first === PROLOGUE && chapter === 1)));
+  }
+
+  function changeKind(chapter, done, failed) {
+    const word = otherKind(chapter);
+    return change("kind", { chapter, sub: isFull(chapter) },
       (plan) => ({
         title: "Make chapter " + chapter + " a " + word + "?", button: "Make " + word,
         text: "It becomes chapter " + plan.number + (plan.lines.length > 1 ? ", and other chapters get new numbers." : "."), list: plan.lines,
         note: [plan.name ? "New folder name: " + plan.name + "." : plan.taken ? 'The folder keeps its name, because "' + plan.taken + '" already exists.' : "",
           oldNames(plan.old_names)].filter(Boolean).join(" "),
-      }), reopen) }, "Make " + word);
+      }), done, failed);
   }
 
-  // After a change that can rename the folder. hash: "#page-12" goes back to that page.
-  async function reopen(result, hash = "") {
+  const kindButton = (chapter, starts) => !canChangeKind(chapter, starts) ? null
+    : el("button", { type: "button", className: "btn ghost", onclick: () => changeKind(chapter, reopen) }, "Make " + otherKind(chapter));
+
+  // After a change that can rename the folder. page: the page number to go back to. "Edit chapter" stays on, with this page selected.
+  async function reopen(result, page = null) {
+    const hash = page === null ? "" : "#page-" + page + (mode === "chapter" ? "-chapter" : "");
     if (result.warning) await MM.tell({ title: "Done, but something is left to do", text: result.warning, bad: true });
     if (result.name !== manga) location.replace("/edit?" + mangaQuery(author, result.name) + hash);     // the folder has a new name now
-    else await load();
+    else {
+      await load();
+      if (page !== null && mode === "chapter") pickOnly(page);
+    }
   }
 
   // ---------- adding, inserting and replacing chapters ----------
@@ -135,6 +150,7 @@
       el("div", { className: "num" }, page.number === null ? page.name : String(page.number)));
     tile.dataset.n = page.number;
     tile.onclick = (e) => {
+      if (mode === "chapter") { pickOnly(picked.has(page.number) ? null : page.number); return; }
       const on = !picked.has(page.number);
       const from = e.shiftKey && lastPick !== null ? Math.min(lastPick, page.number) : page.number;
       const to = e.shiftKey && lastPick !== null ? Math.max(lastPick, page.number) : page.number;
@@ -205,12 +221,33 @@
       button: "Add chapter", choices: [choice(false, full.chapter === PROLOGUE ? "Prologue" : "Full chapter", full), choice(true, "Sub chapter", sub)],
     });
     if (asSub === null) return;
-    await reopen(await send("new", "run", { index, sub: asSub }), "#page-" + data.pages[index].number);
+    await reopen(await send("new", "run", { index, sub: asSub }), data.pages[index].number);
   }, (text) => MM.tell({ title: "No chapter was added", text, bad: true }));
 
-  // ---------- deleting pages ----------
-  const picked = new Set();        // page numbers
+  // ---------- the bar at the bottom: delete pages, or edit the chapter of one page ----------
+  let mode = "delete";             // or "chapter"
+  const picked = new Set();        // page numbers. At most one in "chapter"
   let lastPick = null;             // for Shift-click
+
+  // null selects nothing
+  function pickOnly(number) {
+    picked.clear(); lastPick = number;
+    if (number !== null) picked.add(number);
+    drawPicked();
+  }
+
+  // One selected page stays selected, several do not: "chapter" works on one page.
+  function setMode(next) {
+    mode = next;
+    pickOnly(picked.size === 1 ? [...picked][0] : null);
+  }
+  $("mode-delete").onclick = () => setMode("delete");
+  $("mode-chapter").onclick = () => setMode("chapter");
+
+  const pickedIndex = () => data.pages.findIndex((p) => picked.has(p.number));
+
+  // The page where the chapter of this page starts, or null in front of the first chapter.
+  const chapterStart = (index) => data.pages.slice(0, index + 1).reverse().find((p) => p.chapter !== null) || null;
 
   // [2, 5, 6, 7] -> "2, 5-7". Sub chapters (2.5) stand alone.
   function ranges(numbers) {
@@ -228,8 +265,30 @@
     if (!keepText) { $("pick-text").value = ranges(picked); $("pick-text").setCustomValidity(""); }
     $("pick-delete").disabled = !picked.size;
     $("pick-delete").textContent = picked.size ? "Delete " + picked.size + (picked.size === 1 ? " page" : " pages") : "Delete";
-    $("pick-chapter").disabled = picked.size !== 1;
     $("pick-clear").hidden = !picked.size;
+    for (const name of ["delete", "chapter"]) {
+      $("mode-" + name).setAttribute("aria-pressed", String(mode === name));
+      $("bar-" + name).hidden = mode !== name;
+    }
+    if (mode === "chapter") drawChapterBar();
+  }
+
+  function drawChapterBar() {
+    const index = pickedIndex(), page = data.pages[index], start = page ? chapterStart(index) : null;
+    const name = start && (start.chapter === PROLOGUE ? "the prologue" : "chapter " + start.chapter);
+    $("chapter-info").textContent = !page ? "Click a page to edit its chapter."
+      : pageLabel(page) + (!start ? ", not in a chapter" : start === page ? ", start of " + name : ", in " + name + " (starts at page " + start.number + ")");
+
+    // the first page can become the prologue, and chapter 1 again
+    const first = page && page.number === Math.min(...data.pages.map((p) => p.number).filter((n) => n !== null));
+    const onFirst = first && [null, PROLOGUE, 1].includes(page.chapter);
+    $("pick-chapter").textContent = !onFirst ? "Start chapter here" : page.chapter === PROLOGUE ? "Make this chapter 1" : "Make this the prologue";
+    $("pick-chapter").disabled = !page || (page.chapter !== null && !onFirst);
+    $("pick-chapter").title = !page ? "Select a page first" : $("pick-chapter").disabled ? "A chapter already starts on this page" : "";
+
+    const entry = start && data.chapters.find((c) => c.chapter === start.chapter);
+    $("pick-kind").hidden = !entry || !canChangeKind(entry.chapter, entry.starts);
+    if (!$("pick-kind").hidden) $("pick-kind").textContent = "Make chapter " + entry.chapter + " a " + otherKind(entry.chapter);
   }
 
   // "2, 5-7" typed by hand; anything else selects nothing, so a typing mistake can never delete something
@@ -247,8 +306,14 @@
     drawPicked(true);
   };
   $("pick-text").onchange = () => $("pick-text").reportValidity();
-  $("pick-clear").onclick = () => { picked.clear(); lastPick = null; drawPicked(); };
-  $("pick-chapter").onclick = () => newChapter(data.pages.findIndex((p) => picked.has(p.number)));
+  $("pick-clear").onclick = () => pickOnly(null);
+  $("pick-chapter").onclick = () => newChapter(pickedIndex());
+  // Errors come as a popup: the message at the top of the page would scroll away from the chosen page.
+  $("pick-kind").onclick = () => {
+    const index = pickedIndex(), page = data.pages[index].number;
+    changeKind(chapterStart(index).chapter, (result) => reopen(result, page),
+      (text) => MM.tell({ title: "The chapter was not changed", text, bad: true }));
+  };
   $("pick-delete").onclick = () => deletePages([...picked]);
   const deletePages = (numbers) => change("delete", { numbers },
     (plan) => ({
@@ -319,8 +384,12 @@
   };
   MM.shortcuts([["/", "Search all manga"]]);
   load().then(() => {
-    const page = /^#page-\d+$/.test(location.hash) && $(location.hash.slice(1));      // see reopen
-    if (page) page.scrollIntoView({ block: "center" });
+    const [, number, chapter] = location.hash.match(/^#page-(\d+)(-chapter)?$/) || [];      // see reopen
+    const page = number && $("page-" + number);
+    if (!page) return;
+    history.replaceState(history.state, "", location.pathname + location.search);          // a refresh starts with Delete again
+    if (chapter) { setMode("chapter"); pickOnly(Number(number)); }
+    page.scrollIntoView({ block: "center" });
   }, () => {
     $("crumb-title").textContent = "Not found";
     $("msg").innerHTML = "<strong>Could not load this manga</strong>Was it renamed or deleted? Is the program still running in the terminal?";

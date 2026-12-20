@@ -236,7 +236,7 @@ At the top are the cover, the title, the folder name when it is different, and t
 
 An extra between two chapters does not have to count as a full chapter. It can be a **sub chapter** of the chapter before it: 2.5, then 2.6, up to 2.9. The folder name counts only the full chapters.
 
-Merging makes every part a full chapter, so this is where you correct it. Press **Make sub chapter** next to the chapter:
+Merging makes every part a full chapter, so this is where you correct it. Press **Make sub chapter** next to the chapter, or click any page of the chapter and use [**Edit chapter**](#pages-look-closely-edit-chapters-delete) in the bar at the bottom:
 
 | | Chapters | Folder name |
 |---|---|---|
@@ -248,7 +248,7 @@ Merging makes every part a full chapter, so this is where you correct it. Press 
 
 #### Prologue
 
-A part before chapter 1 can be the **prologue**, chapter 0. Select the **first page** and press **Start chapter here**:
+A part before chapter 1 can be the **prologue**, chapter 0. Switch the bar at the bottom to **Edit chapter**, click the **first page** and press **Make this the prologue** (afterwards the button is **Make this chapter 1**):
 
 | | Chapters | Folder name |
 |---|---|---|
@@ -258,13 +258,20 @@ A part before chapter 1 can be the **prologue**, chapter 0. Select the **first p
 
 The folder name does not count the prologue. There is only one, and it has no sub chapters. When you merge, a prologue stays one only in the first folder; anywhere else, also when you add or insert it, it becomes a full chapter.
 
-#### Pages: look closely, start a chapter, delete
+#### Pages: look closely, edit chapters, delete
 
 ![Edit: three pages selected for deletion](docs/images/edit-pages.png)
 
 **Look closely:** press the magnifier on a page to see it as a big picture. Click the picture for its full size, click again to fit it to the screen. The big picture has the buttons **Start chapter here** and **Delete this page**, only for this page. `Esc` closes it.
 
-**Start a chapter:** click the page where it starts, then press **Start chapter here**. Exactly one page must be selected.
+The bar at the bottom stays on the screen while you scroll. Its switch has two sides: **Delete**, which is on when you open the page, and **Edit chapter**.
+
+**Edit chapter:** click one page. The bar shows which chapter it is in and where that chapter starts.
+
+- **Start chapter here** starts a new chapter on this page.
+- **Make chapter 3 a sub chapter** (or **a full chapter**) changes the chapter this page is in, see [Sub chapters](#sub-chapters). It is not shown when the chapter cannot change.
+
+Afterwards you are still at the same page. To move the start of a chapter, use the list at the top.
 
 <details>
 <summary><b>What "Start chapter here" does exactly</b></summary>
@@ -288,7 +295,7 @@ For both:
 
 **Delete pages:**
 
-1. Click the pages. Shift-click selects everything in between. You can also type them: `2, 5-7`.
+1. Leave the switch on **Delete** and click the pages. Shift-click selects everything in between. You can also type them: `2, 5-7`.
 2. Press **Delete**. The question tells you what will happen, also when a chapter would lose all its pages.
 
 The deleted pages go to the recycle bin, the rest is numbered from `0001` again, and chapters keep their start. Full chapters also keep their numbers; sub chapters are counted from .5 again.

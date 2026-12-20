@@ -94,6 +94,11 @@ body.busy main { opacity: .6; pointer-events: none; }
 .pick-bar .field:invalid { border-color: var(--danger); }
 .pick-bar .btn:disabled { opacity: .4; cursor: not-allowed; }
 .pick-bar .linklike { color: var(--dim); font-size: 13px; }
+.bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.switch { display: flex; padding: 3px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.switch button { padding: 6px 12px; color: var(--dim); background: none; border: 0; border-radius: 6px; font: inherit; font-size: 13px; cursor: pointer; }
+.switch button:hover { color: var(--ink); }
+.switch button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
 
 .page-item { position: relative; }
 .zoom {
