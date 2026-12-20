@@ -536,6 +536,14 @@ class DownloadingTest(ConnectedTest):
       time.sleep(0.02)
     self.fail("They did not start")
 
+  def until_held(self, number):
+    """Wait until the speed limit holds this one back."""
+    for _ in range(300):
+      if any(job["held"] for job in self.ok("/api/download/list")["jobs"] if job["id"] == number):
+        return
+      time.sleep(0.02)
+    self.fail("It was not held back")
+
   def zips_asked(self):
     return [int(path[1:].split(".")[0]) for path, _ in self.fake.asked if ".zip" in path]
 
@@ -550,7 +558,7 @@ class DownloadingTest(ConnectedTest):
     answer = self.until(_1="saved", _2="saved", _3="saved")
     self.assertEqual("", answer["pause"])
     self.assertEqual([f"nhentai-{number} - (C9) [Circle (Some One)] Book {number}.zip" for number in (1, 2, 3)], names(DOWNLOADS))
-    self.assertEqual(self.zip(1), (DOWNLOADS / names(DOWNLOADS)[0]).read_bytes())
+    self.assertEqual(self.fake.answers["/1.zip"][1], (DOWNLOADS / names(DOWNLOADS)[0]).read_bytes())
     self.assertEqual({("/1.zip?token=a%20b", None), ("/2.zip?token=a%20b", None), ("/3.zip?token=a%20b", None)},      # without the key
                      {(path, key) for path, key in self.fake.asked if ".zip" in path})
     self.assertEqual(["zip", "zip", "zip", None], [item["have"] for item in self.search()["manga"]][:4])
@@ -575,10 +583,11 @@ class DownloadingTest(ConnectedTest):
 
   def test_not_too_fast(self):
     with mock.patch.object(downloads, "PER_MINUTE", 2):
-      self.add(1, 2, 3)
-      self.until(_1="saved", _2="saved", _3="running")
-      time.sleep(0.1)
-      self.assertEqual((True, 2), (self.ok("/api/download/list")["jobs"][2]["held"], len(self.zips_asked())))
+      self.add(1, 2)
+      self.until(_1="saved", _2="saved")
+      self.add(3)
+      self.until_held(3)
+      self.assertEqual(({1: "saved", 2: "saved", 3: "running"}, 2), (self.states(), len(self.zips_asked())))
       self.ok("/api/download/stop", {})                                     # it does not have to wait for the limit to stop
       self.until(_1="saved", _2="saved", _3="waiting")
 
@@ -607,7 +616,9 @@ class DownloadingTest(ConnectedTest):
     for at in ("link", "zip"):
       self.hold(1)
       self.offer(2, **({"link": 429} if at == "link" else {"status": 429}))
-      self.add(1, 2, 3)
+      self.add(1)
+      self.until_asked(1)                                                   # one that did not really start yet would pause too
+      self.add(2, 3)
       answer = self.until(_1="running", _2="waiting", _3="waiting")
       self.assertEqual(("busy", "busy"), (answer["pause"], self.state()["state"]), at)
       self.refused(409, "/api/download/resume", {}, "too many requests")
@@ -624,7 +635,9 @@ class DownloadingTest(ConnectedTest):
   def test_broken_connection(self):
     self.hold(2)
     self.fake.cut.add("/1.zip")
-    self.add(1, 2, 3)
+    self.add(2)
+    self.until_asked(2)                                                     # one that did not really start yet would pause too
+    self.add(1, 3)
     answer = self.until(_1="failed", _2="running", _3="waiting")
     self.assertEqual(("dropped", "The connection broke."), (answer["pause"], self.why(1)))
     self.open_gate(2)
