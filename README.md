@@ -228,7 +228,7 @@ Click a manga in the library. Everything about it is on this one page.
 
 At the top are the cover, the title, the folder name when it is different, and the facts. **Tags** opens the list of tags; click one to see every manga that has it. **Delete this manga** moves the whole folder to the recycle bin (it asks first).
 
-![Edit: where chapters start, and adding chapters](docs/images/edit-chapters.png)
+![Edit: where chapters start](docs/images/edit-chapters.png)
 
 **Fix where a chapter starts:** type another page number next to the chapter and press **Move** (or **Set** when it has no start yet).
 
@@ -256,7 +256,7 @@ A part before chapter 1 can be the **prologue**, chapter 0. Switch the bar at th
 | after merging: 1, 2, 3, 4 | 0, 1, 2, 3 | `Chapters 1-4` becomes `Chapters 1-3` |
 | the same once more | 1, 2, 3, 4 | `Chapters 1-4` again |
 
-The folder name does not count the prologue. There is only one, and it has no sub chapters. When you merge, a prologue stays one only in the first folder; anywhere else, also when you add or insert it, it becomes a full chapter.
+The folder name does not count the prologue. There is only one, and it has no sub chapters. When you merge, a prologue stays one only in the first folder; anywhere else it becomes a full chapter.
 
 #### Pages: look closely, edit chapters, delete
 
@@ -300,13 +300,30 @@ For both:
 
 The deleted pages go to the recycle bin, the rest is numbered from `0001` again, and chapters keep their start. Full chapters also keep their numbers; sub chapters are counted from .5 again.
 
-#### Adding and replacing whole chapters
+#### Re-arrange chapters
 
-**Add, insert or replace a chapter** (only for a merged manga, its name ends in `Chapters 1-N`):
+Merged in the wrong order? Every manga with at least two chapters (sub chapters and the prologue count too) has the list **Re-arrange chapters**:
 
-1. Choose what to do: *Add after the last chapter*, *Insert in the middle* or *Replace chapter*.
-2. Click the folders on the left that hold the new chapters, and put them in order on the right.
-3. Press **Continue**. The question shows the new chapters, the pages that shift and the new folder name.
+1. Drag the chapters into the order they should be read. While you move them they keep the names they have now; the ones you moved are colored. With the keyboard: `Tab` to a chapter, then the arrow keys. **Reset** goes back.
+2. Press **Continue**. The question shows which chapter gets which number. Only after you confirm do they get their new numbers.
+
+The chapter numbers stay where they are and the pages move between them. The folder keeps its name:
+
+| | Chapter 1 | Chapter 1.5 | Chapter 2 |
+|---|---|---|---|
+| before | pages of A | pages of B | pages of C |
+| 1.5 dragged above 1 | pages of B | pages of A | pages of C |
+
+Pages before the first chapter stay in front. When a chapter has no start page, or the chapters are marked in the wrong order, the page says so; fix that first in the list at the top.
+
+**Adding a chapter:** [merge](#author-page-merge-manga) the manga with the folder of the new chapter. It comes last; if it belongs in the middle, drag it there. A part that belongs in front of chapter 1: drag it to the top, then make it the [prologue](#prologue). Merging counts the marked chapters, not the number in the folder name, so give an old merged manga without markers its chapter starts first.
+
+#### Replace a chapter
+
+For a better or longer version of one chapter (only for a merged manga, its name ends in `Chapters 1-N`):
+
+1. Click the folder with the new version on the left and choose the chapter on the right.
+2. Press **Continue**. The question shows the pages that are taken out and the pages that shift. The old pages and the folder go to the recycle bin.
 
 Every change on this page is shown first, and undone if copying, renaming or saving fails. If the folder was changed somewhere else meanwhile (another tab, the terminal), the page asks you to reload instead, so a change can never hit the wrong page.
 
@@ -388,12 +405,11 @@ Type an author's name (Tab completes it) to open the **author menu**, or `admin`
 **Edit Merged Chapters** has its own menu:
 
 ```text
-  1  Add New Chapters  - put new chapters after the last page
-  2  Add Missing Chapter  - insert a chapter in the middle, the rest shifts
-  3  Update Chapter  - replace a chapter with a longer or shorter version
+  1  Update Chapter  - replace a chapter with a longer or shorter version
+  2  Re-arrange Chapters  - put the chapters in another order
 ```
 
-If you add or insert a folder that is itself a merged manga, it keeps all its chapters.
+For the new order, type all chapters as they should be read: `2 1 3`, or `5 1-4`. A range also has the sub chapters in it. To add a chapter, merge first and then re-arrange.
 
 ### Admin menu
 
@@ -518,7 +534,7 @@ A **merged manga** gets a file of its own with the numbers of all its chapters:
 - `ids` holds the gallery number of every chapter, `id` is the first one. `id` may also be a list, and `ids` alone is fine; all of these are read.
 - A chapter without a `meta.json` still counts: its number is read from its folder name (`nhentai-<id> ...`).
 - **Tags are not merged.** They are copied from the first chapter that has any. Title and likes are left out, so a merged manga shows its folder name.
-- Adding, inserting and replacing chapters adds the new numbers, and creates the file if there was none. A number is never removed, so the downloader will not offer a replaced version again.
+- Replacing a chapter adds the new numbers, and creates the file if there was none. A number is never removed, so the downloader will not offer a replaced version again.
 - If the file cannot be saved, nothing goes to the recycle bin, so no number is lost.
 </details>
 
@@ -546,7 +562,7 @@ core/            DOES the work
   gallery_meta.py  meta.json of merged manga
   owned.py       which galleries are already in the library or wait as a zip
   zips/          find the author of a zip, move it, check and unzip it
-  chapters/      chapter markers, sub chapters and folder names; add, insert and replace chapters
+  chapters/      chapter markers, sub chapters and folder names; re-arrange and replace chapters
   manga/         merge manga, delete pages
   webp/          convert images, remember finished folders
   site/          the only code that connects to the internet, and only after Connect was pressed
@@ -577,7 +593,8 @@ docs/images/     the pictures in this file
 | how pages are named | `core/pages.py` |
 | where the chapter markers are saved | `core/chapters/marks.py` |
 | the name of a merged folder | `merged_name` in `core/chapters/merged_folder.py` |
-| adding, inserting or replacing chapters | `core/chapters/edit_merged.py` |
+| putting chapters in another order | `core/chapters/rearrange.py` |
+| replacing a chapter | `core/chapters/replace_chapter.py` |
 | when a chapter name counts as wrong | `core/chapters/check_names.py` |
 | where *Start chapter here* puts a chapter | `core/chapters/new_chapter.py` |
 | making a sub chapter or a full chapter | `core/chapters/kind.py`, and `renumber.py` for the new numbers |
@@ -780,7 +797,7 @@ Some things that help with bigger functions:
 
 - **Renaming many files?** Do it inside `undo_on_failure()` from `core/renames.py`. If one rename fails, all the others are undone.
 - **Deleting?** Use `recycle` from `core/files.py`, so it can be restored from the recycle bin.
-- **It changes many files?** Make two functions, as in `core/chapters/edit_merged.py`: a `plan_...` that only looks and says what would happen, and an `apply_...` that does it. Then both sides can show the plan before they ask.
+- **It changes many files?** Make two functions, as in `core/chapters/rearrange.py`: a `plan_...` that only looks and says what would happen, and an `apply_...` that does it. Then both sides can show the plan before they ask.
 - **A question or message in the browser?** `await MM.ask({ ... })` and `await MM.tell({ ... })`. What you can put in is at the top of `web/shared/static/js/dialog.js`; you need no HTML or CSS for it.
 - **It takes long?** See `core/webp/convert.py` and `web/admin/convert.py`: `core` reports every step, the terminal prints it, and the browser shows it as a job with a progress bar and a Stop button.
 - **It is for the whole library?** Then it belongs in `terminal/admin_menu/` and on the Admin page.

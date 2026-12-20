@@ -128,20 +128,9 @@ class OtherFunctionsTest(PrologueWebTest):
     self.ok("/api/merge/run?a=Alpha", {"names": ["New", self.NAME]})
     self.assertEqual("1 2 3 4", markers("New Chapters 1-4"))
 
-  def test_add(self):
-    make_manga("Alpha", "Extra", 3, {1: "0", 2: "1"}, saved=True)
-    self.edit("chapters/run", self.NAME, action="add", names=["Extra"])
-    self.assertEqual("0 1 2 3 4", markers("Book Chapters 1-4"))
-
-  def test_insert(self):
-    self.refuse("Enter a chapter from 1 to 3.", "chapters/plan", self.NAME, action="insert", names=["New"], chapter="0")
-    self.edit("chapters/run", self.NAME, action="insert", names=["New"], chapter="1")
-    self.assertEqual({1: 0, 3: 1, 4: 2, 6: 3}, chapters(ALPHA / "Book Chapters 1-3"))
-    self.assertEqual("New/1", content(ALPHA / "Book Chapters 1-3")["0003.png"])
-
   def test_replace(self):
-    self.refuse("Enter a chapter from 0 to 2.", "chapters/plan", self.NAME, action="replace", names=["New"], chapter="3")
-    self.edit("chapters/run", self.NAME, action="replace", names=["New"], chapter="0")
+    self.refuse("Enter a chapter from 0 to 2.", "replace/plan", self.NAME, folder="New", chapter="3")
+    self.edit("replace/run", self.NAME, folder="New", chapter="0")
     self.assertEqual({1: 0, 2: 1, 4: 2}, chapters(self.book))
     self.assertEqual("New/1", content(self.book)["0001.png"])
 
@@ -185,6 +174,6 @@ class PrologueTerminalTest(TerminalTest):
     self.assertEqual({2: 0, 3: 1, 5: 2}, chapters(ALPHA / "Book Chapters 1-2"))
 
   def test_replace(self):
-    self.author("Alpha", "3", "3", "1" + ENTER, "0" + ENTER, "1" + ENTER, "y", ENTER, ESC)
+    self.author("Alpha", "3", "1", "1" + ENTER, "0" + ENTER, "1" + ENTER, "y", ENTER, ESC)
     self.assertShown("chapter 0: pages 0001-0002")
     self.assertEqual({1: 0, 2: 1, 4: 2}, chapters(ALPHA / "Book Chapters 1-2"))

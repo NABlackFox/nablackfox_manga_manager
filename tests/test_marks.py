@@ -79,7 +79,7 @@ class MarksTest(WebTest):
     (book / "meta.json").write_text('{"id": 5, ', encoding="utf-8")
     self.assertEqual([1, None, 2, None, 3, None], self.shown())
     for path, data in (("marker/run", {"chapter": 2, "start": 4}), ("kind/run", {"chapter": 2, "sub": True}), ("delete/run", {"numbers": [2]}),
-                       ("chapters/run", {"action": "add", "names": ["New"]})):
+                       ("replace/run", {"folder": "New", "chapter": 2})):
       self.refuse(500, "meta.json is broken", path, **data)
 
   def test_saving_fails(self):
@@ -89,18 +89,17 @@ class MarksTest(WebTest):
       make_manga("Alpha", name, 6, (1, 3, 5), meta=META, saved=saved)
       with saving_fails():
         for path, data in (("marker/run", {"chapter": 2, "start": 4}), ("kind/run", {"chapter": 2, "sub": True}), ("delete/run", {"numbers": [2]}),
-                           ("chapters/run", {"action": "insert", "names": ["New"], "chapter": 2}),
-                           ("chapters/run", {"action": "replace", "names": ["New"], "chapter": 1})):
+                           ("replace/run", {"folder": "New", "chapter": 1})):
           self.refuse(500, "the disk is full", path, name, **data)
 
   def test_saving_the_ids_fails(self):
     """As many pages as before: no chapter moves, so only the gallery ids are new."""
     make_manga("Alpha", "Same", 2, meta={"id": 9})
     make_manga("Alpha", BOOK, 6, (1, 3, 5), meta=META, saved=True)
-    data = {"action": "replace", "names": ["Same"], "chapter": 2}
+    data = {"folder": "Same", "chapter": 2}
     with saving_fails():
-      self.refuse(500, "the disk is full", "chapters/run", **data)
-    self.send("chapters/run", **data)
+      self.refuse(500, "the disk is full", "replace/run", **data)
+    self.send("replace/run", **data)
     self.assertEqual(([5, 9], {1: 1, 3: 2, 5: 3}), (meta_of(ALPHA / BOOK)["ids"], chapters(ALPHA / BOOK)))
     self.assertEqual(["Same/1", "Same/2"], [content(ALPHA / BOOK)[page] for page in ("0003.png", "0004.png")])
 
@@ -108,7 +107,7 @@ class MarksTest(WebTest):
     book, copy = make_manga("Alpha", BOOK, 6, (1, 3, 5), meta=META, saved=True), shutil.copy2
     make_manga("Alpha", "New", 3)
     at = manga("Alpha", BOOK)
-    data = {"version": self.ok("/api/edit" + at)["version"], "action": "insert", "names": ["New"], "chapter": 2}
+    data = {"version": self.ok("/api/edit" + at)["version"], "folder": "New", "chapter": 2}
     before = snapshot()
 
     def copy_and_disturb(source, target):
@@ -116,15 +115,22 @@ class MarksTest(WebTest):
       return copy(source, target)
 
     with mock.patch("shutil.copy2", copy_and_disturb):
-      self.refused(500, "/api/edit/chapters/run" + at, data, "Expected 9 images but found 10. Everything was rolled back.")
+      self.refused(500, "/api/edit/replace/run" + at, data, "Expected 7 images but found 8. Everything was rolled back.")
     (book / "extra.png").unlink()
     self.assertEqual(before, snapshot())
 
   def test_old_file_comes_back(self):
     make_manga("Alpha", BOOK, 6, (1, 3, 5), meta=META, saved=True)
     make_manga("Alpha", "New", 2)
-    with mock.patch.object(Path, "rmdir", side_effect=OSError("the folder is in use")):          # the last step, after saving
-      self.refuse(500, "the folder is in use", "chapters/run", action="insert", names=["New"], chapter=2)
+    real = Path.rmdir
+
+    def rmdir(folder):
+      if folder.name == ".splice_staging":                       # the last step, after saving
+        raise OSError("the folder is in use")
+      real(folder)
+
+    with mock.patch.object(Path, "rmdir", rmdir):
+      self.refuse(500, "the folder is in use", "replace/run", folder="New", chapter=2)
 
   def test_old_tab_is_refused(self):
     make_manga("Alpha", BOOK, 6, (1, 3, 5), saved=True)

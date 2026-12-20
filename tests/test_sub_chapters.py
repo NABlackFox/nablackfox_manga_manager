@@ -166,21 +166,10 @@ class OtherFunctionsTest(SubWebTest):
     self.ok("/api/merge/run?a=Alpha", {"names": ["New", self.NAME]})
     self.assertEqual("1 2 3 3.5 3.6 4", markers("New Chapters 1-4"))
 
-  def test_add_and_insert(self):
-    make_manga("Alpha", "Extra Chapters 1-1", 2, {1: "1", 2: "1-5"})
-    self.assertEqual(["Chapter 4: Extra Chapters 1-1 (2 pages with 1 sub chapter, as pages 9-10)", "8 pages become 10 pages in total",
-                      "4 chapters and 3 sub chapters in total"], self.edit("chapters/plan", self.NAME, action="add", names=["Extra Chapters 1-1"])["lines"])
-    self.edit("chapters/run", self.NAME, action="insert", names=["Extra Chapters 1-1"], chapter="2")
-    self.assertEqual("1 2 2.5 3 3.5 3.6 4", markers("Book Chapters 1-4"))
-    self.edit("chapters/run", "Book Chapters 1-4", action="insert", names=["New"], chapter="4")
-    self.assertEqual("1 2 2.5 3 3.5 3.6 4 5", markers("Book Chapters 1-5"))      # in front of 4, behind 3.6
-    self.assertEqual("New/1", content(ALPHA / "Book Chapters 1-5")["0009.png"])
-
   def test_replace(self):
-    self.assertEqual("Chapter 2: pages 3-4 (2 pages) are taken out", self.edit("chapters/plan", self.NAME, action="replace", names=["New"], chapter="2")["lines"][0])
-    self.refuse("Enter a chapter from 1 to 3.", "chapters/plan", self.NAME, action="replace", names=["New"], chapter="2.7")
-    self.refuse("Enter a chapter from 1 to 4.", "chapters/plan", self.NAME, action="insert", names=["New"], chapter="2.5")
-    self.edit("chapters/run", self.NAME, action="replace", names=["New"], chapter="2.6")
+    self.assertEqual("Chapter 2: pages 3-4 (2 pages) are taken out", self.edit("replace/plan", self.NAME, folder="New", chapter="2")["lines"][0])
+    self.refuse("Enter a chapter from 1 to 3.", "replace/plan", self.NAME, folder="New", chapter="2.7")
+    self.edit("replace/run", self.NAME, folder="New", chapter="2.6")
     self.assertEqual("1 2 2.5 2.6 3", markers(self.NAME))
     self.assertEqual("New/1", content(self.book)["0006.png"])
 
@@ -227,6 +216,6 @@ class SubTerminalTest(TerminalTest):
   def test_counts(self):
     self.author("Alpha", "2", "2 1" + ENTER, ENTER, ESC, ESC)
     self.assertShown("3 chapters, 1 sub chapter", "4 chapter(s) and 1 sub chapter in total")
-    self.author("Alpha", "3", "3", "1" + ENTER, "2" + ENTER, "1" + ENTER, "y", ENTER, ESC)
-    self.assertShown("chapter 2: pages 0003-0004", "3 chapters, 1 sub chapter in total.")
+    self.author("Alpha", "3", "1", "1" + ENTER, "2" + ENTER, "1" + ENTER, "y", ENTER, ESC)
+    self.assertShown("chapter 2: pages 0003-0004")
     self.assertEqual("1 2 2.5 3", markers("Book Chapters 1-3"))

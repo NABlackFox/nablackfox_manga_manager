@@ -6,7 +6,8 @@ from core.chapters.merged_folder import chapters_in_name, editable_chapters
 from core.chapters.renumber import apply_plan
 from core.manga import delete_pages
 from core.pages import MangaPages, parse_page
-from web.admin.add_chapters import others
+from web.admin import rearrange
+from web.admin.replace_chapter import others
 from web.library import meta as gallery_meta
 from web.shared.requests import ActionError, require_manga, unchanged_manga, version_of
 
@@ -29,7 +30,8 @@ def view(request):
       "chapters": [{"chapter": n, "starts": [number for number, _file in manga.markers.get(n, [])]}
                    for n in editable_chapters(manga)] if manga.numbered else [],
       "pages": listed,
-      "others": others(folder) if merged else [],       # the folders that can be put into this manga
+      "rearrange": rearrange.rows(manga),
+      "others": others(folder) if merged else [],       # the folders that can hold a new version of a chapter
   }
 
 

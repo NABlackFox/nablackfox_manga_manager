@@ -96,7 +96,7 @@ def for_merge(folders):
 
 
 def for_added(merged_folder, new_folders):
-  """The meta dict for a merged folder after `new_folders` were put into it, or None when nothing is known."""
+  """The meta dict for a merged folder after pages of `new_folders` were put into it, or None when nothing is known."""
   base = read(merged_folder)
   ids = ids_of(merged_folder, base)
   added = for_merge(new_folders)

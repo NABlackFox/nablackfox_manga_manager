@@ -84,7 +84,7 @@ class ManagerTest(TerminalTest):
     make_zip(LIBRARY / "Alpha", "b.zip")
     (LIBRARY / "Alpha" / "note.txt").write_text("x")
     self.author("Alpha", CTRL_R, "3", ESC)
-    self.assertShown("1 folders, 1 zips", "b.zip", "note.txt", "Refreshed.", "Unzip manga", "Delete pages", "Add Missing Chapter")
+    self.assertShown("1 folders, 1 zips", "b.zip", "note.txt", "Refreshed.", "Unzip manga", "Delete pages", "Update Chapter", "Re-arrange Chapters")
 
   def test_admin_menu(self):
     make_manga("Alpha", "Book", 1)

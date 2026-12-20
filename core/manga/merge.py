@@ -61,7 +61,7 @@ def _plan(author_folder, names):
   author_folder = author_folder.resolve()
   folders = _choose_folders(author_folder, names)
   try:
-    incoming = read_incoming(folders, keep_prologue=True)
+    incoming = read_incoming(folders)
   except NoPages as exc:
     raise MergeError("No image files found in the selected manga folders.") from exc
   output_folder = author_folder / merged_name(folders[0].name, incoming.chapters)
@@ -69,7 +69,7 @@ def _plan(author_folder, names):
     raise MergeError(f'The output folder name matches one of the selected folders: "{output_folder.name}".')
   if output_folder.exists() and (not output_folder.is_dir() or any(output_folder.iterdir())):
     raise MergeError(f'The folder "{output_folder.name}" already exists. Nothing was changed. '
-                     "Rename or delete it first, or add the chapters to it with Edit.")
+                     "Rename or delete it first.")
   return _Plan(folders, incoming, output_folder)
 
 

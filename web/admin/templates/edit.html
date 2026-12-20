@@ -51,29 +51,33 @@
     <ul class="rows chapter-rows" id="chapter-list"></ul>
   </section>
 
-  <section class="tool" id="add">
-    <div class="tool-head"><h2>Add or replace chapters</h2></div>
-    <p class="dim" id="add-hint"></p>
-    <div id="add-form" hidden>
-      <div class="add-choice">
-        <select class="field" id="add-action" aria-label="What to do">
-          <option value="add">Add after the last chapter</option>
-          <option value="insert">Insert in the middle, as chapter</option>
-          <option value="replace">Replace chapter</option>
-        </select>
-        <select class="field" id="add-chapter" aria-label="Chapter" hidden></select>
+  <section class="tool" id="arrange" hidden>
+    <div class="tool-head"><h2>Re-arrange chapters</h2></div>
+    <p class="dim" id="arrange-hint"></p>
+    <div id="arrange-form" hidden>
+      <ol class="pick-list arrange-list" id="arrange-list"></ol>
+      <div class="tool-actions">
+        <button class="btn" id="arrange-run" type="button" disabled>Continue</button>
+        <button class="btn ghost" id="arrange-reset" type="button" disabled>Reset</button>
       </div>
-      <div class="add-lists">
+    </div>
+  </section>
+
+  <section class="tool" id="replace">
+    <div class="tool-head"><h2>Replace a chapter</h2></div>
+    <p class="dim" id="replace-hint"></p>
+    <div id="replace-form" hidden>
+      <div class="replace-lists">
         <div>
-          <input type="search" class="field" id="add-find" placeholder="Find a folder of this author" aria-label="Find a folder" autocomplete="off">
-          <ul class="pick-list" id="add-others"></ul>
+          <input type="search" class="field" id="replace-find" placeholder="Find a folder of this author" aria-label="Find a folder" autocomplete="off">
+          <ul class="pick-list" id="replace-others"></ul>
         </div>
         <div>
-          <p class="dim" id="add-order-title"></p>
-          <ol class="pick-list" id="add-order"></ol>
+          <label class="dim">Chapter to replace <select class="field" id="replace-chapter"></select></label>
+          <ul class="pick-list" id="replace-chosen"></ul>
         </div>
       </div>
-      <div class="tool-actions"><button class="btn" id="add-run" type="button" disabled>Continue</button></div>
+      <div class="tool-actions"><button class="btn" id="replace-run" type="button" disabled>Continue</button></div>
     </div>
   </section>
 

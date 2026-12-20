@@ -269,7 +269,7 @@ class EditTest(WebTest):
     self.refused(404, "/api/edit" + manga("Alpha", "Gone"), says="That manga no longer exists.")
 
   def test_changed_meanwhile(self):
-    for path in ("marker/plan", "marker/run", "kind/plan", "kind/run", "chapters/plan", "chapters/run", "delete/plan", "delete/run"):
+    for path in ("marker/plan", "marker/run", "kind/plan", "kind/run", "rearrange/plan", "rearrange/run", "replace/plan", "replace/run", "delete/plan", "delete/run"):
       self.refused(409, "/api/edit/" + path + self.at, {"version": "old"}, "Reload the page and try again.")
 
   def test_marker(self):
@@ -284,49 +284,28 @@ class EditTest(WebTest):
     with saving_fails():
       self.refuse(500, "Could not save the chapters (the disk is full). Everything was rolled back.", "marker/run", chapter=2, start=3)
 
-  def test_add(self):
-    data = {"action": "add", "names": ["New", "Other Chapters 1-2"]}
-    self.assertEqual({"lines": ["Chapter 4: New (3 pages, as pages 7-9)", "Chapters 5-6: Other Chapters 1-2 (2 pages, as pages 10-11)",
-                                "6 pages become 11 pages in total"], "name": "Book Chapters 1-6", "keeps_name": False,
-                      "recycled": ["New", "Other Chapters 1-2"]}, self.send("chapters/plan", **data))
-    self.assertEqual({"name": "Book Chapters 1-6", "warning": ""}, self.send("chapters/run", **data))
-    self.assertEqual([1, 9], meta_of(ALPHA / "Book Chapters 1-6")["ids"])
-
-  def test_insert(self):
-    data = {"action": "insert", "names": ["New"], "chapter": 2}
-    self.assertEqual(["Chapter 2: New (3 pages, as pages 3-5)", "Chapters 2-3 become chapters 3-4", "Pages 3-6 become pages 6-9",
-                      "6 pages become 9 pages in total"], self.send("chapters/plan", **data)["lines"])
-    with rename_fails_at("0009.png"):
-      self.refuse(500, "the file is in use Everything was rolled back. Nothing was changed.", "chapters/run", **data)
-    trash_refuses.add("New")
-    with rename_fails_at("Book Chapters 1-4"):
-      self.assertEqual({"name": BOOK, "warning": "New could not be moved to the recycle bin (the recycle bin is full). "
-                        "The manga folder could not be renamed (the file is in use)."}, self.send("chapters/run", **data))
-    self.assertEqual("New/1", content(self.book)["0003.png"])
-    self.assertEqual({1: 1, 3: 2, 6: 3, 8: 4}, chapters(self.book))
-
   def test_replace(self):
-    data = {"action": "replace", "names": ["New"], "chapter": 2}
+    data = {"folder": "New", "chapter": 2}
     (self.book / "cover.png").write_bytes(picture("cover"))
     self.assertEqual({"lines": ["Chapter 2: pages 3-4 (2 pages) are taken out", "Chapter 2: New (3 pages, as pages 3-5)", "Pages 5-6 become pages 6-7",
                                 "1 image(s) with names that are not numbers stay as they are", "6 pages become 7 pages in total"],
-                      "name": None, "keeps_name": True, "recycled": ["New"]}, self.send("chapters/plan", **data))
-    self.assertEqual({"name": BOOK, "warning": ""}, self.send("chapters/run", **data))
+                      "recycled": "New"}, self.send("replace/plan", **data))
+    with rename_fails_at("0007.png"):
+      self.refuse(500, "the file is in use Everything was rolled back. Nothing was changed.", "replace/run", **data)
+    trash_refuses.add("New")
+    self.assertEqual({"name": BOOK, "warning": "New could not be moved to the recycle bin (the recycle bin is full)."}, self.send("replace/run", **data))
+    self.assertEqual("New/1", content(self.book)["0003.png"])
+    self.assertEqual(([1, 9], {1: 1, 3: 2, 6: 3}), (meta_of(self.book)["ids"], chapters(self.book)))
 
-  def test_chapters_refused(self):
+  def test_replace_refused(self):
     (ALPHA / "Empty").mkdir()
-    for status, says, data in ((400, "Select at least one folder", {"action": "add"}), (400, "only be selected once", {"action": "add", "names": ["New", "New"]}),
-                               (409, "This folder no longer exists: Gone", {"action": "add", "names": ["Gone"]}), (400, "No image files", {"action": "add", "names": ["Empty"]}),
-                               (400, "Choose what to do.", {"names": ["New"]}), (409, "Enter a chapter from 1 to 4.", {"action": "insert", "names": ["New"], "chapter": 5}),
-                               (409, "Enter a chapter from 1 to 3.", {"action": "replace", "names": ["New"], "chapter": "x"}),
-                               (400, "Choose exactly one folder", {"action": "replace", "names": ["New", "Other Chapters 1-2"], "chapter": 1})):
-      self.refuse(status, says, "chapters/run", **data)
-    (ALPHA / "Bare Chapters 1-2").mkdir()
-    self.at = manga("Alpha", "Bare Chapters 1-2")
-    self.refuse(400, "There are no numbered pages in this manga.", "chapters/run", action="insert", names=["New"], chapter=1)
-    self.assertEqual("Bare Chapters 1-3", self.send("chapters/plan", "Bare Chapters 1-2", action="add", names=["New"])["name"])
+    for status, says, data in ((400, "Choose the folder", {}), (400, "Choose the folder", {"folder": ["New"]}),
+                               (409, "This folder no longer exists: Gone", {"folder": "Gone", "chapter": 1}),
+                               (409, "This folder no longer exists: " + BOOK, {"folder": BOOK, "chapter": 1}),
+                               (400, "No image files", {"folder": "Empty", "chapter": 1}), (409, "Enter a chapter from 1 to 3.", {"folder": "New", "chapter": "x"})):
+      self.refuse(status, says, "replace/run", **data)
     self.at = manga("Alpha", "New")
-    self.refuse(400, "Only a merged manga", "chapters/run", action="add", names=["Empty"])
+    self.refuse(400, "Only a chapter of a merged manga", "replace/run", folder="Empty", chapter=1)
 
   def test_delete_pages(self):
     self.assertEqual({"remaining": 3, "gone": [2]}, self.send("delete/plan", numbers=[3, 4, 5]))
