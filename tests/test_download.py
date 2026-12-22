@@ -1,4 +1,4 @@
-"""The Download page: connecting, searching, covers, downloading, and what must never happen with the API key. The site is a fake one on this computer."""
+"""The Download page: connecting, searching, covers, previews, downloading, and what must never happen with the API key. The site is a fake one on this computer."""
 import contextlib
 import http.client
 import io
@@ -244,7 +244,7 @@ class KeyTest(DownloadTest):
     for headers in ({"Origin": "http://evil.example"}, {"Host": "evil.example"}):
       self.assertEqual(403, self.ask("/api/download/connect", b"", headers)[0])
     self.assertEqual(415, self.ask("/api/download/connect", b"", {"Content-Type": "text/plain"})[0])
-    for path in ("/api/download/connect", "/api/download/search", "/api/download/add", "/api/download/resume"):           # a link or a picture cannot do it
+    for path in ("/api/download/connect", "/api/download/search", "/api/download/preview", "/api/download/add", "/api/download/resume"):           # a link or a picture cannot do it
       self.assertEqual(404, self.ask(path)[0])
     self.assertEqual(403, self.ask("/api/download/cover?id=1", headers={"Sec-Fetch-Site": "cross-site"})[0])
     self.assertEqual(0, opened.call_count)
@@ -476,6 +476,97 @@ class SearchTest(ConnectedTest):
     self.ok("/api/download/disconnect", {})
     self.cover(1, 404)
     self.assertEqual([], self.asked_covers())
+
+
+class PreviewTest(ConnectedTest):
+  """Manga 1 has three pages. The search has found 1 and 2."""
+
+  def setUp(self):
+    super().setUp()
+    self.offer(1, *(f"galleries/1/{number}t.jpg" for number in (1, 2, 3)))
+    for number in (1, 2, 3):
+      self.fake.answers[f"/galleries/1/{number}t.jpg"] = (200, picture(f"small {number}"))
+    self.search()
+
+  def offer(self, gallery_id, *thumbnails):
+    self.fake.answers[f"/api/v2/galleries/{gallery_id}"] = (200, {"id": gallery_id, "pages": [
+        {"number": number, "path": f"galleries/{gallery_id}/{number}.jpg", "thumbnail": path} for number, path in enumerate(thumbnails, start=1)]})
+
+  def preview(self, gallery_id=1):
+    return self.ok("/api/download/preview", {"id": gallery_id})["pages"]
+
+  def thumb(self, page, gallery_id=1, status=200):
+    got, body = self.ask(f"/api/download/thumb?id={gallery_id}&page={page}")
+    self.assertEqual(status, got, page)
+    return body
+
+  def asked_pictures(self):
+    return [(path, key) for path, key in self.fake.asked if path.startswith("/galleries/")]
+
+  def test_preview(self):
+    before = snapshot()
+    self.assertEqual([True] * 3, self.preview())
+    self.assertEqual([], self.asked_pictures())                             # only what is looked at is fetched
+    self.assertEqual([picture("small 3"), picture("small 1"), picture("small 3")], [self.thumb(3), self.thumb(1), self.thumb(3)])
+    self.assertEqual([("/galleries/1/3t.jpg", None), ("/galleries/1/1t.jpg", None)], self.asked_pictures())           # without the key, and once
+    self.assertEqual([True] * 3, self.preview())
+    self.assertEqual(1, len(self.asked("/api/v2/galleries/1")))
+    self.assertEqual(before, snapshot())
+
+  def test_cover_and_pages_are_not_mixed_up(self):
+    self.fake.answers["/galleries/1/thumb.webp"] = (200, picture("cover"))
+    self.preview()
+    self.assertEqual(picture("small 1"), self.thumb(1))
+    self.assertEqual((200, picture("cover")), self.ask("/api/download/cover?id=1"))
+
+  def test_only_found_manga(self):
+    self.offer(99, "galleries/99/1t.jpg")
+    self.refused(409, "/api/download/preview", {"id": 99}, "Search for this manga again")
+    for wrong in ("1", None, True, 1.5):
+      self.refused(400, "/api/download/preview", {"id": wrong}, "Bad request.")
+    self.thumb(1, status=404)                                               # the preview was not opened yet
+    self.preview()
+    for page in (0, -1, 4, "x", ""):
+      self.thumb(page, status=404)
+    self.assertEqual(([], []), (self.asked("/api/v2/galleries/99"), self.asked_pictures()))
+    self.assertEqual(403, self.ask("/api/download/thumb?id=1&page=1", headers={"Sec-Fetch-Site": "cross-site"})[0])
+
+  def test_strange_answers(self):
+    self.offer(1, "https://evil.example/a.png", "../a.png", 5, "a.png?x=1", "galleries/1/1t.jpg")
+    self.fake.answers["/api/v2/galleries/1"][1]["pages"].append("x")
+    self.assertEqual([False, False, False, False, True, False], [there and page == 5 for page, there in enumerate(self.preview(), start=1)])
+    for page in (2, 3, 4, 6):
+      self.thumb(page, status=404)
+    self.assertEqual([], self.asked_pictures())
+    for body in ([], {}, {"pages": []}, {"pages": 5}, b"<html>"):
+      self.fake.answers["/api/v2/galleries/2"] = (200, body)
+      self.refused(502, "/api/download/preview", {"id": 2}, "The site has a problem with this manga")
+    self.assertEqual({"nhentai.net"}, set(self.hosts))
+    self.assertEqual("connected", self.state()["state"])
+
+  def test_site_does_not_have_it(self):
+    self.fake.answers["/api/v2/galleries/2"] = (404, {})
+    self.refused(502, "/api/download/preview", {"id": 2}, "does not have it any more")
+    self.assertEqual("connected", self.state()["state"])
+
+  def test_not_too_fast(self):
+    """Searches and previews are counted together. One that is remembered does not count."""
+    self.preview()
+    for number in range(search.PER_MINUTE - 2):                             # the first search and the preview are two
+      self.search(f"name {number}")
+    self.refused(429, "/api/download/preview", {"id": 2}, "Wait ")
+    self.refused(429, "/api/download/search", {"text": "one more", "kind": "artist"}, "Wait ")
+    self.preview()
+    self.assertEqual([], self.asked("/api/v2/galleries/2"))
+
+  def test_after_disconnect(self):
+    self.preview()
+    self.thumb(1)
+    self.ok("/api/download/disconnect", {})
+    self.assertEqual((picture("small 1"), [True] * 3), (self.thumb(1), self.preview()))          # what is in memory
+    self.thumb(2, status=404)
+    self.refused(502, "/api/download/preview", {"id": 2}, "Press Connect first")
+    self.assertEqual(1, len(self.asked_pictures()))
 
 
 class DownloadingTest(ConnectedTest):

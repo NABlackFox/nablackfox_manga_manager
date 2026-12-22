@@ -1,4 +1,4 @@
-/* download.js — the Download page (/download): connect to the site, search, download */
+/* download.js — the Download page (/download): connect to the site, search, preview, download */
 (() => {
   const { $, getJson, post, el, store, params } = MM;
   const OFFLINE = "Nothing is sent to the site until you press Connect.";
@@ -97,7 +97,66 @@
     return box;
   }
 
-  // A click opens the manga on the site, in a new tab
+  const siteUrl = (id) => "https://nhentai.net/g/" + id + "/";
+
+  // ---------- preview ----------
+  // The small pictures of all pages, in a window over the results. The page behind stays as it is. Only small ones on purpose:
+  // this is for choosing, not for reading. The Back button of the browser closes it too, instead of leaving the page.
+  let closePreview = null;            // only while it is open
+  window.addEventListener("popstate", () => { if (closePreview) closePreview(true); });
+
+  async function showPreview(manga) {
+    if (closePreview) return;
+    const body = el("div", { className: "preview-body" }, el("p", { className: "preview-note" }, "Loading…"));
+    body.tabIndex = 0;                // so the arrow keys can scroll it
+    const choose = el("button", { type: "button", className: "btn", onclick: () => { select(manga.id, !picked.has(manga.id)); showChosen(); } });
+    const showChosen = () => {
+      choose.textContent = picked.has(manga.id) ? "✓ Selected" : "Select for download";
+      choose.classList.toggle("ghost", picked.has(manga.id));
+    };
+    showChosen();
+    const dialog = el("dialog", { className: "preview", tabIndex: -1 },
+      el("div", { className: "preview-bar" }, el("h2", { title: manga.title }, manga.title),
+        el("a", { className: "linklike", href: siteUrl(manga.id), target: "_blank", rel: "noopener noreferrer" }, "Open on the site"),
+        choose, el("button", { type: "button", className: "btn ghost", onclick: () => dialog.close() }, "Close")),
+      body);
+    dialog.setAttribute("aria-label", "Preview of " + manga.title);
+
+    let wentBack = false, pressedOutside = false;
+    closePreview = (back) => { wentBack = back; dialog.close(); };
+    dialog.onpointerdown = (e) => { pressedOutside = e.target === dialog; };
+    dialog.onclick = (e) => { if (e.target === dialog && pressedOutside) dialog.close(); };
+    dialog.onkeydown = (e) => e.stopPropagation();       // the shortcuts of the page behind must not see any key
+    dialog.onclose = () => {
+      closePreview = null;
+      dialog.querySelectorAll("img").forEach((img) => img.removeAttribute("src"));       // do not load the rest
+      dialog.remove();
+      if (!wentBack) history.back();                     // takes away the step made below
+      refresh();                                         // the connection may have ended
+    };
+    document.body.append(dialog);
+    history.pushState(null, "");
+    dialog.showModal();
+    body.focus();
+
+    try {
+      const { pages } = await post("/api/download/preview", { id: manga.id });
+      if (!dialog.isConnected) return;
+      body.replaceChildren(el("div", { className: "preview-grid" }, ...pages.map((there, i) => {
+        const box = el("div", { className: "preview-page" });
+        if (there) {
+          const img = el("img", { loading: "lazy", alt: "Page " + (i + 1), src: "/api/download/thumb?id=" + manga.id + "&page=" + (i + 1) });
+          img.onerror = () => img.remove();
+          box.append(img);
+        }
+        return el("div", {}, box, el("div", { className: "preview-number" }, i + 1));
+      })));
+    } catch (error) {
+      body.replaceChildren(el("p", { className: "preview-note bad" }, error.message));
+    }
+  }
+
+  // A click opens the preview. It is still a link, so Ctrl-click and the middle button open the manga on the site
   function card(manga) {
     const cover = el("div", { className: "cover" }, el("div", { className: "initial" }, (manga.title.trim()[0] || "?").toUpperCase()));
     if (manga.cover) {
@@ -109,7 +168,10 @@
     if (FLAGS[manga.language]) cover.append(flag(manga.language));
     const facts = [manga.pages + " pages", "♥ " + manga.favorites.toLocaleString("en"), "#" + manga.id].join(" · ");
     const box = el("div", { className: "card" },
-      el("a", { className: "card-link", href: "https://nhentai.net/g/" + manga.id + "/", target: "_blank", rel: "noopener noreferrer" },
+      el("a", { className: "card-link", href: siteUrl(manga.id), target: "_blank", rel: "noopener noreferrer", onclick: (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault(); showPreview(manga);
+      } },
         cover, el("div", { className: "name", title: manga.title }, manga.title), el("div", { className: "sub" }, facts)));
     const tick = el("button", { type: "button", className: "tick", title: "Select for download", onclick: () => select(manga.id, !picked.has(manga.id)) }, "✓");
     tick.setAttribute("aria-label", "Select " + manga.title);

@@ -1,6 +1,7 @@
-"""The covers of found manga. They come from the picture servers of the site, which never get the API key.
+"""The covers of found manga, and the small pictures of their pages (previews.py). They come from the picture
+servers of the site, which never get the API key.
 
-Only kept in memory, never on the disk. Only covers of manga that a search found can be asked for, so nobody can make the
+Only kept in memory, never on the disk. Only pictures of manga that a search found can be asked for, so nobody can make the
 program fetch something else.
 """
 import http.client
@@ -19,7 +20,7 @@ TRIES = 8                           # to open a connection, the site drops many
 PAUSE_SECONDS = 0.5
 READ_SECONDS = 10
 MAX_COVER = 5 * 1024 * 1024
-MAX_MEMORY = 100 * 1024 * 1024      # for all covers together, the oldest ones go first
+MAX_MEMORY = 100 * 1024 * 1024      # for all pictures together, the oldest ones go first
 MAX_KNOWN = 5000
 PATH = re.compile(r"[\w-][\w./-]*", re.ASCII)
 KINDS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "GIF": "image/gif", "BMP": "image/bmp"}
@@ -36,13 +37,19 @@ def _kind(data):
     return None
 
 
+def clean_path(path):
+  """The path of a picture as the site gave it, or "" when it is strange."""
+  path = path.lstrip("/") if isinstance(path, str) else ""
+  return path if PATH.fullmatch(path) and ".." not in path else ""
+
+
 class Covers:
   def __init__(self, site):
     self._site = site
     self._lock = threading.Lock()
     self._servers = []
     self._paths = OrderedDict()     # gallery id -> path on the picture servers
-    self._covers = OrderedDict()    # gallery id -> (bytes, content type)
+    self._pictures = OrderedDict()  # gallery id, or (gallery id, page) -> (bytes, content type)
     self._memory = 0
     self._places = queue.LifoQueue()       # the last one used comes first: its connection is most likely still open
     for number in range(AT_ONCE):
@@ -65,8 +72,8 @@ class Covers:
 
   def remember(self, gallery_id, path):
     """Where the cover of a found manga is. Returns if it can be shown."""
-    path = path.lstrip("/") if isinstance(path, str) else ""
-    if not PATH.fullmatch(path) or ".." in path:
+    path = clean_path(path)
+    if not path:
       return False
     with self._lock:
       self._paths[gallery_id] = path
@@ -78,27 +85,32 @@ class Covers:
   def get(self, gallery_id):
     """(bytes, content type). Raises LookupError when there is no cover."""
     with self._lock:
-      if gallery_id in self._covers:
-        self._covers.move_to_end(gallery_id)
-        return self._covers[gallery_id]
       path = self._paths.get(gallery_id)
+    return self.picture(gallery_id, path)
+
+  def picture(self, key, path):
+    """Like get, for any small picture. key: what it is remembered as. path: from clean_path."""
+    with self._lock:
+      if key in self._pictures:
+        self._pictures.move_to_end(key)
+        return self._pictures[key]
     if not path or not self._servers:
       raise LookupError
     place, connection = self._places.get()
     try:
-      place, connection, cover = self._fetch(place, connection, path)
+      place, connection, picture = self._fetch(place, connection, path)
     finally:
       if connection and not self._site.connected:
         connection.close()
         connection = None
       self._places.put((place, connection))
-    if cover is None:
+    if picture is None:
       raise LookupError
-    self._keep(gallery_id, cover)
-    return cover
+    self._keep(key, picture)
+    return picture
 
   def close_idle(self):
-    """After Disconnect: close what is not in use. A connection in use is closed by get()."""
+    """After Disconnect: close what is not in use. A connection in use is closed by picture()."""
     idle = []
     try:
       while True:
@@ -111,7 +123,7 @@ class Covers:
       self._places.put((place, None))
 
   def _fetch(self, place, connection, path):
-    """(place, connection, cover or None). A connection that broke is tried again, at the next server."""
+    """(place, connection, picture or None). A connection that broke is tried again, at the next server."""
     number = 0
     while self._site.connected:
       if connection is None:
@@ -137,12 +149,12 @@ class Covers:
     threading.Event().wait(PAUSE_SECONDS)
     return not self._site.connected
 
-  def _keep(self, gallery_id, cover):
+  def _keep(self, key, picture):
     with self._lock:
-      if gallery_id in self._covers:
+      if key in self._pictures:
         return
-      self._covers[gallery_id] = cover
-      self._memory += len(cover[0])
+      self._pictures[key] = picture
+      self._memory += len(picture[0])
       while self._memory > MAX_MEMORY:
-        _, (data, _) = self._covers.popitem(last=False)
+        _, (data, _) = self._pictures.popitem(last=False)
         self._memory -= len(data)

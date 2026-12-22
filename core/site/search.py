@@ -6,7 +6,7 @@ from collections import OrderedDict, deque
 
 from core.site.connection import SiteError
 
-PER_MINUTE = 12                     # questions to the site, its limit is not documented
+PER_MINUTE = 12                     # searches and previews together, the site's limit is not documented
 REMEMBER_SECONDS = 600
 MAX_REMEMBERED = 60
 MAX_TEXT = 200
@@ -21,6 +21,24 @@ class TooFast(Exception):
   def __init__(self, seconds):
     super().__init__(seconds)
     self.seconds = seconds
+
+
+class Pace:
+  """Counts the questions to the site. Searches and previews share one."""
+
+  def __init__(self):
+    self._lock = threading.Lock()
+    self._asked = deque()           # when the last questions were asked
+
+  def count(self):
+    """One more question. Raises TooFast when there were too many in the last minute."""
+    with self._lock:
+      now = time.monotonic()
+      while self._asked and now - self._asked[0] >= 60:
+        self._asked.popleft()
+      if len(self._asked) >= PER_MINUTE:
+        raise TooFast(int(60 - (now - self._asked[0])) + 1)
+      self._asked.append(now)
 
 
 def _clean(text):
@@ -59,10 +77,9 @@ def _manga(item):
 
 
 class Search:
-  def __init__(self, site):
-    self._site = site
+  def __init__(self, site, pace):
+    self._site, self._pace = site, pace
     self._lock = threading.Lock()
-    self._asked = deque()           # when the last questions were asked
     self._remembered = OrderedDict()       # (query, page) -> (when, answer)
 
   def page(self, query, page):
@@ -73,7 +90,7 @@ class Search:
         return answer
       if not self._site.connected:
         raise SiteError(self._site.view()["state"])
-      self._count()
+      self._pace.count()
     raw = self._site.get("/search", query=query, sort="date", page=page)
     if not isinstance(raw, dict) or not isinstance(raw.get("result"), list):
       raise SiteError("problem")
@@ -85,11 +102,3 @@ class Search:
       while len(self._remembered) > MAX_REMEMBERED:
         self._remembered.popitem(last=False)
     return answer
-
-  def _count(self):
-    now = time.monotonic()
-    while self._asked and now - self._asked[0] >= 60:
-      self._asked.popleft()
-    if len(self._asked) >= PER_MINUTE:
-      raise TooFast(int(60 - (now - self._asked[0])) + 1)
-    self._asked.append(now)

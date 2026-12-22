@@ -1,10 +1,11 @@
-"""The Download page: connect to the site, search, show the covers, and download zips. The work is done in core/site."""
+"""The Download page: connect to the site, search, show covers and previews, and download zips. The work is done in core/site."""
 import config
 from core.owned import Owned
 from core.site.connection import Site, SiteError
 from core.site.covers import Covers
 from core.site.downloads import Downloads
-from core.site.search import KINDS, Search, TooFast, hidden_tags, query_for
+from core.site.previews import Previews
+from core.site.search import KINDS, Pace, Search, TooFast, hidden_tags, query_for
 from web.shared.requests import ActionError
 
 MAX_PAGE = 10000
@@ -21,6 +22,13 @@ WHY = {
     "problem": "The site has a problem with this search. Try again later.",
 }
 
+# where the sentence above is about a search
+WHY_NO_PREVIEW = {
+    **WHY,
+    "refused": "The site refused to show this manga.",
+    "problem": "The site has a problem with this manga. Try again later.",
+}
+
 
 class Downloader:
   """Everything the Download page needs while the program runs. Does not connect by itself."""
@@ -28,7 +36,9 @@ class Downloader:
   def __init__(self, key):
     self.site = Site(key)
     self.covers = Covers(self.site)
-    self.search = Search(self.site)
+    pace = Pace()
+    self.search = Search(self.site, pace)
+    self.previews = Previews(self.site, self.covers, pace)
     self.owned = Owned()
     self.downloads = Downloads(self.site, config.DOWNLOAD_FOLDER)
 
@@ -56,6 +66,10 @@ def disconnect(request):
   return state(request)
 
 
+def _too_fast(limit):
+  return ActionError(f"That was a lot of searches and previews in a short time. Wait {limit.seconds} seconds, so the site does not block you.", 429)
+
+
 def search(request):
   """One page of results. Hidden ones are left out, but counted."""
   data, downloader = request.data, request.downloader
@@ -72,7 +86,7 @@ def search(request):
     if found["manga"] and downloader.site.connected:
       downloader.covers.know_servers()
   except TooFast as limit:
-    raise ActionError(f"That was a lot of searches in a short time. Wait {limit.seconds} seconds, so the site does not block you.", 429) from None
+    raise _too_fast(limit) from None
   except SiteError as error:
     raise ActionError(WHY[error.state], 502) from None
 
@@ -83,6 +97,7 @@ def search(request):
            if not manga["tags"] & numbers and not (data.get("account") is True and manga["blacklisted"])]
   for manga in shown:
     downloader.downloads.remember(manga["id"], manga["title"])
+    downloader.previews.remember(manga["id"])
   return {
       "manga": [{
           "id": manga["id"], "title": manga["title"], "pages": manga["pages"], "favorites": manga["favorites"], "language": manga["language"],
@@ -96,6 +111,27 @@ def search(request):
 def cover(request):
   """(bytes, content type) of the cover of a found manga."""
   return request.downloader.covers.get(int(request.query.get("id", "")))
+
+
+def preview(request):
+  """{"pages": [is there a small picture of page 1, of page 2, ...]} of a found manga."""
+  gallery_id = request.data.get("id")
+  if type(gallery_id) is not int:
+    raise ActionError("Bad request.")
+  try:
+    return {"pages": request.downloader.previews.pages(gallery_id)}
+  except LookupError:
+    raise ActionError("Search for this manga again first.", 409) from None
+  except TooFast as limit:
+    raise _too_fast(limit) from None
+  except SiteError as error:
+    gone = error.more.get("status") == 404
+    raise ActionError("The site does not have it any more." if gone else WHY_NO_PREVIEW[error.state], 502) from None
+
+
+def thumb(request):
+  """(bytes, content type) of the small picture of one page. preview() has to be asked first."""
+  return request.downloader.previews.get(int(request.query.get("id", "")), int(request.query.get("page", "")))
 
 
 # ---------- downloading ----------

@@ -175,14 +175,23 @@ Search nhentai.net, tick what you want and download the zips. It replaces the se
 1. Make an API key in your account settings on the site, and add the line `NHENTAI_API_KEY=your key` to the `.env` file. Restart the program.
 2. Press **Download** at the top of the library, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
 3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. The newest manga come first, **Load more** shows the next ones. **Search the site** on an author page fills in the name for you.
-4. A click on a manga opens it on the site, in a new tab. **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. The flag shows the language: English, Japanese or Chinese.
+4. A click on a manga opens its [preview](#preview). **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. The flag shows the language: English, Japanese or Chinese.
 5. Tick the circle on a cover, or press **Select all new**, then **Download**. The zips go to `DOWNLOAD_FOLDER`.
 6. Afterwards, **Admin > Grab zip files** moves them to their authors, see [Admin](#admin-get-new-manga-into-the-library).
 7. Press **Disconnect** when you are done. Closing the program does that too.
 
 **Hide tags** takes names or tag numbers, with commas in between. The site leaves out the named ones itself, so only the ones hidden by number or by the blacklist of your account are counted as hidden.
 
-The same search is remembered for 10 minutes, and at most 12 searches a minute go to the site, so it has no reason to block you. Covers are only kept in memory (100 MB at most) and are gone when the program stops; no cover is saved on the disk.
+The same search is remembered for 10 minutes, and at most 12 searches and previews a minute go to the site, so it has no reason to block you. Covers and preview pictures are only kept in memory (100 MB at most) and are gone when the program stops; none is saved on the disk.
+
+#### Preview
+
+Shows the small pictures of all pages in a window over the results, to see what is in a manga before you download it. It is for choosing, not for reading: there are no big pictures.
+
+- **Select for download** does the same as the circle on the cover.
+- **Open on the site** opens the manga there, in a new tab. Ctrl-click or the middle mouse button on a cover does that too.
+- **Close**, `Esc`, a click outside or the Back button of the browser closes it. The results are still there, at the same place.
+- The pictures load while you scroll. Opening the same preview again asks the site for nothing new.
 
 **The list of downloads**
 
@@ -198,7 +207,7 @@ The same search is remembered for 10 minutes, and at most 12 searches a minute g
 
 The key is like a password: never put it in a chat, a screenshot or a shared folder.
 
-- The servers of the covers and the zips never get it. A download link to any other website is refused. Only servers of the site are ever asked, and only real pictures are passed on to your browser.
+- The servers of the covers, the previews and the zips never get it. A download link to any other website is refused. Only servers of the site are ever asked, and only real pictures are passed on to your browser.
 - It is only sent to `nhentai.net`, always encrypted, and only after the certificate of the site was checked. If the certificate is wrong, nothing is sent and the page says so.
 - It is never passed on when the site redirects to another address.
 - It is not in any page, message or log. The `.env` file is not part of git.
@@ -609,8 +618,9 @@ docs/images/     the pictures in this file
 | how all popups look and behave | `web/shared/static/js/dialog.js`, and `.dialog` in `web/shared/static/css/base.css` |
 | the search language | `web/shared/static/js/meta.js` |
 | size of the preview pictures | `web/library/thumbs.py` |
-| how many searches a minute, how long they are remembered | the numbers at the top of `core/site/search.py` |
-| how many covers at once, and how much memory for them | the numbers at the top of `core/site/covers.py` |
+| how many searches and previews a minute, how long searches are remembered | the numbers at the top of `core/site/search.py` |
+| how many covers and preview pictures at once, and how much memory for them | the numbers at the top of `core/site/covers.py` |
+| which pages a preview shows | `core/site/previews.py`; the window itself is `showPreview` in `web/download/static/js/download.js` |
 | how many downloads at once and in a minute | `AT_ONCE` and `PER_MINUTE` in `core/site/downloads.py` |
 | which languages get a flag | `LANGUAGES` in `core/site/search.py`, and `FLAGS` in `web/download/static/js/download.js` |
 | how often and how long it tries to connect | the numbers at the top of `core/site/connection.py` |

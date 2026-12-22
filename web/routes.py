@@ -40,6 +40,7 @@ PICTURES = {
 # GET. Like PICTURES, but from the site: does not touch the library, and the browser may not save it.
 SITE_PICTURES = {
     "/api/download/cover": download.cover,
+    "/api/download/thumb": download.thumb,
 }
 
 # POST. Returns what is sent back as JSON.
@@ -69,6 +70,7 @@ ACTIONS = {
     "/api/download/connect": (download.connect, False),       # only this one starts to connect
     "/api/download/disconnect": (download.disconnect, False),
     "/api/download/search": (download.search, False),
+    "/api/download/preview": (download.preview, False),       # POST, so no other website can make us ask the site
     "/api/download/add": (download.add, False),
     "/api/download/stop": (download.stop, False),
     "/api/download/resume": (download.resume, False),
