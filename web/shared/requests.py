@@ -4,9 +4,10 @@ Names that come from the browser are only compared with the names of real folder
 request can never point outside the library.
 """
 import hashlib
+import os
 from collections import namedtuple
 
-from core.files import list_images, list_subfolders
+from core.files import is_image_name, list_subfolders
 from core.gallery_meta import META_NAME
 
 # root: the library folder, query: the ?a=..&m=.. part, data: the JSON that was sent, jobs: see jobs.py,
@@ -50,10 +51,14 @@ def require_manga(request):
 
 
 def state_of(folder):
-  """Name, date and size of every page, and of the meta.json (it says where the chapters start)."""
-  meta = folder / META_NAME
-  files = list_images(folder) + ([meta] if meta.is_file() else [])
-  return tuple((f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in files)
+  """Name, date and size of every page, and of the meta.json (it says where the chapters start).
+
+  Asked for every small picture of the Edit page, so it reads the folder only once and does not open any file.
+  """
+  with os.scandir(folder) as entries:
+    files = [(entry.name, entry.stat()) for entry in entries
+             if (is_image_name(entry.name) or entry.name.lower() == META_NAME) and entry.is_file()]
+  return tuple(sorted((name, stat.st_mtime_ns, stat.st_size) for name, stat in files))
 
 
 def version_of(folder):

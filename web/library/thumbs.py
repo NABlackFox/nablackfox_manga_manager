@@ -1,5 +1,7 @@
 """Small cached JPEG previews so the grids load fast."""
 import hashlib
+import io
+import uuid
 
 from PIL import ImageOps
 
@@ -30,8 +32,22 @@ def make_thumb(source):
       pass
     image = image.convert("RGB")
     image.thumbnail((THUMB_WIDTH, THUMB_WIDTH * 2))
+    data = io.BytesIO()
+    image.save(data, format="JPEG", quality=82)
+  _remember(cached, data.getvalue())
+  return data.getvalue()
+
+
+def _remember(cached, data):
+  """The page often asks twice for one picture (as the cover and as page 1), so every request writes a file of its own first.
+  When saving does not work, the picture is simply made again next time."""
+  temp = cached.with_name(f"{uuid.uuid4().hex}.tmp")
+  try:
     CACHE_FOLDER.mkdir(exist_ok=True)
-    temp = cached.with_suffix(".tmp")
-    image.save(temp, format="JPEG", quality=82)
+    temp.write_bytes(data)
     temp.replace(cached)
-  return cached.read_bytes()
+  except OSError:
+    try:
+      temp.unlink(missing_ok=True)
+    except OSError:
+      pass

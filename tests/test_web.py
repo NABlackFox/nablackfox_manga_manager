@@ -6,7 +6,10 @@ import shutil
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
+
+from PIL import Image
 
 from tests.support import (
     DOWNLOADS, LIBRARY, TRASH, WebTest, chapters, content, make_manga, make_zip, manga, meta_of, names, picture, rename_fails_at,
@@ -72,6 +75,15 @@ class LookingTest(WebTest):
       self.refused(404, path, says="Not found")
     (ALPHA / "face.png").write_bytes(picture("face"))
     self.assertTrue(self.ok("/thumb?a=Alpha").startswith(b"\xff\xd8"))
+
+  def test_same_new_picture_asked_at_once(self):
+    """The cover and page 1 are one file, and the Edit page asks for both at the same moment."""
+    book = manga("Alpha", "Book")
+    for number in range(5):
+      Image.effect_noise((600, 900), 50 + number).save(self.folder / "0001-chapter1.png")
+      with ThreadPoolExecutor(6) as pool:
+        for status, answer in pool.map(self.ask, ["/thumb" + book, "/pthumb" + book + "&i=0"] * 3):
+          self.assertEqual((200, b"\xff\xd8"), (status, answer[:2]))
 
   def test_other_formats_are_not_opened(self):
     """Pillow goes by the content. A rare format under the name of a page is not opened."""

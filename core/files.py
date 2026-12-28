@@ -1,4 +1,5 @@
 """Looking at folders, and the recycle bin."""
+import os
 import re
 from pathlib import Path
 
@@ -16,19 +17,25 @@ def natural_key(path_or_text):
 def list_subfolders(folder):
   """The folders inside a folder in natural order, without hidden ones. Empty when it cannot be read."""
   try:
-    folders = [f for f in folder.iterdir() if f.is_dir() and not f.name.startswith(".")]
+    with os.scandir(folder) as entries:        # much faster than iterdir: Windows tells what a file and what a folder is in one go
+      names = [entry.name for entry in entries if not entry.name.startswith(".") and entry.is_dir()]
   except OSError:
     return []
-  return sorted(folders, key=natural_key)
+  return [folder / name for name in sorted(names, key=natural_key)]
+
+
+def is_image_name(name):
+  return os.path.splitext(name)[1].lower() in IMAGE_EXTENSIONS
 
 
 def list_images(folder):
   """The pictures directly inside a folder in reading order. Empty when it cannot be read."""
   try:
-    images = [f for f in folder.iterdir() if f.is_file() and f.suffix.lower() in IMAGE_EXTENSIONS]
+    with os.scandir(folder) as entries:
+      names = [entry.name for entry in entries if is_image_name(entry.name) and entry.is_file()]
   except OSError:
     return []
-  return sorted(images, key=natural_key)
+  return [folder / name for name in sorted(names, key=natural_key)]
 
 
 def is_inside(child, parent):
