@@ -35,19 +35,12 @@
     <div class="tools" role="group" aria-label="Show">
       <button class="chip" type="button" id="tags-toggle" aria-expanded="false" aria-controls="tagpanel" title="Filter by tags (t)">Tags<span class="chip-n" id="tags-n" hidden></span></button>
     </div>
+    <div class="author-tools" id="author-tools" hidden>
+      <a class="btn ghost" id="zips-link" href="/admin#unzip" hidden></a>
+      <a class="btn ghost" id="site-link" hidden>Search the site</a>
+      <button class="btn ghost" id="merge-toggle" type="button">Merge mode</button>
+    </div>
   </div>
-  <section class="merge-panel" id="merge-panel" hidden aria-label="Merge manga">
-    <div class="merge-panel-head">
-      <div><strong>Merge sequence</strong><p>Select at least two manga, then arrange them in the order they should be combined.</p></div>
-      <span id="merge-count" class="merge-count">0 selected</span>
-    </div>
-    <ol id="merge-order" class="merge-order"></ol>
-    <div class="merge-actions">
-      <button class="btn ghost" type="button" id="merge-preview" disabled>Preview merge</button>
-      <button class="btn" type="button" id="merge-run" disabled>Merge selected manga</button>
-    </div>
-    <p class="merge-summary" id="merge-summary" aria-live="polite"></p>
-  </section>
   <section class="tagpanel" id="tagpanel" aria-label="Filter by tags" hidden>
     <div class="tagpanel-top">
       <input type="search" id="tag-find" class="tagfind" placeholder="Find a tag" aria-label="Find a tag" autocomplete="off">
@@ -60,6 +53,14 @@
   </section>
   <div id="groups"></div>
   <div class="state" id="empty" hidden></div>
+  <section class="selected-bar merge-bar" id="merge-bar" aria-label="Merge manga" hidden>
+    <ol class="pick-list drag-list" id="merge-order"></ol>
+    <p class="merge-note" id="merge-note" role="alert"></p>
+    <span id="merge-count" role="status"></span>
+    <button class="linklike" id="merge-none" type="button">Clear selection</button>
+    <button class="btn ghost" id="merge-cancel" type="button">Cancel</button>
+    <button class="btn" id="merge-run" type="button" disabled>Merge</button>
+  </section>
 </main>
 
 {{> footer}}
@@ -68,6 +69,8 @@
 <script src="/static/js/dialog.js"></script>
 <script src="/static/js/meta.js"></script>
 <script src="/static/js/tags.js"></script>
+<script src="/static/js/drag.js"></script>
+<script src="/static/js/merge.js"></script>
 <script src="/static/js/library.js"></script>
 </body>
 </html>

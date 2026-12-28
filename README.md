@@ -224,10 +224,9 @@ Click an author's name to see only their manga. **Search the site** opens the [D
 
 To put several parts into one manga:
 
-1. Press **Merge mode**.
-2. Press **Select** on the parts, in the order you want to read them. The arrows change the order.
-3. Press **Preview merge** to see the new folder name and the number of pages.
-4. Press **Merge selected manga**.
+1. Press **Merge mode**. A click on a manga now selects it instead of opening it (Ctrl-click still opens it in a new tab).
+2. Click the parts in the order you want to read them. The covers show the number of each part, and the bar at the bottom shows the order as a list: drag the rows to change it, or use `Tab` and the arrow keys. **×** takes one out.
+3. Press **Merge**. The question shows the new folder name and the number of pages. Nothing is changed before you confirm.
 
 The pages are copied into one new folder and numbered from `0001`. Every part becomes a full chapter; a part that already has [sub chapters](#sub-chapters) keeps them. The old folders go to the recycle bin only after the copy was checked. If something fails, the half-made folder goes to the recycle bin and your old folders stay as they were. A folder that already exists and is not empty is never merged into.
 
@@ -615,6 +614,8 @@ docs/images/     the pictures in this file
 | how a page looks | its `templates/` and `static/css/`; shared colors in `web/shared/static/css/base.css` |
 | what a button in the browser does | its page's `static/js/` |
 | what a popup in the browser asks | the `MM.ask` or `MM.tell` in its page's `static/js/` |
+| lists whose rows can be dragged (merge mode, Re-arrange) | `web/shared/static/js/drag.js` |
+| merge mode | `web/library/static/js/merge.js` |
 | how all popups look and behave | `web/shared/static/js/dialog.js`, and `.dialog` in `web/shared/static/css/base.css` |
 | the search language | `web/shared/static/js/meta.js` |
 | size of the preview pictures, and how long they are kept | `THUMB_WIDTH` and `KEEP_DAYS` in `web/library/thumbs.py` |

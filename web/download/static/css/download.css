@@ -60,21 +60,7 @@
   .find-row .btn { width: 100%; }
 }
 
-/* ---------- choosing ---------- */
-.tick {
-  position: absolute; top: 8px; left: 8px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  background: var(--glass); color: transparent; border: 2px solid var(--dim); border-radius: 50%; font: inherit; font-weight: 700; cursor: pointer;
-}
-.tick:hover, .tick:focus-visible { border-color: var(--accent); color: var(--dim); }
-.picked .tick { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.picked .cover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-.selected-bar {
-  position: sticky; bottom: 16px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 24px; padding: 12px 16px;
-  background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius-lg); box-shadow: var(--shadow);
-}
-.selected-bar .linklike { color: var(--dim); font-size: 13px; }
-.selected-bar .btn { margin-left: auto; min-width: 140px; }
-.selected-bar .btn:disabled, .downloads .chip:disabled { opacity: .4; cursor: not-allowed; }
+.downloads .chip:disabled { opacity: .4; cursor: not-allowed; }
 
 /* ---------- the list of downloads ---------- */
 .downloads { margin: 0 0 30px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }

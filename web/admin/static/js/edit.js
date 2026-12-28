@@ -95,7 +95,6 @@
   // Rows are dragged. Every row keeps the chapter name of now, so it is clear which is which. New numbers come after the change.
   let arranged = [];               // the chapters of now, in their new order
   const movedRows = new Set();     // the chapters that were dragged
-  let dragged = null;              // the row (li) that is being dragged
   const arrangeRows = () => data.rearrange ? data.rearrange.chapters : [];
 
   function drawArrange() {
@@ -106,48 +105,20 @@
       : "Merged in the wrong order? Drag the chapters into the order they should be read. They keep the names they have now while you move them; after you confirm, they are numbered by their place.";
     $("arrange-list").replaceChildren(...arranged.map((chapter) => {
       const { first, last, pages } = rows.find((row) => row.chapter === chapter);
-      const row = el("li", { draggable: true, tabIndex: 0, className: movedRows.has(chapter) ? "moved" : "", title: "Drag, or use the arrow keys" },
-        el("span", {}, chapterName(chapter)), el("small", {}, pages === 1 ? "page " + first : "pages " + first + "-" + last + " (" + pages + ")"));
-      row.dataset.chapter = chapter;
-      row.ondragstart = (e) => {
-        dragged = row;
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", chapterName(chapter));      // Firefox does not drag without it
-        setTimeout(() => row.classList.add("dragging"));                  // later, so the picture at the mouse is not faded
-      };
-      row.ondragend = () => { dragged = null; readArranged(chapter); };
-      row.onkeydown = (e) => {
-        const next = e.key === "ArrowUp" ? row.previousElementSibling : e.key === "ArrowDown" ? row.nextElementSibling : null;
-        if (!next) return;
-        e.preventDefault();
-        if (e.key === "ArrowUp") next.before(row); else next.after(row);
-        readArranged(chapter);
-        [...$("arrange-list").children].find((li) => li.dataset.chapter === String(chapter)).focus();
-      };
+      const row = MM.dragRow(chapter, el("span", {}, chapterName(chapter)), el("small", {}, pages === 1 ? "page " + first : "pages " + first + "-" + last + " (" + pages + ")"));
+      row.classList.toggle("moved", movedRows.has(chapter));
       return row;
     }));
     $("arrange-run").disabled = $("arrange-reset").disabled = arranged.every((chapter, i) => chapter === rows[i].chapter);
   }
 
-  // Take over the order in which the rows stand now
-  function readArranged(chapter) {
+  MM.dragList($("arrange-list"), (key) => {
     const before = arranged.join();
-    arranged = [...$("arrange-list").children].map((li) => Number(li.dataset.chapter));
-    if (arranged.join() !== before) movedRows.add(chapter);
+    arranged = MM.dragOrder($("arrange-list")).map(Number);
+    if (arranged.join() !== before) movedRows.add(Number(key));
     if (arranged.every((n, i) => n === arrangeRows()[i].chapter)) movedRows.clear();
     drawArrange();
-  }
-
-  // The row moves along while it is dragged, so its new place is visible before it is dropped
-  $("arrange-list").ondragover = (e) => {
-    if (!dragged) return;
-    e.preventDefault();
-    const over = e.target.closest("li");
-    if (!over || over === dragged) return;
-    const box = over.getBoundingClientRect();
-    if (e.clientY < box.top + box.height / 2) over.before(dragged); else over.after(dragged);
-  };
-  $("arrange-list").ondrop = (e) => { if (dragged) e.preventDefault(); };
+  });
 
   function resetArrange() {
     arranged = arrangeRows().map((row) => row.chapter);

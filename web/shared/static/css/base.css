@@ -191,6 +191,30 @@ a { color: inherit; }
 .dialog-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; padding: 18px 24px 22px; }
 
+/* ---------- lists of folders and chapters; .drag-list: the rows can be dragged (drag.js) ---------- */
+.pick-list { max-height: 260px; margin: 8px 0 0; padding: 0; overflow-y: auto; scrollbar-width: thin; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); }
+.pick-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line-soft); }
+.pick-list li:last-child { border-bottom: 0; }
+.pick-list li > span, .pick-list .empty { flex: 1; min-width: 0; padding: 8px 12px; overflow-wrap: anywhere; }
+.pick-list .empty { color: var(--dim); }
+.pick-list li > button:not(.mini) {
+  display: flex; flex: 1; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 12px;
+  background: none; color: var(--ink); border: 0; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+}
+.pick-list li > button:not(.mini):hover { background: var(--accent-soft); color: var(--accent); }
+.pick-list small { flex: none; color: var(--dim); }
+.mini { flex: none; width: 30px; height: 28px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.mini:last-child { margin-right: 8px; }
+.mini:disabled { opacity: .3; cursor: default; }
+.drag-list { max-height: 70vh; }
+.drag-list li { cursor: grab; user-select: none; }
+.drag-list li::before { content: "\2630"; padding-left: 12px; color: var(--dim); }
+.drag-list li:hover { background: var(--accent-soft); }
+.drag-list li:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.drag-list li.moved > span { color: var(--accent); font-weight: 600; }
+.drag-list li.dragging { opacity: .4; }
+.drag-list small { padding-right: 12px; }
+
 /* ---------- gallery information from meta.json (Edit page) ---------- */
 .alt-title { margin: -8px 0 14px; color: var(--dim); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 
