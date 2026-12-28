@@ -45,14 +45,18 @@
   </details>
   <p class="note" id="note" role="alert"></p>
 
-  <section class="tool" id="chapters">
-    <div class="tool-head"><h2>Chapters</h2></div>
-    <p class="dim">Where each chapter starts. Type another page number to move a chapter; the page names are below. An extra that is not a full chapter can be a sub chapter of the one before it (2.5). Nothing is saved before you confirm.</p>
+  <div class="tabs" role="group" aria-label="Chapter tools">
+    <button class="tab" id="tab-chapters" type="button" aria-controls="chapters" aria-expanded="false">Chapters</button>
+    <button class="tab" id="tab-arrange" type="button" aria-controls="arrange" aria-expanded="false" hidden>Re-arrange chapters</button>
+    <button class="tab" id="tab-replace" type="button" aria-controls="replace" aria-expanded="false" hidden>Replace a chapter</button>
+  </div>
+
+  <section class="tool" id="chapters" aria-labelledby="tab-chapters" hidden>
+    <p class="dim">Where each chapter starts. Type another page number to move a chapter; the page numbers are below. An extra that is not a full chapter can be a sub chapter of the one before it (2.5). Nothing is saved before you confirm.</p>
     <ul class="rows chapter-rows" id="chapter-list"></ul>
   </section>
 
-  <section class="tool" id="arrange" hidden>
-    <div class="tool-head"><h2>Re-arrange chapters</h2></div>
+  <section class="tool" id="arrange" aria-labelledby="tab-arrange" hidden>
     <p class="dim" id="arrange-hint"></p>
     <div id="arrange-form" hidden>
       <ol class="pick-list drag-list" id="arrange-list"></ol>
@@ -63,8 +67,7 @@
     </div>
   </section>
 
-  <section class="tool" id="replace">
-    <div class="tool-head"><h2>Replace a chapter</h2></div>
+  <section class="tool" id="replace" aria-labelledby="tab-replace" hidden>
     <p class="dim" id="replace-hint"></p>
     <div id="replace-form" hidden>
       <div class="replace-lists">
@@ -112,5 +115,10 @@
 <script src="/static/js/meta.js"></script>
 <script src="/static/js/drag.js"></script>
 <script src="/static/js/edit.js"></script>
+<script src="/static/js/edit-chapters.js"></script>
+<script src="/static/js/edit-arrange.js"></script>
+<script src="/static/js/edit-replace.js"></script>
+<script src="/static/js/edit-pages.js"></script>
+<script src="/static/js/edit-big.js"></script>
 </body>
 </html>

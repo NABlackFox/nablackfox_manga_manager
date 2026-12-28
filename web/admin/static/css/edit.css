@@ -19,6 +19,20 @@
 .tags summary span { margin-left: 4px; color: var(--dim); font-size: 13px; font-weight: 400; }
 .tags[open] summary { margin-bottom: 12px; }
 
+/* the buttons that open a tool above the pages */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.tab {
+  height: 36px; padding: 0 16px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius);
+  font: inherit; font-weight: 500; cursor: pointer; transition: color .15s, border-color .15s, background .15s;
+}
+.tab::after { content: "\25BE"; margin-left: 8px; color: var(--dim); }
+.tab:hover { border-color: var(--accent); }
+.tab[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.tab[aria-expanded="true"]::after { content: "\25B4"; color: inherit; }
+.tab.problem::before { content: "!"; margin-right: 8px; color: var(--danger); font-weight: 700; }
+.tabs ~ .tool { margin-top: -10px; }
+.tabs ~ .tool > p:first-child { margin-top: 0; }
+
 .section-title { display: flex; align-items: baseline; gap: 10px; margin: 0 0 16px; font-size: 18px; }
 .section-title span { color: var(--dim); font-size: 13px; font-weight: 400; }
 

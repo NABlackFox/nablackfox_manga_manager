@@ -236,9 +236,11 @@ Click a manga in the library. Everything about it is on this one page.
 
 At the top are the cover, the title, the folder name when it is different, and the facts. **Tags** opens the list of tags; click one to see every manga that has it. **Delete this manga** moves the whole folder to the recycle bin (it asks first).
 
+Below that are the buttons **Chapters**, **Re-arrange chapters** and **Replace a chapter**. Each opens its tool, and the same button closes it again; the browser remembers which one was open. Only the buttons that make sense for this manga are there. A red **!** on **Chapters** means that something is wrong with the chapter starts; hold the mouse over it to see what. Under the buttons are all the pages.
+
 ![Edit: where chapters start](docs/images/edit-chapters.png)
 
-**Fix where a chapter starts:** type another page number next to the chapter and press **Move** (or **Set** when it has no start yet).
+**Fix where a chapter starts:** press **Chapters**, type another page number next to the chapter and press **Move** (or **Set** when it has no start yet).
 
 #### Sub chapters
 
@@ -279,7 +281,7 @@ The bar at the bottom stays on the screen while you scroll. Its switch has two s
 - **Start chapter here** starts a new chapter on this page.
 - **Make chapter 3 a sub chapter** (or **a full chapter**) changes the chapter this page is in, see [Sub chapters](#sub-chapters). It is not shown when the chapter cannot change.
 
-Afterwards you are still at the same page. To move the start of a chapter, use the list at the top.
+Afterwards you are still at the same page. To move the start of a chapter, use the list under **Chapters**.
 
 <details>
 <summary><b>What "Start chapter here" does exactly</b></summary>
@@ -289,7 +291,7 @@ It works for every manga whose pages are numbered like `0001.webp`. A question l
 A full chapter:
 
 - No chapters yet: page 1 becomes chapter 1 and this page chapter 2.
-- This is the first page: it becomes the [prologue](#prologue), or chapter 1 again if it is the prologue already. To mark page 1 as chapter 1 and nothing else, use **Set** in the list at the top.
+- This is the first page: it becomes the [prologue](#prologue), or chapter 1 again if it is the prologue already. To mark page 1 as chapter 1 and nothing else, use **Set** under **Chapters**.
 - This page is after the start of the last chapter: it becomes the next chapter.
 - This page is inside an earlier chapter: the new chapter comes right after that one, and all later chapters move up by one. Sub chapters behind this page then belong to the new chapter.
 
@@ -297,7 +299,7 @@ A sub chapter belongs to the chapter this page is in: it becomes 2.5 in chapter 
 
 For both:
 
-- It refuses, with the reason, when the page already starts a chapter (except on the first page), stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed in the list at the top.
+- It refuses, with the reason, when the page already starts a chapter (except on the first page), stands before the first chapter, has no number, or its number exists twice. A wrong chapter start can be fixed under **Chapters**.
 - The folder name follows: `Book Chapters 1-3` becomes `Book Chapters 1-4`, and a folder without that ending gets it (`Book` becomes `Book Chapters 1-2`). The rest of the name never changes. The name stays as it is when there is only one full chapter, when it already counts enough chapters, or when another folder has the new name; the chapter is added anyway.
 </details>
 
@@ -310,7 +312,7 @@ The deleted pages go to the recycle bin, the rest is numbered from `0001` again,
 
 #### Re-arrange chapters
 
-Merged in the wrong order? Every manga with at least two chapters (sub chapters and the prologue count too) has the list **Re-arrange chapters**:
+Merged in the wrong order? Every manga with at least two chapters (sub chapters and the prologue count too) has the button **Re-arrange chapters**:
 
 1. Drag the chapters into the order they should be read. While you move them they keep the names they have now; the ones you moved are colored. With the keyboard: `Tab` to a chapter, then the arrow keys. **Reset** goes back.
 2. Press **Continue**. The question shows which chapter gets which number. Only after you confirm do they get their new numbers.
@@ -322,7 +324,7 @@ The chapter numbers stay where they are and the pages move between them. The fol
 | before | pages of A | pages of B | pages of C |
 | 1.5 dragged above 1 | pages of B | pages of A | pages of C |
 
-Pages before the first chapter stay in front. When a chapter has no start page, or the chapters are marked in the wrong order, the page says so; fix that first in the list at the top.
+Pages before the first chapter stay in front. When a chapter has no start page, or the chapters are marked in the wrong order, the page says so; fix that first under **Chapters**.
 
 **Adding a chapter:** [merge](#author-page-merge-manga) the manga with the folder of the new chapter. It comes last; if it belongs in the middle, drag it there. A part that belongs in front of chapter 1: drag it to the top, then make it the [prologue](#prologue). Merging counts the marked chapters, not the number in the folder name, so give an old merged manga without markers its chapter starts first.
 
@@ -614,6 +616,7 @@ docs/images/     the pictures in this file
 | how a page looks | its `templates/` and `static/css/`; shared colors in `web/shared/static/css/base.css` |
 | what a button in the browser does | its page's `static/js/` |
 | what a popup in the browser asks | the `MM.ask` or `MM.tell` in its page's `static/js/` |
+| the Edit page | `edit.js` in `web/admin/static/js/`, and one `edit-….js` file per tool |
 | lists whose rows can be dragged (merge mode, Re-arrange) | `web/shared/static/js/drag.js` |
 | merge mode | `web/library/static/js/merge.js` |
 | how all popups look and behave | `web/shared/static/js/dialog.js`, and `.dialog` in `web/shared/static/css/base.css` |
