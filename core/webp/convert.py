@@ -4,6 +4,7 @@ convert_library tells a "report" about every step. The terminal has a report tha
 (terminal/admin_menu/convert.py), the web has one that fills a progress bar (web/admin/convert.py).
 """
 import ctypes
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -18,7 +19,7 @@ from core.webp import finished
 
 WEBP = ".webp"
 QUALITY = 80                  # 90 = looks the same, still much smaller than jpg/png
-WORKERS = 4                   # pictures converted at the same time. More is faster, but keeps the computer busier
+WORKERS = min(16, max(4, (os.cpu_count() or 4) // 2))      # pictures converted at the same time: half of what the processor can do
 TEMP_TAG = ".__webp_tmp__"    # marks half-written files, so they can be cleaned up
 
 
