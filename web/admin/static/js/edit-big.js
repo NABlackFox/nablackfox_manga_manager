@@ -28,9 +28,7 @@
       view);
     dialog.setAttribute("aria-label", pageLabel(page));
 
-    let pressedOutside = false;
-    dialog.onpointerdown = (e) => { pressedOutside = e.target === dialog; };
-    dialog.onclick = (e) => { if (e.target === dialog && pressedOutside && e.detail < 2) dialog.close(); };
+    MM.closesOutside(dialog);
     dialog.onkeydown = (e) => e.stopPropagation();       // the shortcuts of the page behind must not see any key
     dialog.onclose = () => dialog.remove();
     document.body.append(dialog);

@@ -321,10 +321,8 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
-    if (e.key === "/" && !typing) { e.preventDefault(); $("search").focus(); }
-    else if (e.key === "Escape") { $("search").value = ""; $("search").blur(); render(); }
-    else if (e.key === "t" && !typing) tagPanel.toggle();
+    if (e.key === "Escape") { $("search").value = ""; $("search").blur(); render(); }
+    else if (e.key === "t" && !MM.isTyping()) tagPanel.toggle();
   });
   MM.shortcuts([["/", "Search manga, authors and tags"], ["Enter", "Open the match (when only one is left)"],
     ["Esc", "Clear the search"], ["t", "Show / hide the tag filter"],

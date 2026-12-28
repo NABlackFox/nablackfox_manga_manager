@@ -113,7 +113,7 @@ Then always start the program with the last line. To undo it, delete the `.venv`
 | put several parts into one manga | [Author page](#author-page-merge-manga) |
 | see the facts and tags of a manga, fix chapters, look at pages, delete | [Edit page](#edit-page-one-manga) |
 
-Press `?` on any page to see its keyboard shortcuts.
+The top of every page has the same menu: **Library**, **Download** and **Admin**. The box next to it searches your library from anywhere. Press `?` on any page to see its keyboard shortcuts.
 
 ### Library: find a manga
 
@@ -138,7 +138,7 @@ You can combine several tags. The panel only writes into the search box, so you 
 
 ![Admin: four downloaded zips, three with a known author](docs/images/admin.png)
 
-Press **Admin** at the top of the library.
+Press **Admin** at the top of any page.
 
 **Grab new zips**
 
@@ -173,7 +173,7 @@ A zip is deleted only after it was unzipped successfully.
 Search nhentai.net, tick what you want and download the zips. It replaces the separate *Manga Downloader*.
 
 1. Make an API key in your account settings on the site, and add the line `NHENTAI_API_KEY=your key` to the `.env` file. Restart the program.
-2. Press **Download** at the top of the library, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
+2. Press **Download** at the top of any page, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
 3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. The newest manga come first, **Load more** shows the next ones. **Search the site** on an author page fills in the name for you.
 4. A click on a manga opens its [preview](#preview). **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. The flag shows the language: English, Japanese or Chinese.
 5. Tick the circle on a cover, or press **Select all new**, then **Download**. The zips go to `DOWNLOAD_FOLDER`.
@@ -505,7 +505,8 @@ Capitals do not matter. A half-typed term such as `tag:` is ignored until it is 
 | | `Enter` | open the match (when one is left) |
 | | `Esc` | clear the search |
 | | `t` | show / hide the tags |
-| Edit page | `/` | search all manga |
+| Edit page, Admin | `/` | search the library |
+| Download | `/` | search the site |
 | Every page | `?` | show / hide the shortcuts |
 
 ### meta.json
@@ -584,7 +585,7 @@ terminal/        SHOWS it in the terminal
 web/             SHOWS it in the browser
   routes.py      which address calls which function
   server.py      receives and answers, nothing else
-  shared/        what all pages use: finding the manga, background jobs, common.js, dialog.js (popups), base.css
+  shared/        what all pages use: finding the manga, background jobs, common.js, dialog.js (popups), base.css, and the top menu in templates/partials/
   library/  admin/  download/    the pages. Each has its Python files, templates/ and static/
 tests/           checks every function from the outside
 docs/images/     the pictures in this file
@@ -614,6 +615,7 @@ docs/images/     the pictures in this file
 | colors and banner in the terminal | `terminal/shared/ui.py` |
 | which address does what | `web/routes.py` |
 | how a page looks | its `templates/` and `static/css/`; shared colors in `web/shared/static/css/base.css` |
+| the menu and the search box at the top | `nav.html` and `search.html` in `web/shared/templates/partials/` |
 | what a button in the browser does | its page's `static/js/` |
 | what a popup in the browser asks | the `MM.ask` or `MM.tell` in its page's `static/js/` |
 | the Edit page | `edit.js` in `web/admin/static/js/`, and one `edit-….js` file per tool |

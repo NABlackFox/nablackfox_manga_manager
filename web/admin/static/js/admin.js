@@ -263,7 +263,7 @@
     updateButtons();
   }
 
-  MM.shortcuts([]);
+  MM.shortcuts([["/", "Search the library"]]);
   // the zips link of an author page goes straight to "Unzip"; a job that is still running is picked up again
   load().then(() => { if (location.hash) document.querySelector(location.hash)?.scrollIntoView(); });
   getJson("/api/job?from=0").then(({ job }) => { if (job && job.running) follow().then(load); }).catch(() => {});

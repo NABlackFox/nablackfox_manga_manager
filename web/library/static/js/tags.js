@@ -6,7 +6,7 @@
  *   click once: must have the tag   click again: must NOT have it   click a third time: forget it
  */
 MM.tagPanel = ({ input, cards, loaded, onChange }) => {
-  const { $, store } = MM;
+  const { $, store, el } = MM;
   const M = MM.meta;
   const button = $("tags-toggle"), panel = $("tagpanel"), find = $("tag-find");
   const typesEl = $("tag-types"), list = $("tag-list"), note = $("tag-note"), clear = $("tag-clear"), badge = $("tags-n");
@@ -36,10 +36,9 @@ MM.tagPanel = ({ input, cards, loaded, onChange }) => {
     const kinds = [...counts.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     if (typeFilter !== "all" && !counts.has(typeFilter)) typeFilter = "all";
     typesEl.replaceChildren(...[["all", "All", index.length], ...kinds.map((k) => [k, typeName(k), counts.get(k)])].map(([key, label, n]) => {
-      const chip = document.createElement("button");
-      chip.type = "button"; chip.className = "chip small"; chip.dataset.type = key;
+      const chip = el("button", { type: "button", className: "chip small" }, label + " " + n);
+      chip.dataset.type = key;
       chip.setAttribute("aria-pressed", key === typeFilter);
-      chip.textContent = label + " " + n;
       return chip;
     }));
   }
@@ -50,24 +49,14 @@ MM.tagPanel = ({ input, cards, loaded, onChange }) => {
     const pool = index.filter((e) => (typeFilter === "all" || e.type === typeFilter) && (!needle || e.key.includes(needle)));
     const keep = list.scrollTop;
     list.replaceChildren(...pool.slice(0, LIMIT).map((e) => {
-      const chip = document.createElement("button");
-      chip.type = "button"; chip.className = "tagchip";
       const state = stateOf(e.type, e.label);
+      const chip = el("button", { type: "button", className: "tagchip" }, ...(typeFilter === "all" && e.type !== "tag" ? [el("span", { className: "kind" }, e.type)] : []),
+        el("span", { className: "label" }, e.label), el("span", { className: "n" }, e.count));
       if (state) chip.dataset.state = state;
       chip.setAttribute("aria-pressed", state === "in" ? "true" : state === "out" ? "mixed" : "false");
       chip.title = state === "in" ? "Must have this tag. Click to exclude it instead."
         : state === "out" ? "Must NOT have this tag. Click to clear."
         : "Click to show only manga with this tag.";
-      if (typeFilter === "all" && e.type !== "tag") {
-        const kind = document.createElement("span");
-        kind.className = "kind"; kind.textContent = e.type;
-        chip.appendChild(kind);
-      }
-      const name = document.createElement("span");
-      name.className = "label"; name.textContent = e.label;
-      const n = document.createElement("span");
-      n.className = "n"; n.textContent = e.count;
-      chip.append(name, n);
       chip._entry = e;
       return chip;
     }));

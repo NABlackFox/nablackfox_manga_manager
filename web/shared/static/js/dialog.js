@@ -54,10 +54,7 @@
       el("form", { method: "dialog" }, heading, body, el("div", { className: "dialog-buttons" }, ...(cancel ? [no, yes] : [yes]))));
     dialog.setAttribute("aria-labelledby", heading.id);
 
-    // a click outside closes it, but not when the mouse was pressed inside (selecting text)
-    let pressedOutside = false;
-    dialog.onpointerdown = (e) => { pressedOutside = e.target === dialog; };
-    dialog.onclick = (e) => { if (e.target === dialog && pressedOutside) dialog.close(); };
+    MM.closesOutside(dialog);
 
     // The shortcuts of the page behind must not see any key. Esc, Enter and Tab are handled by the browser itself.
     // A key that is still held down from before must not answer the question.
@@ -90,7 +87,7 @@
       return (await open(options, { cancel: true, extra: box })).returnValue === "yes" ? chosen().value : null;
     }
     const asksText = options.input !== undefined;
-    const field = asksText && el("input", { type: "text", className: "dialog-input", value: options.input, required: true, autocomplete: "off" });
+    const field = asksText && el("input", { type: "text", className: "field", value: options.input, required: true, autocomplete: "off" });
     if (field) field.setAttribute("aria-label", options.title);
     const yes = (await open(options, { cancel: true, field })).returnValue === "yes";
     return asksText ? (yes ? field.value : null) : yes;

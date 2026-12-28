@@ -122,10 +122,9 @@
       body);
     dialog.setAttribute("aria-label", "Preview of " + manga.title);
 
-    let wentBack = false, pressedOutside = false;
+    let wentBack = false;
     closePreview = (back) => { wentBack = back; dialog.close(); };
-    dialog.onpointerdown = (e) => { pressedOutside = e.target === dialog; };
-    dialog.onclick = (e) => { if (e.target === dialog && pressedOutside) dialog.close(); };
+    MM.closesOutside(dialog);
     dialog.onkeydown = (e) => e.stopPropagation();       // the shortcuts of the page behind must not see any key
     dialog.onclose = () => {
       closePreview = null;
@@ -343,10 +342,6 @@
     $("text").focus();
   }
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
-    event.preventDefault(); $("text").focus();
-  });
   MM.shortcuts([["/", "Search the site"]]);
   refresh();
   refreshList();

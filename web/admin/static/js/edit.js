@@ -141,7 +141,7 @@
       }
     } catch (_) { /* no referrer: follow the normal link */ }
   };
-  MM.shortcuts([["/", "Search all manga"]]);
+  MM.shortcuts([["/", "Search the library"]]);
   // when the files of all tools are there
   document.addEventListener("DOMContentLoaded", () => load().then(() => {
     const [, number, chapter] = location.hash.match(/^#page-(\d+)(-chapter)?$/) || [];      // see reopen

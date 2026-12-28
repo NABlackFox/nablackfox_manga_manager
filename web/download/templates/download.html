@@ -16,7 +16,8 @@
     <span class="here">Download</span>
   </nav>
   <div class="header-tools">
-    <a class="navlink" href="/admin" title="Grab zips, unzip and convert images">Admin</a>
+    {{> nav}}
+    {{> search}}
   </div>
 </header>
 
@@ -32,17 +33,17 @@
 
   <form class="find" id="find">
     <div class="find-row">
-      <select class="box" id="kind" aria-label="Search by">
+      <select class="field" id="kind" aria-label="Search by">
         <option value="artist">Artist</option>
         <option value="group">Group</option>
         <option value="text">Any text</option>
       </select>
-      <input class="box" type="search" id="text" placeholder="Name" aria-label="Name" maxlength="200" autocomplete="off" spellcheck="false">
+      <input class="field" type="search" id="text" data-slash placeholder="Name" aria-label="Name" maxlength="200" autocomplete="off" spellcheck="false">
       <button class="btn" id="go" disabled>Search</button>
     </div>
     <details id="filters">
       <summary>Hide tags <span id="filter-state"></span></summary>
-      <textarea class="box" id="hide" rows="2" maxlength="2000" spellcheck="false" aria-label="Tags to hide" placeholder="some tag, another tag, 12345"></textarea>
+      <textarea class="field" id="hide" rows="2" maxlength="2000" spellcheck="false" aria-label="Tags to hide" placeholder="some tag, another tag, 12345"></textarea>
       <p class="hint">Names or tag numbers, with commas in between. They are used from the next search on.</p>
       <label><input type="checkbox" id="account" checked> Also hide what is blacklisted on my account</label>
     </details>

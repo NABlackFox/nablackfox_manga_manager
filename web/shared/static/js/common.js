@@ -44,6 +44,16 @@ window.MM = (() => {
     return node;
   }
 
+  // Is the cursor in a box where letters are typed? Then a key is no shortcut.
+  const isTyping = () => document.activeElement.matches("input:not([type=checkbox], [type=radio]), textarea, select");
+
+  // A click outside closes a <dialog>, but not when the mouse was pressed inside (selecting text), and not the second click of a double click
+  function closesOutside(dialog) {
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (e) => { pressedOutside = e.target === dialog; });
+    dialog.addEventListener("click", (e) => { if (e.target === dialog && pressedOutside && e.detail < 2) dialog.close(); });
+  }
+
   // ---------- manga card ----------
   // Ask, then move a manga folder to the recycle bin. Resolves true when it was deleted.
   async function deleteManga(author, manga, shownName) {
@@ -108,21 +118,23 @@ window.MM = (() => {
     };
     document.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+      if (isTyping()) return;
       if (e.key === "?") { overlay ? close() : open(); e.preventDefault(); }
       else if (e.key === "Escape" && overlay) close();
     });
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    // pages with a "search all manga" box that jumps to the library: "/" focuses it
-    const quick = $("quick-search");
-    if (quick) document.addEventListener("keydown", (e) => {
-      if (e.key === "/" && document.activeElement !== quick && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); quick.focus(); }
-      else if (e.key === "Escape" && document.activeElement === quick) quick.blur();
+    // "/" goes to the search box of the page (data-slash), or else to the one at the top that searches the library
+    const quick = $("quick-search"), box = document.querySelector("[data-slash]") || quick;
+    document.addEventListener("keydown", (e) => {
+      if (box && e.key === "/" && !isTyping() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); box.focus(); }
+      else if (e.key === "Escape" && quick && document.activeElement === quick) quick.blur();
     });
+    // the page that is open now. The page of an author or a manga belongs to the library
+    const here = ["/download", "/admin"].includes(location.pathname) ? location.pathname : "/";
+    document.querySelectorAll(".navlink").forEach((link) => { if (link.pathname === here) link.setAttribute("aria-current", "page"); });
   });
 
-  return { $, enc, params, store, mangaQuery, groupKey, getJson, post, el, card, deleteManga, shortcuts };
+  return { $, enc, params, store, mangaQuery, groupKey, getJson, post, el, isTyping, closesOutside, card, deleteManga, shortcuts };
 })();
