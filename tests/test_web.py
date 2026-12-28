@@ -12,8 +12,8 @@ from unittest import mock
 from PIL import Image
 
 from tests.support import (
-    DOWNLOADS, LIBRARY, TRASH, WebTest, chapters, content, make_manga, make_zip, manga, meta_of, names, picture, rename_fails_at,
-    saving_fails, snapshot, trash_refuses,
+    DOWNLOADS, LIBRARY, PROGRAM, TRASH, WebTest, chapters, content, make_manga, make_zip, manga, meta_of, names, picture, rename_fails_at,
+    saving_fails, snapshot, start_server, trash_refuses,
 )
 
 ALPHA = LIBRARY / "Alpha"
@@ -84,6 +84,24 @@ class LookingTest(WebTest):
       with ThreadPoolExecutor(6) as pool:
         for status, answer in pool.map(self.ask, ["/thumb" + book, "/pthumb" + book + "&i=0"] * 3):
           self.assertEqual((200, b"\xff\xd8"), (status, answer[:2]))
+
+  def test_old_previews_are_deleted(self):
+    """At the start. A preview that is still shown stays, however old it is."""
+    book, cache, long_ago = manga("Alpha", "Book"), PROGRAM / ".reader_cache", time.time() - 40 * 24 * 60 * 60
+    self.ok("/pthumb" + book + "&i=0")
+    self.ok("/pthumb" + book + "&i=1")
+    for file in cache.iterdir():
+      os.utime(file, (long_ago, long_ago))
+    self.ok("/pthumb" + book + "&i=1")
+    server, _url = start_server(LIBRARY)
+    self.addCleanup(server.server_close)
+    self.addCleanup(server.shutdown)
+    for _ in range(100):
+      if len(names(cache)) == 1:
+        break
+      time.sleep(0.05)
+    self.assertEqual(1, len(names(cache)))
+    self.assertTrue(self.ok("/pthumb" + book + "&i=0").startswith(b"\xff\xd8"))        # made again
 
   def test_other_formats_are_not_opened(self):
     """Pillow goes by the content. A rare format under the name of a page is not opened."""

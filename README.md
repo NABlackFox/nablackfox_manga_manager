@@ -472,7 +472,7 @@ Two things are created next to `main.py`. Both are safe to delete; the program t
 | File | What it remembers |
 |---|---|
 | `webp_converted.json` | folders the WebP conversion already finished |
-| `.reader_cache/` | small preview pictures, so the library loads fast |
+| `.reader_cache/` | small preview pictures, so the library loads fast. The ones that were not shown for 30 days are deleted when the browser side starts |
 
 ### Search language
 
@@ -617,7 +617,7 @@ docs/images/     the pictures in this file
 | what a popup in the browser asks | the `MM.ask` or `MM.tell` in its page's `static/js/` |
 | how all popups look and behave | `web/shared/static/js/dialog.js`, and `.dialog` in `web/shared/static/css/base.css` |
 | the search language | `web/shared/static/js/meta.js` |
-| size of the preview pictures | `web/library/thumbs.py` |
+| size of the preview pictures, and how long they are kept | `THUMB_WIDTH` and `KEEP_DAYS` in `web/library/thumbs.py` |
 | how many searches and previews a minute, how long searches are remembered | the numbers at the top of `core/site/search.py` |
 | how many covers and preview pictures at once, and how much memory for them | the numbers at the top of `core/site/covers.py` |
 | which pages a preview shows | `core/site/previews.py`; the window itself is `showPreview` in `web/download/static/js/download.js` |

@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlparse
 
 import config
 from web.download.download import Downloader
+from web.library.thumbs import clean_cache
 from web.routes import ACTIONS, PAGES, PICTURES, READS, SITE_PICTURES
 from web.shared.jobs import Jobs
 from web.shared.requests import ActionError, Request
@@ -189,4 +190,5 @@ def start_server(manga_root, port=0):
   # 127.0.0.1 only: nothing outside this computer can reach it.
   server = LibraryServer(("127.0.0.1", port), make_handler(Path(manga_root)))
   threading.Thread(target=server.serve_forever, daemon=True).start()
+  threading.Thread(target=clean_cache, daemon=True).start()       # beside it, so nobody waits for it
   return server, f"http://127.0.0.1:{server.server_address[1]}/"
