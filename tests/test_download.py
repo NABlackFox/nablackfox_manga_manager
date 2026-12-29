@@ -244,7 +244,7 @@ class KeyTest(DownloadTest):
     for headers in ({"Origin": "http://evil.example"}, {"Host": "evil.example"}):
       self.assertEqual(403, self.ask("/api/download/connect", b"", headers)[0])
     self.assertEqual(415, self.ask("/api/download/connect", b"", {"Content-Type": "text/plain"})[0])
-    for path in ("/api/download/connect", "/api/download/search", "/api/download/preview", "/api/download/add", "/api/download/resume"):           # a link or a picture cannot do it
+    for path in ("/api/download/connect", "/api/download/search", "/api/download/recent", "/api/download/preview", "/api/download/add", "/api/download/resume"):           # a link or a picture cannot do it
       self.assertEqual(404, self.ask(path)[0])
     self.assertEqual(403, self.ask("/api/download/cover?id=1", headers={"Sec-Fetch-Site": "cross-site"})[0])
     self.assertEqual(0, opened.call_count)
@@ -383,6 +383,46 @@ class SearchTest(ConnectedTest):
     self.refused(502, "/api/download/search", {"text": "a", "kind": "artist"}, "Press Connect first")
     self.assertEqual([], self.asked())
 
+  # ---------- the newest manga ----------
+
+  def recent(self, **more):
+    return self.ok("/api/download/recent", more)
+
+  def test_recent(self):
+    self.fake.answers["/api/v2/galleries"] = results(found(9, tag_ids=[6346]), found(8, tag_ids=[5]), found(7, blacklisted=True), pages=2)
+    make_manga("Alpha", "nhentai-9 Old", 1)
+    answer = self.recent(hide="5", account=True)
+    self.assertEqual({"id": 9, "title": "Manga 9", "pages": 20, "favorites": 3, "language": "japanese", "cover": True, "have": "library"},
+                     answer["manga"][0])
+    self.assertEqual(([9], 2, True), (self.ids(answer), answer["hidden"], answer["more"]))
+    self.assertFalse(self.recent(page=2)["more"])
+    self.assertEqual([{"page": "1", "per_page": "50"}, {"page": "2", "per_page": "50"}], self.asked("/api/v2/galleries"))
+    self.assertEqual([], self.asked())
+
+  def test_recent_with_a_filter(self):
+    """Only a search can choose a language or leave tags out by name."""
+    self.assertEqual([1, 2], self.ids(self.recent(language="english")))
+    self.recent(language="chinese", hide="bad tag, 5", page=2)
+    self.recent(hide="bad tag")
+    self.assertEqual([("language:english", "1"), ('language:chinese -tag:"bad tag"', "2"), ('pages:>0 -tag:"bad tag"', "1")],
+                     [(one["query"], one["page"]) for one in self.asked()])
+    self.assertEqual([], self.asked("/api/v2/galleries"))
+
+  def test_recent_is_not_remembered(self):
+    """An old page 2 after a new page 1 would leave out manga. It counts like a search."""
+    self.fake.answers["/api/v2/galleries"] = [results(found(1)), results(found(2), found(1))]
+    self.assertEqual([[1], [2, 1]], [self.ids(self.recent()), self.ids(self.recent())])
+    for number in range(search.PER_MINUTE - 2):
+      self.search(f"name {number}")
+    self.refused(429, "/api/download/recent", {}, "Wait ")
+
+  def test_recent_wrong_questions(self):
+    for data in ({"language": "x"}, {"language": 5}, {"language": []}, {"page": 0}, {"page": "1"}, {"hide": []}):
+      self.refused(400, "/api/download/recent", data, "Bad request.")
+    self.ok("/api/download/disconnect", {})
+    self.refused(502, "/api/download/recent", {}, "Press Connect first")
+    self.assertEqual([], self.asked("/api/v2/galleries"))
+
   # ---------- covers ----------
 
   def cover(self, number, status=200):
@@ -512,6 +552,24 @@ class PreviewTest(ConnectedTest):
     self.assertEqual([True] * 3, self.preview())
     self.assertEqual(1, len(self.asked("/api/v2/galleries/1")))
     self.assertEqual(before, snapshot())
+
+  def test_names(self):
+    """The artists and groups come with the preview, in the form that a search takes. They are also remembered."""
+    tag = lambda kind, name: {"id": 1, "type": kind, "name": name}
+    about = lambda: self.ok("/api/download/preview", {"id": 1})
+    self.assertEqual(([], []), (about()["artists"], about()["groups"]))     # the site said nothing about tags
+    self.fake.answers["/api/v2/galleries/2"] = (200, {"pages": [{"thumbnail": "a.jpg"}], "tags": [
+        tag("artist", "some one"), tag("tag", "x"), tag("group", ' the "circle" '), tag("artist", "other"), tag("artist", "some one"),
+        tag("artist", 5), tag("artist", " "), {"type": "artist"}, "x", None]})
+    for _ in range(2):
+      self.assertEqual({"pages": [True], "artists": ["some one", "other"], "groups": ["the circle"]}, self.ok("/api/download/preview", {"id": 2}))
+    self.assertEqual(1, len(self.asked("/api/v2/galleries/2")))
+
+  def test_found_in_the_newest_manga(self):
+    self.fake.answers["/api/v2/galleries"] = results(found(3))
+    self.offer(3, "galleries/3/1t.jpg")
+    self.ok("/api/download/recent", {})
+    self.assertEqual([True], self.preview(3))
 
   def test_cover_and_pages_are_not_mixed_up(self):
     self.fake.answers["/galleries/1/thumb.webp"] = (200, picture("cover"))

@@ -1,4 +1,4 @@
-/* download.js — the Download page (/download): connect to the site, search, preview, download */
+/* download.js — the Download page (/download): connect to the site, search or see the newest manga, preview, download */
 (() => {
   const { $, getJson, post, el, store, params } = MM;
   const OFFLINE = "Nothing is sent to the site until you press Connect.";
@@ -60,13 +60,12 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); refreshList(); } });   // another tab may have changed it
 
   // ---------- search ----------
-  let last = null, page = 0, searching = false, count = 0, hidden = 0;
-  const ids = new Set();              // a new upload moves everything, so the next page can repeat a manga
+  let searching = false;
 
   function updateButtons() {
     const ready = current === "connected" && !searching;
-    $("go").disabled = !ready;
-    $("more").disabled = !ready;
+    $("go").disabled = $("recent").disabled = $("more").disabled = !ready;
+    document.querySelectorAll(".preview-makers button").forEach((button) => { button.disabled = !ready; });
     $("download").disabled = $("resume").disabled = current !== "connected";
     $("jobs").querySelectorAll("button").forEach((button) => { button.disabled = current !== "connected"; });
     $("go").textContent = searching ? "Searching…" : "Search";
@@ -97,13 +96,72 @@
     return box;
   }
 
+  // ---------- views ----------
+  // Every search, and the newest manga, is a view of its own: a list that stays as it is while another one is shown. So going back,
+  // also with the Back button of the browser, shows the same manga at the same place, and the site is not asked again.
+  // view: { id, question, title, from: the view that Back goes to, grid, cards: id -> the card, page, hidden, total, more, top }
+  const views = new Map();            // id -> view: the one that is shown and those behind it
+  let shown = null, viewNumber = 0;
+  history.scrollRestoration = "manual";        // the place is remembered here
+
+  const newView = (question) => ({
+    id: Date.now() + "-" + (++viewNumber),     // the browser remembers it longer than this page lives
+    question, title: question.recent ? "Recent manga" + (question.language ? " in " + FLAGS[question.language][0] : "") : question.text,
+    from: null, grid: el("div", { className: "grid" }), cards: new Map(), page: 0, hidden: 0, total: null, more: false, top: null,
+  });
+
+  // A new view. It becomes a step in the browser, or takes over the step of the preview it was opened from
+  function openView(view) {
+    const instead = !shown || closePreview;
+    if (closePreview) closePreview(true);
+    view.from = shown;
+    history[instead ? "replaceState" : "pushState"]({ view: view.id }, "");
+    views.clear();                             // the ones only the Forward button could reach are gone now
+    for (let one = view; one; one = one.from) views.set(one.id, one);
+    showView(view);
+  }
+
+  function showView(view) {
+    if (view === shown) return;
+    if (shown) shown.top = shown.grid.getBoundingClientRect().top;
+    shown = view;
+    $("results").hidden = !view;
+    $("grid").replaceChildren(...(view ? [view.grid] : []));
+    showCount();
+    if (!view) return;
+    if (!view.question.recent) { $("kind").value = view.question.kind; $("text").value = view.question.text; }
+    // measured from the list itself, because what is above it may be higher or lower now
+    if (view.top !== null) window.scrollBy({ top: view.grid.getBoundingClientRect().top - view.top, behavior: "instant" });
+    else if ($("results").getBoundingClientRect().top < 0) $("results").scrollIntoView({ behavior: "instant" });
+  }
+
+  function showCount() {
+    $("more").hidden = !shown || !shown.more;
+    if (!shown) return;
+    const count = shown.cards.size;
+    $("heading").textContent = shown.title;
+    $("count").textContent = count + (shown.total ? " of " + shown.total.toLocaleString("en") : "") + " manga" + (shown.hidden ? ", " + shown.hidden + " hidden" : "");
+    $("back").hidden = !shown.from;
+    $("back").textContent = shown.from ? "← Back to " + shown.from.title : "";
+    note(count ? "" : shown.hidden ? "Everything here was hidden by your filter." :
+      shown.question.recent ? "The site shows no manga here." : "Nothing was found. Check the spelling, or try Any text.");
+  }
+
+  window.addEventListener("popstate", (event) => {
+    if (closePreview) closePreview(true);
+    const view = views.get(event.state && event.state.view) || null;
+    showView(view);
+    if (!view) note("These results are gone, because the page was loaded again.");
+  });
+  $("back").onclick = () => history.back();
+
   const siteUrl = (id) => "https://nhentai.net/g/" + id + "/";
 
   // ---------- preview ----------
   // The small pictures of all pages, in a window over the results. The page behind stays as it is. Only small ones on purpose:
   // this is for choosing, not for reading. The Back button of the browser closes it too, instead of leaving the page.
-  let closePreview = null;            // only while it is open
-  window.addEventListener("popstate", () => { if (closePreview) closePreview(true); });
+  // A click on an artist or a group searches for it, and going back from there leads to the results again.
+  let closePreview = null;            // only while it is open. closePreview(true): the step below is already taken away, or used
 
   async function showPreview(manga) {
     if (closePreview) return;
@@ -122,6 +180,20 @@
       body);
     dialog.setAttribute("aria-label", "Preview of " + manga.title);
 
+    const problem = el("p", { className: "preview-problem" });
+    problem.setAttribute("role", "status");
+    const maker = (kind) => (name) => el("button", { type: "button", className: "chip", title: "Search for this " + kind, onclick: async () => {
+      const now = shown.question;
+      if (now.kind === kind && now.text.toLowerCase() === name.toLowerCase()) return dialog.close();       // these are the results behind
+      problem.textContent = "Searching for " + name + "…";
+      problem.classList.remove("bad");
+      const error = await search({ text: name, kind, ...filter() }, () => dialog.open);
+      if (!error) return;
+      problem.textContent = error;
+      problem.classList.add("bad");
+    } }, name);
+    const makers = (word, kind, names) => names.length ? [el("span", {}, word + (names.length > 1 ? "s" : "")), ...names.map(maker(kind))] : [];
+
     let wentBack = false;
     closePreview = (back) => { wentBack = back; dialog.close(); };
     MM.closesOutside(dialog);
@@ -134,13 +206,17 @@
       refresh();                                         // the connection may have ended
     };
     document.body.append(dialog);
-    history.pushState(null, "");
+    history.pushState(history.state, "");
     dialog.showModal();
     body.focus();
 
     try {
-      const { pages } = await post("/api/download/preview", { id: manga.id });
+      const { pages, artists, groups } = await post("/api/download/preview", { id: manga.id });
       if (!dialog.isConnected) return;
+      if (artists.length || groups.length) {
+        body.before(el("div", { className: "preview-makers" }, ...makers("Artist", "artist", artists), ...makers("Group", "group", groups), problem));
+        updateButtons();
+      }
       body.replaceChildren(el("div", { className: "preview-grid" }, ...pages.map((there, i) => {
         const box = el("div", { className: "preview-page" });
         if (there) {
@@ -156,7 +232,7 @@
   }
 
   // A click opens the preview. It is still a link, so Ctrl-click and the middle button open the manga on the site
-  function card(manga) {
+  function card(view, manga) {
     const cover = el("div", { className: "cover" }, el("div", { className: "initial" }, (manga.title.trim()[0] || "?").toUpperCase()));
     if (manga.cover) {
       const img = el("img", { loading: "lazy", alt: "", src: "/api/download/cover?id=" + manga.id });
@@ -175,18 +251,17 @@
     const tick = el("button", { type: "button", className: "tick", title: "Select for download", onclick: () => select(manga.id, !picked.has(manga.id)) }, "✓");
     tick.setAttribute("aria-label", "Select " + manga.title);
     box.append(tick);
-    cards.set(manga.id, { box, cover, tick, have: null });
-    if (manga.have) mark(manga.id, manga.have);
-    select(manga.id, picked.has(manga.id));
+    view.cards.set(manga.id, { box, cover, tick, have: null });
+    if (manga.have) mark(view, manga.id, manga.have);
+    showPicked(view, manga.id);
     return box;
   }
 
   // ---------- choosing ----------
-  const cards = new Map();            // id -> the card on the page
-  const picked = new Set();           // also from earlier searches
+  const picked = new Set();           // of all views, also of those that are gone
 
-  function mark(id, have) {
-    const card = cards.get(id);
+  function mark(view, id, have) {
+    const card = view.cards.get(id);
     if (!card || card.have) return;
     card.have = have;
     card.box.classList.add("have");
@@ -195,14 +270,19 @@
 
   function select(id, on) {
     if (on) picked.add(id); else picked.delete(id);
-    const card = cards.get(id);
-    if (card) { card.box.classList.toggle("picked", on); card.tick.setAttribute("aria-pressed", on); }
+    views.forEach((view) => showPicked(view, id));
     $("selected-bar").hidden = !picked.size;
     $("selected-count").textContent = picked.size + " selected";
     $("download").textContent = "Download " + picked.size;
   }
 
-  $("select-new").onclick = () => cards.forEach((card, id) => { if (!card.have && !busyIds.has(id)) select(id, true); });
+  function showPicked(view, id) {
+    const card = view.cards.get(id);
+    if (!card) return;
+    card.box.classList.toggle("picked", picked.has(id)); card.tick.setAttribute("aria-pressed", picked.has(id));
+  }
+
+  $("select-new").onclick = () => shown.cards.forEach((card, id) => { if (!card.have && !busyIds.has(id)) select(id, true); });
   $("select-none").onclick = () => [...picked].forEach((id) => select(id, false));
 
   // ---------- the list of downloads ----------
@@ -234,7 +314,7 @@
       if (!rows.has(job.id)) rows.set(job.id, row(job));
       const item = rows.get(job.id), running = job.state === "running";
       if (running || job.state === "waiting") busyIds.add(job.id);
-      if (job.state === "saved") mark(job.id, "zip");
+      if (job.state === "saved") views.forEach((view) => mark(view, job.id, "zip"));
       item.box.dataset.state = job.state;
       item.text.textContent = {
         waiting: "Waiting", saved: "Saved" + (job.why ? ". " + job.why : ""), failed: "Failed: " + job.why,
@@ -287,26 +367,30 @@
   $("clear-saved").onclick = () => list(post("/api/download/clear", { state: "saved" }));
   $("clear-failed").onclick = () => list(post("/api/download/clear", { state: "failed" }));
 
-  async function search(question, wanted) {
-    if (searching || current !== "connected") return;
+  // The next page of a view. Returns why it did not work, or nothing.
+  async function load(view) {
+    if (searching || current !== "connected") return "Not connected, or still searching.";
     searching = true; updateButtons(); note("");
+    let problem;
     try {
-      const found = await post("/api/download/search", { ...question, page: wanted });
-      if (wanted === 1) { $("grid").replaceChildren(); ids.clear(); cards.clear(); count = hidden = 0; }
-      last = question; page = wanted;
-      const fresh = found.manga.filter((manga) => !ids.has(manga.id));
-      fresh.forEach((manga) => ids.add(manga.id));
-      $("grid").append(...fresh.map(card));
-      count += fresh.length; hidden += found.hidden;
-      $("heading").textContent = question.text;
-      $("count").textContent = count + (found.total ? " of " + found.total.toLocaleString("en") : "") + " manga" + (hidden ? ", " + hidden + " hidden" : "");
-      $("results").hidden = false;
-      $("more").hidden = !found.more;
-      if (!count) note(hidden ? "Everything here was hidden by your filter." : "Nothing was found. Check the spelling, or try Any text.");
-    } catch (error) { note(error.message, true); }
+      const found = await post(view.question.recent ? "/api/download/recent" : "/api/download/search", { ...view.question, page: view.page + 1 });
+      // a new upload moves everything, so this page can repeat a manga
+      found.manga.forEach((manga) => { if (!view.cards.has(manga.id)) view.grid.append(card(view, manga)); });
+      Object.assign(view, { page: view.page + 1, hidden: view.hidden + found.hidden, total: found.total, more: found.more });
+    } catch (error) { problem = error.message; }
     searching = false; updateButtons();
     refresh();                        // the connection may have ended
+    return problem;
   }
+
+  // Show the answer in a new view. wanted: asked when it is there, it may not be needed any more. Returns like load()
+  async function search(question, wanted = () => true) {
+    const view = newView(question), problem = await load(view);
+    if (!problem && wanted()) openView(view);
+    return problem;
+  }
+  const say = (problem) => { if (problem) note(problem, true); };
+  const filter = () => ({ hide: $("hide").value, account: $("account").checked });
 
   function showFilter() {
     const some = $("hide").value.split(/[,\n]/).filter((word) => word.trim()).length + ($("account").checked ? 1 : 0);
@@ -317,9 +401,14 @@
     event.preventDefault();
     const text = $("text").value.trim();
     if (!text) return $("text").focus();
-    search({ text, kind: $("kind").value, hide: $("hide").value, account: $("account").checked }, 1);
+    search({ text, kind: $("kind").value, ...filter() }).then(say);
   };
-  $("more").onclick = () => search(last, page + 1);
+  $("recent").onclick = () => search({ recent: true, language: $("language").value, ...filter() }).then(say);
+  $("more").onclick = async () => {
+    const view = shown, problem = await load(view);
+    if (problem) say(problem);
+    else if (view === shown) showCount();
+  };
 
   // remembered in this browser
   const KEPT = "mm:download";
@@ -328,9 +417,10 @@
   if (["artist", "group", "text"].includes(kept.kind)) $("kind").value = kept.kind;
   if (typeof kept.hide === "string") $("hide").value = kept.hide;
   $("account").checked = kept.account !== false;
-  for (const id of ["kind", "hide", "account"]) $(id).addEventListener("input", () => {
+  if (FLAGS[kept.language]) $("language").value = kept.language;
+  for (const id of ["kind", "hide", "account", "language"]) $(id).addEventListener("input", () => {
     if (id === "kind") kept.kind = $("kind").value;        // only a choice made here, not one from an author page
-    store.set(KEPT, JSON.stringify({ kind: kept.kind, hide: $("hide").value, account: $("account").checked }));
+    store.set(KEPT, JSON.stringify({ kind: kept.kind, language: $("language").value, ...filter() }));
     showFilter();
   });
   showFilter();

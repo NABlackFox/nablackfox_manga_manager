@@ -1,11 +1,11 @@
-"""The Download page: connect to the site, search, show covers and previews, and download zips. The work is done in core/site."""
+"""The Download page: connect to the site, search or see the newest manga, show covers and previews, and download zips. The work is done in core/site."""
 import config
 from core.owned import Owned
 from core.site.connection import Site, SiteError
 from core.site.covers import Covers
 from core.site.downloads import Downloads
 from core.site.previews import Previews
-from core.site.search import KINDS, Pace, Search, TooFast, hidden_tags, query_for
+from core.site.search import KINDS, LANGUAGES, Pace, Search, TooFast, hidden_tags, query_for, recent_query
 from web.shared.requests import ActionError
 
 MAX_PAGE = 10000
@@ -70,19 +70,40 @@ def _too_fast(limit):
   return ActionError(f"That was a lot of searches and previews in a short time. Wait {limit.seconds} seconds, so the site does not block you.", 429)
 
 
+def _wanted(request):
+  """(names of hidden tags, their numbers, page) of a search or the newest manga."""
+  hide, page = request.data.get("hide", ""), request.data.get("page", 1)
+  if not isinstance(hide, str) or type(page) is not int or not 1 <= page <= MAX_PAGE:
+    raise ActionError("Bad request.")
+  return *hidden_tags(hide), page
+
+
 def search(request):
   """One page of results. Hidden ones are left out, but counted."""
-  data, downloader = request.data, request.downloader
-  text, kind, hide, page = data.get("text"), data.get("kind"), data.get("hide", ""), data.get("page", 1)
-  if not isinstance(text, str) or kind not in KINDS or not isinstance(hide, str) or type(page) is not int or not 1 <= page <= MAX_PAGE:
+  text, kind = request.data.get("text"), request.data.get("kind")
+  if not isinstance(text, str) or kind not in KINDS:
     raise ActionError("Bad request.")
-  names, numbers = hidden_tags(hide)
+  names, numbers, page = _wanted(request)
   query = query_for(text, kind, names)
   if not query:
     raise ActionError("Type a name first.")
+  return _results(request, request.downloader.search.page, query, page, numbers)
 
+
+def recent(request):
+  """One page of the newest manga of the whole site, like search()."""
+  language = request.data.get("language", "")
+  if language not in ("", *LANGUAGES.values()):
+    raise ActionError("Bad request.")
+  names, numbers, page = _wanted(request)
+  return _results(request, request.downloader.search.recent, recent_query(language, names), page, numbers)
+
+
+def _results(request, ask, query, page, numbers):
+  """What ask(query, page) finds, without the hidden ones, and which of them are already here."""
+  data, downloader = request.data, request.downloader
   try:
-    found = downloader.search.page(query, page)
+    found = ask(query, page)
     if found["manga"] and downloader.site.connected:
       downloader.covers.know_servers()
   except TooFast as limit:
@@ -114,12 +135,12 @@ def cover(request):
 
 
 def preview(request):
-  """{"pages": [is there a small picture of page 1, of page 2, ...]} of a found manga."""
+  """Which pages of a found manga have a small picture, its artists and its groups."""
   gallery_id = request.data.get("id")
   if type(gallery_id) is not int:
     raise ActionError("Bad request.")
   try:
-    return {"pages": request.downloader.previews.pages(gallery_id)}
+    return request.downloader.previews.about(gallery_id)
   except LookupError:
     raise ActionError("Search for this manga again first.", 409) from None
   except TooFast as limit:

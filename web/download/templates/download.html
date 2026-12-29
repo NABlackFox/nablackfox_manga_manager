@@ -41,10 +41,20 @@
       <input class="field" type="search" id="text" data-slash placeholder="Name" aria-label="Name" maxlength="200" autocomplete="off" spellcheck="false">
       <button class="btn" id="go" disabled>Search</button>
     </div>
+    <div class="recent-row">
+      <button class="btn ghost" id="recent" type="button" disabled>Show recent</button>
+      <select class="field" id="language" aria-label="Language of the recent manga">
+        <option value="">All languages</option>
+        <option value="english">English</option>
+        <option value="japanese">Japanese</option>
+        <option value="chinese">Chinese</option>
+      </select>
+      <span>The newest manga of the whole site</span>
+    </div>
     <details id="filters">
       <summary>Hide tags <span id="filter-state"></span></summary>
       <textarea class="field" id="hide" rows="2" maxlength="2000" spellcheck="false" aria-label="Tags to hide" placeholder="some tag, another tag, 12345"></textarea>
-      <p class="hint">Names or tag numbers, with commas in between. They are used from the next search on.</p>
+      <p class="hint">Names or tag numbers, with commas in between. They are used from the next search on, also for the recent manga.</p>
       <label><input type="checkbox" id="account" checked> Also hide what is blacklisted on my account</label>
     </details>
   </form>
@@ -63,11 +73,12 @@
   </section>
 
   <section id="results" hidden>
+    <button class="btn ghost back" id="back" type="button" hidden></button>
     <div class="page-title">
       <h1 id="heading"></h1><span class="count" id="count"></span>
       <div class="tools"><button class="chip" id="select-new" type="button">Select all new</button></div>
     </div>
-    <div class="grid" id="grid"></div>
+    <div id="grid"></div>
   </section>
   <p class="find-note" id="note" role="status"></p>
   <button class="toggle" id="more" type="button" hidden>Load more</button>

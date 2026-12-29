@@ -29,6 +29,8 @@
 .find-row select { width: auto; }
 .find-row input { flex: 1; min-width: 0; }
 .find-row .btn { min-width: 120px; }
+.recent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; color: var(--dim); font-size: 13px; }
+.recent-row .field { width: auto; }
 .find details { margin-top: 12px; color: var(--dim); font-size: 13px; }
 .find summary { width: max-content; max-width: 100%; cursor: pointer; }
 .find summary:hover { color: var(--ink); }
@@ -38,6 +40,13 @@
 .find-note { margin: 24px 0 0; color: var(--dim); text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
 .find-note:empty { display: none; }
 .find-note.bad { color: var(--danger); }
+
+#results { scroll-margin-top: calc(var(--header-h) + 16px); }
+/* stays in sight, so the way back is never far */
+.back {
+  position: sticky; top: calc(var(--header-h) + 10px); z-index: 5; max-width: 100%; margin: 0 0 16px;
+  display: block; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow);
+}
 
 /* already here */
 .have .cover img { opacity: .45; }
@@ -92,6 +101,15 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .preview-bar .linklike { color: var(--dim); font-size: 13px; }
+.preview-makers {
+  display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; max-height: 30%; padding: 10px 14px; overflow-y: auto;
+  color: var(--dim); font-size: 13px; border-bottom: 1px solid var(--line); scrollbar-width: thin;
+}
+.preview-makers .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-makers .chip + span { margin-left: 8px; }
+.preview-problem { margin: 0; }
+.preview-problem:empty { display: none; }
+.preview-problem.bad { color: var(--danger); }
 .preview-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; }
 .preview-page { aspect-ratio: 5 / 7; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }

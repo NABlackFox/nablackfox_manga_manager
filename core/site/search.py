@@ -1,4 +1,4 @@
-"""Searching the site. What comes back is from the internet: every value is checked for its type and length."""
+"""Searching the site, and its newest manga. What comes back is from the internet: every value is checked for its type and length."""
 import re
 import threading
 import time
@@ -7,6 +7,7 @@ from collections import OrderedDict, deque
 from core.site.connection import SiteError
 
 PER_MINUTE = 12                     # searches and previews together, the site's limit is not documented
+RECENT_PER_PAGE = 50                # the site allows 100. A search always gives 25
 REMEMBER_SECONDS = 600
 MAX_REMEMBERED = 60
 MAX_TEXT = 200
@@ -41,21 +42,35 @@ class Pace:
       self._asked.append(now)
 
 
-def _clean(text):
+def clean_words(text):
   """Words for a query. Quotes would end the name too early, and strange characters mean nothing to the site."""
   return " ".join(re.sub(r'["\\\x00-\x1f]', " ", text).split())[:MAX_TEXT]
 
 
 def hidden_tags(text):
   """'some tag, 12345' -> (names, numbers)"""
-  words = [word for word in map(_clean, re.split(r"[,\n]", text)) if word][:MAX_HIDDEN]
+  words = [word for word in map(clean_words, re.split(r"[,\n]", text)) if word][:MAX_HIDDEN]
   return ([word for word in words if not word.isdecimal()], {int(word) for word in words if word.isdecimal() and len(word) < 12})
 
 
 def query_for(text, kind, names):
   """What the site is asked, or "" when there is nothing to search. The site itself leaves the named tags out."""
-  text = _clean(text)
-  return " ".join([KINDS[kind].format(text)] + [f'-tag:"{name}"' for name in names]) if text else ""
+  text = clean_words(text)
+  return " ".join([KINDS[kind].format(text), *_without(names)]) if text else ""
+
+
+def recent_query(language, names):
+  """The search for the newest manga in one language, or without some tags. "" when all are wanted.
+
+  pages:>0 is true for every manga. It is there because a search with nothing but tags to leave out may not be allowed.
+  """
+  if not language and not names:
+    return ""
+  return " ".join([f"language:{language}" if language else "pages:>0", *_without(names)])
+
+
+def _without(names):
+  return [f'-tag:"{name}"' for name in names]
 
 
 def _number(value):
@@ -88,17 +103,29 @@ class Search:
       when, answer = self._remembered.get((query, page), (0, None))
       if answer and time.monotonic() - when < REMEMBER_SECONDS:
         return answer
-      if not self._site.connected:
-        raise SiteError(self._site.view()["state"])
-      self._pace.count()
-    raw = self._site.get("/search", query=query, sort="date", page=page)
-    if not isinstance(raw, dict) or not isinstance(raw.get("result"), list):
-      raise SiteError("problem")
-    answer = {"manga": [manga for manga in map(_manga, raw["result"]) if manga], "pages": _number(raw.get("num_pages")),
-              "total": _number(raw.get("total")) or None}
+    answer = self._ask("/search", query=query, sort="date", page=page)
     with self._lock:
       self._remembered[query, page] = (time.monotonic(), answer)
       self._remembered.move_to_end((query, page))
       while len(self._remembered) > MAX_REMEMBERED:
         self._remembered.popitem(last=False)
     return answer
+
+  def recent(self, query, page):
+    """The newest manga of the whole site, like page(). query: from recent_query.
+
+    Never remembered. New ones move all others down, so a new page 1 followed by an old page 2 would leave some out.
+    """
+    if query:
+      return self._ask("/search", query=query, sort="date", page=page)
+    return self._ask("/galleries", page=page, per_page=RECENT_PER_PAGE)
+
+  def _ask(self, path, **params):
+    if not self._site.connected:
+      raise SiteError(self._site.view()["state"])
+    self._pace.count()
+    raw = self._site.get(path, **params)
+    if not isinstance(raw, dict) or not isinstance(raw.get("result"), list):
+      raise SiteError("problem")
+    return {"manga": [manga for manga in map(_manga, raw["result"]) if manga], "pages": _number(raw.get("num_pages")),
+            "total": _number(raw.get("total")) or None}
