@@ -9,14 +9,12 @@ def normalize_name(name):
   return " ".join(re.findall(r"[a-z0-9]+", folded) or folded.split())
 
 
-def author_names(zip_name):
-  """The names in the first [ ] of a zip name: [group], or [group, artist] for "[Group (Artist)]". Empty without one.
+def names_in_title(title):
+  """The names in the [ ] a title starts with: [group], or [group, artist] for "[Group (Artist)]". Empty without one.
 
-    nhentai-325605 - (C94) [micro page (Kuromotokun)] ...     ->  ["micro page", "Kuromotokun"]
-    nhentai-430708 - [Kuromotokun] ...                        ->  ["Kuromotokun"]
-    nhentai-516648.zip                                        ->  []
+  An event in ( ) may stand before it: "(C94) [micro page (Kuromotokun)] ..."
   """
-  match = re.match(r"^nhentai-\d+\s*-\s*(?:\([^)]*\)\s*)*\[([^\]]+)\]", zip_name, re.IGNORECASE)
+  match = re.match(r"(?:\([^)]*\)\s*)*\[([^\]]+)\]", title)
   if not match:
     return []
   group = match.group(1).strip()
@@ -24,6 +22,17 @@ def author_names(zip_name):
   if not artist:
     return [group]
   return [name for name in (group[:artist.start()].strip(), artist.group(1).strip()) if name]
+
+
+def author_names(zip_name):
+  """The names in the title of a zip name, see names_in_title. Empty without one.
+
+    nhentai-325605 - (C94) [micro page (Kuromotokun)] ...     ->  ["micro page", "Kuromotokun"]
+    nhentai-430708 - [Kuromotokun] ...                        ->  ["Kuromotokun"]
+    nhentai-516648.zip                                        ->  []
+  """
+  start = re.match(r"nhentai-\d+\s*-\s*", zip_name, re.IGNORECASE)
+  return names_in_title(zip_name[start.end():]) if start else []
 
 
 def find_author_folder(zip_name, author_folders):

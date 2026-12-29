@@ -182,7 +182,7 @@
 
     const problem = el("p", { className: "preview-problem" });
     problem.setAttribute("role", "status");
-    const maker = (kind) => (name) => el("button", { type: "button", className: "chip", title: "Search for this " + kind, onclick: async () => {
+    const maker = (kind) => (name) => el("button", { type: "button", className: "chip", title: "Search for this " + (kind === "text" ? "name" : kind), onclick: async () => {
       const now = shown.question;
       if (now.kind === kind && now.text.toLowerCase() === name.toLowerCase()) return dialog.close();       // these are the results behind
       problem.textContent = "Searching for " + name + "…";
@@ -192,7 +192,7 @@
       problem.textContent = error;
       problem.classList.add("bad");
     } }, name);
-    const makers = (word, kind, names) => names.length ? [el("span", {}, word + (names.length > 1 ? "s" : "")), ...names.map(maker(kind))] : [];
+    const makers = (word, kind, names) => names.length ? [el("span", {}, word), ...names.map(maker(kind))] : [];
 
     let wentBack = false;
     closePreview = (back) => { wentBack = back; dialog.close(); };
@@ -211,12 +211,13 @@
     body.focus();
 
     try {
-      const { pages, artists, groups } = await post("/api/download/preview", { id: manga.id });
+      const { pages, artists, groups, from_title: inTitle } = await post("/api/download/preview", { id: manga.id });
       if (!dialog.isConnected) return;
-      if (artists.length || groups.length) {
-        body.before(el("div", { className: "preview-makers" }, ...makers("Artist", "artist", artists), ...makers("Group", "group", groups), problem));
-        updateButtons();
-      }
+      // names that are only in the title have no tag, so just a search for any text can find them
+      const found = [...makers(artists.length > 1 ? "Artists" : "Artist", "artist", artists), ...makers(groups.length > 1 ? "Groups" : "Group", "group", groups),
+        ...makers("From the title", "text", inTitle)];
+      body.before(el("div", { className: "preview-makers" }, ...(found.length ? found : ["The site names no artist or group for this one."]), problem));
+      updateButtons();
       body.replaceChildren(el("div", { className: "preview-grid" }, ...pages.map((there, i) => {
         const box = el("div", { className: "preview-page" });
         if (there) {

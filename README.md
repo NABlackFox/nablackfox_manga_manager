@@ -199,7 +199,7 @@ The lists are gone when the page is loaded again or closed.
 
 Shows the small pictures of all pages in a window over the results, to see what is in a manga before you download it. It is for choosing, not for reading: there are no big pictures.
 
-- A click on an **artist** or a **group** at the top searches for that name.
+- A click on an **artist** or a **group** at the top searches for that name. When the site has no tag for one of them, which is common for new uploads, the names in the `[ ]` of the title are shown as **From the title**. These search for **Any text**.
 - **Select for download** does the same as the circle on the cover.
 - **Open on the site** opens the manga there, in a new tab. Ctrl-click or the middle mouse button on a cover does that too.
 - **Close**, `Esc`, a click outside or the Back button of the browser closes it. The results are still there, at the same place.

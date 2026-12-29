@@ -562,8 +562,22 @@ class PreviewTest(ConnectedTest):
         tag("artist", "some one"), tag("tag", "x"), tag("group", ' the "circle" '), tag("artist", "other"), tag("artist", "some one"),
         tag("artist", 5), tag("artist", " "), {"type": "artist"}, "x", None]})
     for _ in range(2):
-      self.assertEqual({"pages": [True], "artists": ["some one", "other"], "groups": ["the circle"]}, self.ok("/api/download/preview", {"id": 2}))
+      self.assertEqual({"pages": [True], "artists": ["some one", "other"], "groups": ["the circle"], "from_title": []}, self.ok("/api/download/preview", {"id": 2}))
     self.assertEqual(1, len(self.asked("/api/v2/galleries/2")))
+
+  def test_names_from_the_title(self):
+    """Only when the site has no tag for the artist or the group, and never a name that is already in a tag."""
+    artist, group = {"type": "artist", "name": "some one"}, {"type": "group", "name": "circle"}
+    full = "(C99) [Circle (Some One)] Book [English]"
+    for number, (tags, english, japanese, names) in enumerate((
+        ([], full, None, ["Circle", "Some One"]), ([artist], full, None, ["Circle"]), ([group], full, None, ["Some One"]), ([artist, group], full, None, []),
+        ([artist], "[Some-One] Book", None, []), ([], '[A "b", C] Book', None, ["A b", "C"]), ([], "Book [Digital]", "[作者、他] 本", ["作者", "他"]),
+        ([], "Book", None, []), ([], 5, [], []), ([group], "Book", None, [])), start=100):
+      with self.subTest(english=english, tags=tags):
+        self.server.downloader.previews.remember(number)                    # as if it was found
+        self.fake.answers[f"/api/v2/galleries/{number}"] = (200, {"pages": [{"thumbnail": "a.jpg"}], "tags": tags, "title": {"english": english, "japanese": japanese}})
+        with mock.patch.object(search, "PER_MINUTE", 100):
+          self.assertEqual(names, self.ok("/api/download/preview", {"id": number})["from_title"])
 
   def test_found_in_the_newest_manga(self):
     self.fake.answers["/api/v2/galleries"] = results(found(3))
