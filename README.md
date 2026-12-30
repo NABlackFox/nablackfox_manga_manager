@@ -156,6 +156,13 @@ Press **Admin** at the top of any page.
 - A name that counts **more** chapters than are marked is not ticked for you: maybe the name is right and a marker is missing.
 - Broken markers (a chapter is missing, marked twice, or in the wrong order, also sub chapters) are only shown, with a link to the Edit page. Fix the markers there and check again.
 
+**Find duplicates** lists manga that are in the library twice, next to each other, with cover, pages, likes and language:
+
+- **Same number**: the same gallery is in two folders, also when it is a chapter of a merged manga.
+- **Same title**: two manga of one author with the same title. `[ ]`, `{ }` and `( )` do not count, except a `( )` with a number in it, such as `(Part 2)`. Two different languages are not duplicates.
+
+Looking changes nothing and nothing is chosen for you. **Delete** asks first and moves that folder to the recycle bin. A number of a chapter that you [replaced](#replace-a-chapter) stays with the merged manga, so its old version is shown here too when it is still in the library.
+
 Long work shows a progress bar and a **Stop** button. Stopping is always safe, and you can close the page meanwhile. Only one change runs at a time, and pressing Enter in the terminal waits until the current step is finished.
 
 <details>
@@ -599,7 +606,7 @@ core/            DOES the work
   known_authors.py  is a manga on the site by an author who has a folder
   zips/          find the author of a zip, move it, check and unzip it
   chapters/      chapter markers, sub chapters and folder names; re-arrange and replace chapters
-  manga/         merge manga, delete pages
+  manga/         merge manga, delete pages, find duplicates
   webp/          convert images, remember finished folders
   site/          the only code that connects to the internet, and only after Connect was pressed
 terminal/        SHOWS it in the terminal
@@ -633,6 +640,7 @@ docs/images/     the pictures in this file
 | putting chapters in another order | `core/chapters/rearrange.py` |
 | replacing a chapter | `core/chapters/replace_chapter.py` |
 | when a chapter name counts as wrong | `core/chapters/check_names.py` |
+| when two manga count as duplicates | `core/manga/duplicates.py` |
 | where *Start chapter here* puts a chapter | `core/chapters/new_chapter.py` |
 | making a sub chapter or a full chapter | `core/chapters/kind.py`, and `renumber.py` for the new numbers |
 | which numbers sub chapters can have | `core/chapters/number.py`, and `PAGE_RE` in `core/pages.py` |
@@ -644,6 +652,7 @@ docs/images/     the pictures in this file
 | the menu and the search box at the top | `nav.html` and `search.html` in `web/shared/templates/partials/` |
 | what a button in the browser does | its page's `static/js/` |
 | what a popup in the browser asks | the `MM.ask` or `MM.tell` in its page's `static/js/` |
+| the Admin page | `admin.js` in `web/admin/static/js/`, and `admin-….js` for a tool of its own |
 | the Edit page | `edit.js` in `web/admin/static/js/`, and one `edit-….js` file per tool |
 | lists whose rows can be dragged (merge mode, Re-arrange) | `web/shared/static/js/drag.js` |
 | merge mode | `web/library/static/js/merge.js` |

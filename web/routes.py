@@ -2,7 +2,7 @@
 
 Every function gets a Request (shared/requests.py). An ActionError becomes a message on the page.
 """
-from web.admin import convert, edit, names, new_chapter, rearrange, replace_chapter, zips
+from web.admin import convert, duplicates, edit, names, new_chapter, rearrange, replace_chapter, zips
 from web.download import download
 from web.library import changes, library, pictures
 from web.shared import jobs
@@ -25,6 +25,7 @@ READS = {
     "/api/admin/downloads": (zips.downloads, True),
     "/api/admin/waiting": (zips.waiting, True),
     "/api/admin/names": (names.check, True),
+    "/api/admin/duplicates": (duplicates.look, True),
     "/api/job": (jobs.job_status, False),           # shows the progress of a change, so it must not wait for it
     "/api/download/state": (download.state, False),
     "/api/download/list": (download.downloads, False),

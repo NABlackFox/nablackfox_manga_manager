@@ -493,3 +493,51 @@ class AdminTest(WebTest):
     DOWNLOADS.rename(DOWNLOADS.with_name("away"))
     self.refused(404, "/api/admin/downloads", says="The download folder cannot be read")
     DOWNLOADS.with_name("away").rename(DOWNLOADS)
+
+
+class DuplicatesTest(WebTest):
+  """Admin > Find duplicates. Only looks; deleting is the same as in the library."""
+
+  def found(self):
+    before = snapshot()
+    answer = self.ok("/api/admin/duplicates")["found"]
+    self.assertEqual(before, snapshot())
+    return [(one["rule"], one["what"], sorted(item["name"] for item in one["manga"])) for one in answer]
+
+  def test_same_number(self):
+    make_manga("Alpha", "All Chapters 1-3", 1, meta={"id": 1, "ids": [1, 2, 3]})
+    make_manga("Alpha", "Two", 1, meta={"id": 2})
+    make_manga("Beta", "nhentai-3 - Three", 1)
+    make_manga("Beta", "nhentai-4 - Four", 1)
+    make_manga("Beta", "Zero", 1, meta={"id": 0})
+    make_manga("Gamma", "Zero again", 1, meta={"id": 0})
+    self.assertEqual([("number", [2, 3], ["All Chapters 1-3", "Two", "nhentai-3 - Three"])], self.found())        # one group, not two
+    self.ok("/api/manga/delete" + manga("Alpha", "All Chapters 1-3"), {})
+    self.assertEqual([], self.found())
+
+  def test_same_title(self):
+    def book(author, name, title=None, language=None, **more):
+      tags = [{"id": 1, "type": "language", "name": "translated"}] + ([{"id": 2, "type": "language", "name": language}] if language else [])
+      return make_manga(author, name, 1, meta={"title": {"english": title}, "tags": tags, **more} if title else None)
+    book("Alpha", "a", "(C99) [Alpha] Tea at Noon (Parody) [English]", "english")
+    book("Alpha", "b", "[Alpha] Tea at noon! {Someone}", "english")
+    book("Alpha", "c", "[Alpha] Tea at Noon", "japanese")                                # another language is another manga
+    book("Beta", "d", "[Beta] Tea at Noon", "english")                                   # and so is another author
+    self.assertEqual([("title", "Tea at Noon", ["a", "b"])], self.found())
+    book("Alpha", "nhentai-7 - [Alpha] Tea at Noon")                                     # does not say its language
+    self.assertEqual([["a", "b", "nhentai-7 - [Alpha] Tea at Noon"], ["c", "nhentai-7 - [Alpha] Tea at Noon"]], [names for _, _, names in self.found()])
+    for name in ("Boats (Part 1)", "Boats (Part 2)", "本 1", "本 2", "夜 1", "[x]", "[y]"):
+      book("Gamma", name)
+    self.assertEqual(2, len(self.found()))
+    book("Gamma", "[Gamma] 12 Boats (Part 2) Chapters 1-4")
+    self.assertEqual(("title", "Boats (Part 2)", ["Boats (Part 2)", "[Gamma] 12 Boats (Part 2) Chapters 1-4"]), self.found()[-1])
+
+  def test_both_and_strange(self):
+    """The same number and the same title are shown once. Empty folders and broken files are no problem."""
+    make_manga("Alpha", "A", 1, meta={"id": 5, "title": "Book"})
+    folder = make_manga("Alpha", "B", 2, meta={"id": 5, "title": "Book", "num_favorites": 7, "tags": ["x", {"type": "language", "name": "english"}, {"type": "language", "name": 5}]})
+    (LIBRARY / "Alpha" / "nhentai-5 - Empty").mkdir()
+    (make_manga("Alpha", "Broken", 1) / "meta.json").write_text("{", encoding="utf-8")
+    self.assertEqual([("number", [5], ["A", "B"])], self.found())
+    self.assertEqual({"author": "Alpha", "name": "B", "pages": 2, "v": f"{folder.stat().st_mtime_ns:x}", "favorites": 7, "galleries": 1, "languages": ["english"]},
+                     self.ok("/api/admin/duplicates")["found"][0]["manga"][1])

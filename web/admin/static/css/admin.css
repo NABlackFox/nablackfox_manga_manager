@@ -40,6 +40,16 @@
 .row-name a { color: inherit; }
 .row-name a:hover { color: var(--accent); }
 
+/* duplicates: a small cover, so two of the same are seen at once */
+.rows .double { grid-template-columns: 58px minmax(0, 1fr) auto; }
+.double-cover { display: block; aspect-ratio: 2 / 3; overflow: hidden; background: var(--surface-2); border-radius: 6px; }
+.double-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.double a { color: inherit; overflow-wrap: anywhere; }
+.double a:hover { color: var(--accent); }
+.double small { display: block; margin-top: 2px; color: var(--dim); }
+.double .btn { height: 32px; padding: 0 14px; font-size: 13px; }
+.double .btn:hover { border-color: var(--delete); color: var(--delete); }
+
 /* the running job */
 .job { border-color: var(--accent); }
 .job-head { display: flex; align-items: center; gap: 14px; }

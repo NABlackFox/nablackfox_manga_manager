@@ -76,6 +76,17 @@
       <span class="dim" id="names-state" role="status"></span>
     </div>
   </section>
+
+  <section class="tool" id="doubles">
+    <div class="tool-head"><h2>Find duplicates</h2></div>
+    <p class="dim">Finds manga that are in the library twice: with the same gallery number, also as a chapter of a merged manga, or with the same title in one author folder. Looking changes nothing; you decide which one goes.</p>
+    <ul class="rows" id="doubles-list" hidden></ul>
+    <p class="note" id="doubles-note"></p>
+    <div class="tool-actions">
+      <button class="btn ghost" id="doubles-look" type="button">Look for duplicates</button>
+      <span class="dim" id="doubles-state" role="status"></span>
+    </div>
+  </section>
 </main>
 
 {{> footer}}
@@ -83,5 +94,6 @@
 <script src="/static/js/common.js"></script>
 <script src="/static/js/dialog.js"></script>
 <script src="/static/js/admin.js"></script>
+<script src="/static/js/admin-duplicates.js"></script>
 </body>
 </html>
