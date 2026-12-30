@@ -96,10 +96,16 @@
     return box;
   }
 
+  // ---------- remembered in this browser ----------
+  const KEPT = "mm:download";
+  let kept = {};                      // kind, hide, account, language, mine
+  try { kept = JSON.parse(store.get(KEPT)) || {}; } catch (_) {}
+
   // ---------- views ----------
   // Every search, and the newest manga, is a view of its own: a list that stays as it is while another one is shown. So going back,
   // also with the Back button of the browser, shows the same manga at the same place, and the site is not asked again.
-  // view: { id, question, title, from: the view that Back goes to, grid, cards: id -> the card, page, hidden, total, more, top }
+  // view: { id, question, title, from: the view that Back goes to, grid, cards: id -> the card, page, hidden, total, more, top,
+  //         onlyMine: show only the authors of the library, last: where the newest manga began the last time }
   const views = new Map();            // id -> view: the one that is shown and those behind it
   let shown = null, viewNumber = 0;
   history.scrollRestoration = "manual";        // the place is remembered here
@@ -108,6 +114,7 @@
     id: Date.now() + "-" + (++viewNumber),     // the browser remembers it longer than this page lives
     question, title: question.recent ? "Recent manga" + (question.language ? " in " + FLAGS[question.language][0] : "") : question.text,
     from: null, grid: el("div", { className: "grid" }), cards: new Map(), page: 0, hidden: 0, total: null, more: false, top: null,
+    onlyMine: Boolean(question.recent && kept.mine), last: null,
   });
 
   // A new view. It becomes a step in the browser, or takes over the step of the preview it was opened from
@@ -138,12 +145,15 @@
   function showCount() {
     $("more").hidden = !shown || !shown.more;
     if (!shown) return;
-    const count = shown.cards.size;
+    const count = shown.cards.size, mine = [...shown.cards.values()].filter((card) => card.mine).length;
     $("heading").textContent = shown.title;
-    $("count").textContent = count + (shown.total ? " of " + shown.total.toLocaleString("en") : "") + " manga" + (shown.hidden ? ", " + shown.hidden + " hidden" : "");
+    $("count").textContent = (shown.onlyMine ? mine + " by my authors, in " : "") + count + (shown.total ? " of " + shown.total.toLocaleString("en") : "") + " manga"
+      + (shown.hidden ? ", " + shown.hidden + " hidden" : "");
+    $("only-mine").setAttribute("aria-pressed", shown.onlyMine);
+    shown.grid.classList.toggle("only-mine", shown.onlyMine);
     $("back").hidden = !shown.from;
     $("back").textContent = shown.from ? "← Back to " + shown.from.title : "";
-    note(count ? "" : shown.hidden ? "Everything here was hidden by your filter." :
+    note(count ? (shown.onlyMine && !mine ? "Nothing here is by an author who has a folder in the library." + (shown.more ? " Load more looks further." : "") : "") : shown.hidden ? "Everything here was hidden by your filter." :
       shown.question.recent ? "The site shows no manga here." : "Nothing was found. Check the spelling, or try Any text.");
   }
 
@@ -154,6 +164,32 @@
     if (!view) note("These results are gone, because the page was loaded again.");
   });
   $("back").onclick = () => history.back();
+  $("only-mine").onclick = () => {
+    shown.onlyMine = !shown.onlyMine;
+    if (shown.question.recent) { kept.mine = shown.onlyMine; store.set(KEPT, JSON.stringify(kept)); }        // a search starts with everything
+    showCount();
+  };
+
+  // ---------- where the newest manga began the last time ----------
+  // Remembered in this browser, for every language: the highest number of the first page, and when that was. It stays the same
+  // until the page is loaded again, so pressing Show recent twice does not move the line to the top.
+  const LAST = "mm:download-last";
+  const lastTimes = {};               // language -> { id, at } or null
+
+  function rememberFirst(view, manga) {
+    const language = view.question.language, highest = Math.max(...manga.map((one) => one.id));
+    let all = {};
+    try { all = JSON.parse(store.get(LAST)) || {}; } catch (_) {}
+    if (!(language in lastTimes)) lastTimes[language] = all[language] && Number.isInteger(all[language].id) ? all[language] : null;
+    view.last = lastTimes[language];
+    if (manga.length) store.set(LAST, JSON.stringify({ ...all, [language]: { id: highest, at: Date.now() } }));
+  }
+
+  function lastLine(view) {
+    const when = new Date(view.last.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    view.last = null;                 // only once in a list
+    return el("div", { className: "last-time" }, "The list began here the last time, on " + when);
+  }
 
   const siteUrl = (id) => "https://nhentai.net/g/" + id + "/";
 
@@ -243,16 +279,17 @@
     }
     if (FLAGS[manga.language]) cover.append(flag(manga.language));
     const facts = [manga.pages + " pages", "♥ " + manga.favorites.toLocaleString("en"), "#" + manga.id].join(" · ");
-    const box = el("div", { className: "card" },
+    const box = el("div", { className: "card" + (manga.author ? " mine" : "") },
       el("a", { className: "card-link", href: siteUrl(manga.id), target: "_blank", rel: "noopener noreferrer", onclick: (event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault(); showPreview(manga);
       } },
-        cover, el("div", { className: "name", title: manga.title }, manga.title), el("div", { className: "sub" }, facts)));
+        cover, el("div", { className: "name", title: manga.title }, manga.title), el("div", { className: "sub" }, facts),
+        ...(manga.author ? [el("div", { className: "by", title: "This author has a folder in the library" }, "★ " + manga.author)] : [])));
     const tick = el("button", { type: "button", className: "tick", title: "Select for download", onclick: () => select(manga.id, !picked.has(manga.id)) }, "✓");
     tick.setAttribute("aria-label", "Select " + manga.title);
     box.append(tick);
-    view.cards.set(manga.id, { box, cover, tick, have: null });
+    view.cards.set(manga.id, { box, cover, tick, have: null, mine: Boolean(manga.author) });
     if (manga.have) mark(view, manga.id, manga.have);
     showPicked(view, manga.id);
     return box;
@@ -283,7 +320,9 @@
     card.box.classList.toggle("picked", picked.has(id)); card.tick.setAttribute("aria-pressed", picked.has(id));
   }
 
-  $("select-new").onclick = () => shown.cards.forEach((card, id) => { if (!card.have && !busyIds.has(id)) select(id, true); });
+  $("select-new").onclick = () => shown.cards.forEach((card, id) => {       // only what can be seen
+    if (!card.have && !busyIds.has(id) && (card.mine || !shown.onlyMine)) select(id, true);
+  });
   $("select-none").onclick = () => [...picked].forEach((id) => select(id, false));
 
   // ---------- the list of downloads ----------
@@ -377,7 +416,12 @@
     try {
       const found = await post(view.question.recent ? "/api/download/recent" : "/api/download/search", { ...view.question, page: view.page + 1 });
       // a new upload moves everything, so this page can repeat a manga
-      found.manga.forEach((manga) => { if (!view.cards.has(manga.id)) view.grid.append(card(view, manga)); });
+      if (view.question.recent && !view.page) rememberFirst(view, found.manga);
+      found.manga.forEach((manga) => {
+        if (view.cards.has(manga.id)) return;
+        if (view.last && manga.id <= view.last.id) view.grid.append(lastLine(view));
+        view.grid.append(card(view, manga));
+      });
       Object.assign(view, { page: view.page + 1, hidden: view.hidden + found.hidden, total: found.total, more: found.more });
     } catch (error) { problem = error.message; }
     searching = false; updateButtons();
@@ -412,17 +456,13 @@
     else if (view === shown) showCount();
   };
 
-  // remembered in this browser
-  const KEPT = "mm:download";
-  let kept = {};
-  try { kept = JSON.parse(store.get(KEPT)) || {}; } catch (_) {}
   if (["artist", "group", "text"].includes(kept.kind)) $("kind").value = kept.kind;
   if (typeof kept.hide === "string") $("hide").value = kept.hide;
   $("account").checked = kept.account !== false;
   if (FLAGS[kept.language]) $("language").value = kept.language;
   for (const id of ["kind", "hide", "account", "language"]) $(id).addEventListener("input", () => {
-    if (id === "kind") kept.kind = $("kind").value;        // only a choice made here, not one from an author page
-    store.set(KEPT, JSON.stringify({ kind: kept.kind, language: $("language").value, ...filter() }));
+    kept[id] = id === "account" ? $(id).checked : $(id).value;        // only a choice made here, not one from an author page
+    store.set(KEPT, JSON.stringify(kept));
     showFilter();
   });
   showFilter();

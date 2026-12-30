@@ -100,7 +100,7 @@ def recent(request):
 
 
 def _results(request, ask, query, page, numbers):
-  """What ask(query, page) finds, without the hidden ones, and which of them are already here."""
+  """What ask(query, page) finds, without the hidden ones, which of them are already here, and which are by an author who is."""
   data, downloader = request.data, request.downloader
   try:
     found = ask(query, page)
@@ -112,7 +112,7 @@ def _results(request, ask, query, page, numbers):
     raise ActionError(WHY[error.state], 502) from None
 
   with request.jobs.gate.reading():            # only for the library, not while the site is asked
-    library = downloader.owned.in_library(request.root)
+    library = downloader.owned.library(request.root)
     zips = downloader.owned.in_zips(request.root, config.ZIP_FOLDERS)
   shown = [manga for manga in found["manga"]
            if not manga["tags"] & numbers and not (data.get("account") is True and manga["blacklisted"])]
@@ -123,7 +123,8 @@ def _results(request, ask, query, page, numbers):
       "manga": [{
           "id": manga["id"], "title": manga["title"], "pages": manga["pages"], "favorites": manga["favorites"], "language": manga["language"],
           "cover": downloader.covers.remember(manga["id"], manga["thumbnail"]),
-          "have": "library" if manga["id"] in library else "zip" if manga["id"] in zips else None,
+          "have": "library" if manga["id"] in library.ids else "zip" if manga["id"] in zips else None,
+          "author": library.authors.of(manga["tags"], manga["title"]),        # the folder of an author who is in the library
       } for manga in shown],
       "hidden": len(found["manga"]) - len(shown), "total": found["total"], "more": page < found["pages"],
   }

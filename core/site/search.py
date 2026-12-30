@@ -7,7 +7,7 @@ from collections import OrderedDict, deque
 from core.site.connection import SiteError
 
 PER_MINUTE = 12                     # searches and previews together, the site's limit is not documented
-RECENT_PER_PAGE = 50                # the site allows 100. A search always gives 25
+RECENT_PER_PAGE = 100               # the most the site allows. A search always gives 25
 REMEMBER_SECONDS = 600
 MAX_REMEMBERED = 60
 MAX_TEXT = 200

@@ -306,7 +306,8 @@ class SearchTest(ConnectedTest):
   def test_search(self):
     self.fake.answers["/api/v2/search"] = results(found(1, english_title="  The\n Book "), found(2, english_title="", japanese_title="本"), pages=3)
     answer = self.search()
-    self.assertEqual({"id": 1, "title": "The Book", "pages": 20, "favorites": 3, "language": None, "cover": True, "have": None}, answer["manga"][0])
+    self.assertEqual({"id": 1, "title": "The Book", "pages": 20, "favorites": 3, "language": None, "cover": True, "have": None, "author": None},
+                     answer["manga"][0])
     self.assertEqual(("本", 0, 2, True), (answer["manga"][1]["title"], answer["hidden"], answer["total"], answer["more"]))
     self.assertFalse(self.search(page=3)["more"])
     self.search("a group", "group")
@@ -344,9 +345,24 @@ class SearchTest(ConnectedTest):
     self.assertEqual([None, None, "library", "zip", "zip", "library"], have())
     self.assertEqual(1, len(self.asked()))                                  # the site was asked only once
 
+  def test_authors_who_are_here(self):
+    """By the tags that belong to an author folder, or else by the title, like a zip."""
+    artist, group = (lambda number, name: {"id": number, "type": "artist", "name": name}), {"id": 31, "type": "group", "name": "circle x"}
+    for author, *books in (("Alpha", [artist(11, "somebody"), artist(12, "helper")], [artist(11, "somebody")]),      # who helped once does not count
+                           ("Circle X", [artist(21, "one"), group], [artist(22, "two"), group]),                     # no artist in common: the group
+                           ("Beta", [artist(41, "beta"), artist(42, "other")]), ("Gamma", ["x", {"type": "artist"}, artist("5", "x"), artist(5, None)])):
+      for number, tags in enumerate(books):
+        make_manga(author, f"Book {number}", 1, meta={"id": 900, "tags": tags})
+    expected = ((dict(tag_ids=[7, 11]), "Alpha"), (dict(tag_ids=[12]), None), (dict(tag_ids=[31]), "Circle X"), (dict(tag_ids=[21]), None), (dict(tag_ids=[41]), "Beta"),
+                (dict(tag_ids=[42]), None), (dict(tag_ids=[42, 11]), "Alpha"), (dict(english_title="(C9) [Circle (Gamma Ray)] Book"), "Gamma"),
+                (dict(english_title="[Gamma Ray] Book"), None), (dict(english_title="Gamma"), None), (dict(tag_ids=[5]), None))
+    self.fake.answers["/api/v2/search"] = results(*(found(number, **more) for number, (more, _) in enumerate(expected, start=1)))
+    self.assertEqual([author for _, author in expected], [item["author"] for item in self.search()["manga"]])
+
   def test_strange_answers(self):
     self.fake.answers["/api/v2/search"] = results(5, {}, found("7"), found(True), found(-1), found(8, english_title=None, tag_ids=None, thumbnail=None, num_pages="x"))
-    self.assertEqual([{"id": 8, "title": "#8", "pages": 0, "favorites": 3, "language": None, "cover": False, "have": None}], self.search()["manga"])
+    self.assertEqual([{"id": 8, "title": "#8", "pages": 0, "favorites": 3, "language": None, "cover": False, "have": None, "author": None}],
+                     self.search()["manga"])
     for number, body in enumerate((b"<html>", [], {"result": 5}, b"[" * 100_000)):
       self.fake.answers["/api/v2/search"] = (200, body)
       self.refused(502, "/api/download/search", {"text": f"x{number}", "kind": "artist"}, "The site has a problem")
@@ -392,11 +408,11 @@ class SearchTest(ConnectedTest):
     self.fake.answers["/api/v2/galleries"] = results(found(9, tag_ids=[6346]), found(8, tag_ids=[5]), found(7, blacklisted=True), pages=2)
     make_manga("Alpha", "nhentai-9 Old", 1)
     answer = self.recent(hide="5", account=True)
-    self.assertEqual({"id": 9, "title": "Manga 9", "pages": 20, "favorites": 3, "language": "japanese", "cover": True, "have": "library"},
+    self.assertEqual({"id": 9, "title": "Manga 9", "pages": 20, "favorites": 3, "language": "japanese", "cover": True, "have": "library", "author": None},
                      answer["manga"][0])
     self.assertEqual(([9], 2, True), (self.ids(answer), answer["hidden"], answer["more"]))
     self.assertFalse(self.recent(page=2)["more"])
-    self.assertEqual([{"page": "1", "per_page": "50"}, {"page": "2", "per_page": "50"}], self.asked("/api/v2/galleries"))
+    self.assertEqual([{"page": "1", "per_page": "100"}, {"page": "2", "per_page": "100"}], self.asked("/api/v2/galleries"))
     self.assertEqual([], self.asked())
 
   def test_recent_with_a_filter(self):

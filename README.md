@@ -176,7 +176,7 @@ Search nhentai.net, tick what you want and download the zips. It replaces the se
 2. Press **Download** at the top of any page, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
 3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. The newest manga come first, **Load more** shows the next ones. **Search the site** on an author page fills in the name for you.
    To find somebody new, press **Show recent** instead, see [Recent manga](#recent-manga).
-4. A click on a manga opens its [preview](#preview). **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. The flag shows the language: English, Japanese or Chinese.
+4. A click on a manga opens its [preview](#preview). **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. A ★ with a name means that this author has a folder in your library. The flag shows the language: English, Japanese or Chinese.
 5. Tick the circle on a cover, or press **Select all new**, then **Download**. The zips go to `DOWNLOAD_FOLDER`.
 6. Afterwards, **Admin > Grab zip files** moves them to their authors, see [Admin](#admin-get-new-manga-into-the-library).
 7. Press **Disconnect** when you are done. Closing the program does that too.
@@ -187,11 +187,23 @@ The same search is remembered for 10 minutes, and at most 12 searches, pages of 
 
 #### Recent manga
 
-**Show recent** lists the newest manga of the whole site, in all languages or only in English, Japanese or Chinese. **Load more** goes on where the list ends: 50 at a time, or 25 with a language or a hidden tag name.
+**Show recent** lists the newest manga of the whole site, in all languages or only in English, Japanese or Chinese. **Load more** goes on where the list ends: 100 at a time, or 25 with a language or a hidden tag name.
 
 1. Click a manga that looks interesting. Its [preview](#preview) opens.
 2. Click the artist or the group at the top of the preview to see everything they made.
 3. **Back to ...**, or the Back button of the browser, returns to the same place in the list. This also works over several steps, and for normal searches. What you ticked stays ticked.
+
+**Only my authors** hides everything that is not by an author with a folder in your library. **Load more** then looks further, and the count says how many manga were looked through. For the newest manga this choice is remembered.
+
+A line in the list shows where it began the last time, so you know where you can stop. It is remembered for every language, in your browser.
+
+<details>
+<summary><b>How an author is recognised</b></summary>
+
+- By the artist tag that most manga in the author folder have. When they have no artist in common, the group tag that most of them have. When several tags fit, the one with the same name as the folder is used.
+- A manga without such a tag, which is common for new uploads, is recognised by its title, with the same rule as **Grab zip files**.
+- Nothing more is asked from the site for this. The author's manga need a `meta.json` for the first rule.
+</details>
 
 The lists are gone when the page is loaded again or closed.
 
@@ -584,6 +596,7 @@ core/            DOES the work
   renames.py     rename many files, and undo everything when one fails
   gallery_meta.py  meta.json of merged manga
   owned.py       which galleries are already in the library or wait as a zip
+  known_authors.py  is a manga on the site by an author who has a folder
   zips/          find the author of a zip, move it, check and unzip it
   chapters/      chapter markers, sub chapters and folder names; re-arrange and replace chapters
   manga/         merge manga, delete pages
@@ -610,6 +623,7 @@ docs/images/     the pictures in this file
 | I want to change ... | Open |
 |---|---|
 | how a zip finds its author | `core/zips/author_match.py` |
+| when a manga on the site counts as one of my authors | `core/known_authors.py` |
 | what a zip may contain | `core/zips/unzip.py` |
 | how many images are converted at the same time, and their quality | `WORKERS` and `QUALITY` in `core/webp/convert.py` |
 | which files in the download folder are seen | `list_downloaded_zips` in `core/zips/downloads.py` |

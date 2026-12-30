@@ -76,7 +76,10 @@
     <button class="btn ghost back" id="back" type="button" hidden></button>
     <div class="page-title">
       <h1 id="heading"></h1><span class="count" id="count"></span>
-      <div class="tools"><button class="chip" id="select-new" type="button">Select all new</button></div>
+      <div class="tools">
+        <button class="chip" id="only-mine" type="button" aria-pressed="false" title="Show only manga by authors who have a folder in the library">Only my authors</button>
+        <button class="chip" id="select-new" type="button">Select all new</button>
+      </div>
     </div>
     <div id="grid"></div>
   </section>

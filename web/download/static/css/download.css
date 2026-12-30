@@ -48,6 +48,13 @@
   display: block; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow);
 }
 
+/* by an author who has a folder in the library, and the switch that hides all others */
+.card .by { margin-top: 2px; color: var(--accent); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.only-mine .card:not(.mine) { display: none; }
+/* where the newest manga began the last time */
+.last-time { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; color: var(--accent); font-size: 13px; }
+.last-time::before, .last-time::after { content: ""; flex: 1; border-bottom: 1px solid var(--accent); }
+
 /* already here */
 .have .cover img { opacity: .45; }
 .badge {

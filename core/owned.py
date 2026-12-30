@@ -1,29 +1,39 @@
-"""Which galleries are already here: in the library, or as a zip that waits to be unzipped."""
+"""What is already here: galleries in the library, or in a zip that waits to be unzipped, and the authors that have a folder."""
+from collections import namedtuple
+
 from core import gallery_meta
 from core.files import list_subfolders
+from core.known_authors import KnownAuthors, makers_in
 from core.zips.downloads import list_all_zips
+
+
+# ids: of every manga, also of every chapter of a merged one. authors: KnownAuthors
+Library = namedtuple("Library", "ids authors")
 
 
 class Owned:
   def __init__(self):
-    self._known = {}                # manga folder -> (date and size of its meta.json, ids). Only a changed file is read again
+    self._known = {}                # manga folder -> (date and size of its meta.json, ids, makers). Only a changed file is read again
 
-  def in_library(self, root):
-    """The ids of every manga, also of every chapter of a merged one."""
-    known, found = {}, set()
+  def library(self, root):
+    known, ids, authors = {}, set(), {}
     for author in list_subfolders(root):
+      makers = authors[author] = []
       for folder in list_subfolders(author):
         try:
           stat = (folder / gallery_meta.META_NAME).stat()
           state = (stat.st_mtime_ns, stat.st_size)
         except OSError:
           state = None
-        before = self._known.get(folder)
-        ids = before[1] if before and before[0] == state else gallery_meta.ids_of(folder)
-        known[folder] = (state, ids)
-        found.update(ids)
+        entry = self._known.get(folder)
+        if not entry or entry[0] != state:
+          meta = gallery_meta.read(folder)
+          entry = (state, gallery_meta.ids_of(folder, meta), makers_in(meta))
+        known[folder] = entry
+        ids.update(entry[1])
+        makers.append(entry[2])
     self._known = known
-    return found
+    return Library(ids, KnownAuthors(authors))
 
   @staticmethod
   def in_zips(root, zip_folders):

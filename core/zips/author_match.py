@@ -1,7 +1,9 @@
 """Which author does a downloaded zip belong to? Worked out from the file name."""
 import re
+from functools import lru_cache
 
 
+@lru_cache(maxsize=20000)
 def normalize_name(name):
   """The form in which names are compared: capitals and punctuation do not count."""
   folded = name.casefold()
@@ -36,12 +38,17 @@ def author_names(zip_name):
 
 
 def find_author_folder(zip_name, author_folders):
-  """The author folder for a zip, or None.
+  """The author folder for a zip, or None. See folder_for_names."""
+  return folder_for_names(author_names(zip_name), author_folders)
+
+
+def folder_for_names(names, author_folders):
+  """The author folder for the names from a title, or None.
 
   The first name has to be the same. The second one may also start with the folder name, as whole words: the folder
   "Edogawa" takes a zip of "Edogawa Nitro King". When more folders fit, the longest name wins.
   """
-  for position, name in enumerate(author_names(zip_name)):
+  for position, name in enumerate(names):
     wanted, fitting = normalize_name(name), []
     for folder in author_folders:
       have = normalize_name(folder.name)
