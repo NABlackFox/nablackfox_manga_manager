@@ -25,20 +25,24 @@ class TooFast(Exception):
 
 
 class Pace:
-  """Counts the questions to the site. Searches and previews share one."""
+  """Counts the questions to the site. Searches, previews and filling in information (info.py) share one."""
 
   def __init__(self):
     self._lock = threading.Lock()
     self._asked = deque()           # when the last questions were asked
 
-  def count(self):
-    """One more question. Raises TooFast when there were too many in the last minute."""
+  def count(self, spare=0):
+    """One more question. Raises TooFast when there were too many in the last minute.
+
+    spare: leave so many of them for others. For questions that the user does not wait for.
+    """
     with self._lock:
       now = time.monotonic()
       while self._asked and now - self._asked[0] >= 60:
         self._asked.popleft()
-      if len(self._asked) >= PER_MINUTE:
-        raise TooFast(int(60 - (now - self._asked[0])) + 1)
+      allowed = PER_MINUTE - spare
+      if len(self._asked) >= allowed:
+        raise TooFast(int(60 - (now - self._asked[len(self._asked) - allowed])) + 1)
       self._asked.append(now)
 
 

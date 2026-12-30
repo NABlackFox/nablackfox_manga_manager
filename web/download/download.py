@@ -4,6 +4,7 @@ from core.owned import Owned
 from core.site.connection import Site, SiteError
 from core.site.covers import Covers
 from core.site.downloads import Downloads
+from core.site.info import Info
 from core.site.previews import Previews
 from core.site.search import KINDS, LANGUAGES, Pace, Search, TooFast, hidden_tags, query_for, recent_query
 from web.shared.requests import ActionError
@@ -39,6 +40,7 @@ class Downloader:
     pace = Pace()
     self.search = Search(self.site, pace)
     self.previews = Previews(self.site, self.covers, pace)
+    self.info = Info(self.site, pace)                       # for the Admin page
     self.owned = Owned()
     self.downloads = Downloads(self.site, config.DOWNLOAD_FOLDER)
 

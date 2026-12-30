@@ -106,6 +106,22 @@ def for_added(merged_folder, new_folders):
   return _compose(ids, added, base)
 
 
+def with_info(folder, meta, info):
+  """The meta dict (or None) of a folder with the newer information of its gallery from the site. The rest stays as it is.
+
+  A merged manga only gets KEPT: the title and the likes of its first chapter would be wrong for the whole book.
+  """
+  ids = ids_of(folder, meta)
+  merged = len(ids) > 1 or "Chapters 1-" in folder.name and not (meta or {}).get("title")
+  new = dict(meta or {})
+  if not ids_in(meta):
+    new["id"] = ids[0]
+  for key, value in info.items():
+    if value not in (None, "", [], {}) and (key in KEPT or not merged):
+      new[key] = value
+  return new
+
+
 def write(folder, meta):
   """Save meta.json in folder (all or nothing). Returns an error text, or None.
 

@@ -87,6 +87,26 @@
       <span class="dim" id="doubles-state" role="status"></span>
     </div>
   </section>
+
+  <section class="tool" id="info">
+    <div class="tool-head"><h2>Fill in manga info</h2></div>
+    <p class="dim">Gets the title, the tags, the likes and the date of manga that you already have from the site. The chapters stay as they are. Press Connect on the <a href="/download" target="_blank">Download page</a> first (opens in a new tab), and leave this page open while it runs. You can use the rest of the program meanwhile.</p>
+    <div class="tool-actions">
+      <select class="field" id="info-which" aria-label="Which manga">
+        <option value="missing">Manga without tags</option>
+        <option value="no_maker">Manga without an artist or group tag</option>
+        <option value="author">All manga of one author</option>
+      </select>
+      <input class="field" type="text" id="info-author" list="authors" placeholder="Author folder" aria-label="Author folder" autocomplete="off" hidden>
+      <button class="btn ghost" id="info-look" type="button">Look</button>
+      <button class="btn" id="info-run" type="button" hidden>Start</button>
+      <span class="dim" id="info-state" role="status"></span>
+    </div>
+    <div class="meter" id="info-meter" hidden><span id="info-bar"></span></div>
+    <p class="dim job-now" id="info-now"></p>
+    <ul class="log" id="info-log"></ul>
+    <p class="note" id="info-note"></p>
+  </section>
 </main>
 
 {{> footer}}
@@ -95,5 +115,6 @@
 <script src="/static/js/dialog.js"></script>
 <script src="/static/js/admin.js"></script>
 <script src="/static/js/admin-duplicates.js"></script>
+<script src="/static/js/admin-info.js"></script>
 </body>
 </html>

@@ -163,6 +163,17 @@ Press **Admin** at the top of any page.
 
 Looking changes nothing and nothing is chosen for you. **Delete** asks first and moves that folder to the recycle bin. A number of a chapter that you [replaced](#replace-a-chapter) stays with the merged manga, so its old version is shown here too when it is still in the library.
 
+**Fill in manga info** gets the title, tags, likes and date of manga that you already have from the site and saves them in their [meta.json](#metajson). Useful for manga without a `meta.json`, and for new uploads that had no artist tag yet when you downloaded them.
+
+1. Press **Connect** on the [Download page](#download-search-and-download).
+2. Choose manga without tags, manga without an artist or group tag, or all manga of one author. Press **Look**: it says how many there are and how long it takes. Nothing is changed or asked yet. With `-has:tags` in the search box of the library you can see the manga without tags.
+3. Press **Start** and leave the page open. It asks for at most 8 manga a minute and shares the limit with your searches, so it slows down while you search. **Stop** ends it after the current manga. What is done is saved, and the next **Look** only finds the rest.
+
+- Chapters and everything else in the `meta.json` stay. A broken file is left alone.
+- A merged manga only gets the tags and the date of its first chapter, because the title and the likes would be wrong for the whole book.
+- The gallery number comes from the `meta.json` or the folder name (`nhentai-<id> ...`). Without one, nothing can be asked.
+- The next WebP conversion looks at these folders again, which changes nothing in them.
+
 Long work shows a progress bar and a **Stop** button. Stopping is always safe, and you can close the page meanwhile. Only one change runs at a time, and pressing Enter in the terminal waits until the current step is finished.
 
 <details>
@@ -190,7 +201,7 @@ Search nhentai.net, tick what you want and download the zips. It replaces the se
 
 **Hide tags** takes names or tag numbers, with commas in between. The site leaves out the named ones itself, so only the ones hidden by number or by the blacklist of your account are counted as hidden.
 
-The same search is remembered for 10 minutes, and at most 12 searches, pages of recent manga and previews a minute go to the site, so it has no reason to block you. Covers and preview pictures are only kept in memory (100 MB at most) and are gone when the program stops; none is saved on the disk.
+The same search is remembered for 10 minutes, and at most 12 searches, pages of recent manga and previews a minute go to the site (together with [Fill in manga info](#admin-get-new-manga-into-the-library)), so it has no reason to block you. Covers and preview pictures are only kept in memory (100 MB at most) and are gone when the program stops; none is saved on the disk.
 
 #### Recent manga
 
@@ -606,7 +617,7 @@ core/            DOES the work
   known_authors.py  is a manga on the site by an author who has a folder
   zips/          find the author of a zip, move it, check and unzip it
   chapters/      chapter markers, sub chapters and folder names; re-arrange and replace chapters
-  manga/         merge manga, delete pages, find duplicates
+  manga/         merge manga, delete pages, find duplicates, fill in information
   webp/          convert images, remember finished folders
   site/          the only code that connects to the internet, and only after Connect was pressed
 terminal/        SHOWS it in the terminal
@@ -641,6 +652,8 @@ docs/images/     the pictures in this file
 | replacing a chapter | `core/chapters/replace_chapter.py` |
 | when a chapter name counts as wrong | `core/chapters/check_names.py` |
 | when two manga count as duplicates | `core/manga/duplicates.py` |
+| which manga need information, and what is saved | `core/manga/info.py`, and `with_info` in `core/gallery_meta.py` |
+| how fast it is asked for | the numbers at the top of `core/site/info.py` |
 | where *Start chapter here* puts a chapter | `core/chapters/new_chapter.py` |
 | making a sub chapter or a full chapter | `core/chapters/kind.py`, and `renumber.py` for the new numbers |
 | which numbers sub chapters can have | `core/chapters/number.py`, and `PAGE_RE` in `core/pages.py` |

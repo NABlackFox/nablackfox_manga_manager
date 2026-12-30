@@ -12,10 +12,10 @@ from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 from tests import support                      # first: it keeps the real API key away from everything below
-from tests.support import DOWNLOADS, LIBRARY, WebTest, make_manga, make_zip, manga, names, picture, snapshot
+from tests.support import DOWNLOADS, LIBRARY, WebTest, chapters, make_manga, make_zip, manga, meta_of, names, picture, saving_fails, snapshot
 
 import config
-from core.site import connection, covers, downloads, search
+from core.site import connection, covers, downloads, info, search
 from web.download.download import Downloader
 from web.routes import PAGES, PICTURES, READS, SITE_PICTURES
 
@@ -244,7 +244,8 @@ class KeyTest(DownloadTest):
     for headers in ({"Origin": "http://evil.example"}, {"Host": "evil.example"}):
       self.assertEqual(403, self.ask("/api/download/connect", b"", headers)[0])
     self.assertEqual(415, self.ask("/api/download/connect", b"", {"Content-Type": "text/plain"})[0])
-    for path in ("/api/download/connect", "/api/download/search", "/api/download/recent", "/api/download/preview", "/api/download/add", "/api/download/resume"):           # a link or a picture cannot do it
+    for path in ("/api/download/connect", "/api/download/search", "/api/download/recent", "/api/download/preview", "/api/download/add", "/api/download/resume",
+                 "/api/admin/info/run"):                                    # a link or a picture cannot do it
       self.assertEqual(404, self.ask(path)[0])
     self.assertEqual(403, self.ask("/api/download/cover?id=1", headers={"Sec-Fetch-Site": "cross-site"})[0])
     self.assertEqual(0, opened.call_count)
@@ -655,6 +656,124 @@ class PreviewTest(ConnectedTest):
     self.thumb(2, status=404)
     self.refused(502, "/api/download/preview", {"id": 2}, "Press Connect first")
     self.assertEqual(1, len(self.asked_pictures()))
+
+
+class InfoTest(ConnectedTest):
+  """Admin > Fill in manga info."""
+
+  def setUp(self):
+    super().setUp()
+    patch = mock.patch.object(info, "EVERY_SECONDS", 0)
+    patch.start()
+    self.addCleanup(patch.stop)
+
+  TAGS = [{"id": 11, "type": "artist", "name": "alpha"}]
+
+  def offer(self, number, **more):
+    self.fake.answers[f"/api/v2/galleries/{number}"] = (200, {
+        "id": number, "title": {"english": f"[Alpha] New {number}", "japanese": None, "pretty": "New"}, "upload_date": 5, "num_pages": 3, "num_favorites": 9, "scanlator": "",
+        "tags": [{**self.TAGS[0], "url": "/x", "count": 5}, {"id": 12, "type": "tag"}, "x", {"id": "13", "type": "tag", "name": "y"}], "pages": [], "comments": None, **more})
+
+  def plan(self, which, **more):
+    before = snapshot()
+    plan = self.ok("/api/admin/info/plan", {"which": which, **more})
+    self.assertEqual((before, 0), (snapshot(), len(self.galleries_asked())))
+    return [item["name"] for item in plan["manga"]], plan["no_number"], plan["broken"], plan["seconds"]
+
+  def run_one(self, name, author="Alpha"):
+    return self.ok("/api/admin/info/run" + manga(author, name), {})
+
+  def galleries_asked(self):
+    return [path.rsplit("/", 1)[1] for path, _ in self.fake.asked if path.startswith("/api/v2/galleries/")]
+
+  def test_plan(self):
+    make_manga("Alpha", "nhentai-1 - No file", 1)
+    make_manga("Alpha", "Only chapters", 2, (1, 2), meta={"id": 2}, saved=True)
+    make_manga("Alpha", "No artist", 1, meta={"id": 3, "tags": [{"type": "tag", "name": "x"}, "y"]})
+    make_manga("Alpha", "Full", 1, meta={"id": 4, "tags": [{"type": "group", "name": "x"}]})
+    make_manga("Beta", "No number", 1)
+    (make_manga("Beta", "nhentai-5 - Broken", 1) / "meta.json").write_text("{", encoding="utf-8")
+    (LIBRARY / "Beta" / "nhentai-6 - Empty").mkdir()
+    self.assertEqual((["nhentai-1 - No file", "Only chapters"], 1, 1, 15), self.plan("missing"))
+    self.assertEqual((["nhentai-1 - No file", "No artist", "Only chapters"], 1, 1, 22), self.plan("no_maker"))
+    self.assertEqual((["Full", "nhentai-1 - No file", "No artist", "Only chapters"], 0, 0, 30), self.plan("author", author="Alpha"))
+    for data, says in (({"which": "author", "author": "Nobody"}, "Choose one"), ({"which": "author"}, "Choose one"), ({"which": "x"}, "Bad request."), ({}, "Bad request.")):
+      self.refused(400, "/api/admin/info/plan", data, says)
+
+  def test_fill(self):
+    folder = make_manga("Alpha", "nhentai-1 - Old", 3, (1, 3), meta={"title": {"english": "Old"}, "mine": "stays", "num_favorites": 1}, saved=True)
+    self.offer(1)
+    self.assertEqual({"done": "filled"}, self.run_one("nhentai-1 - Old"))
+    self.assertEqual({"title": {"english": "[Alpha] New 1", "pretty": "New"}, "mine": "stays", "num_favorites": 9, "manga_manager": meta_of(folder)["manga_manager"],
+                      "id": 1, "upload_date": 5, "num_pages": 3, "tags": self.TAGS}, meta_of(folder))
+    self.assertEqual({1: 1, 3: 2}, chapters(folder))
+    before = folder.stat().st_mtime_ns
+    self.assertEqual({"done": "same"}, self.run_one("nhentai-1 - Old"))
+    self.assertEqual(before, folder.stat().st_mtime_ns)                     # the conversion does not have to look again
+    self.offer(1, tags=[], title=None, num_favorites="many", upload_date=-1)
+    self.assertEqual({"done": "same"}, self.run_one("nhentai-1 - Old"))     # what the site does not say is not deleted
+
+  def test_merged(self):
+    """No title and no likes: they belong to the first chapter only."""
+    make_manga("Alpha", "Book Chapters 1-2", 2, meta={"id": 1, "ids": [1, 2]})
+    make_manga("Alpha", "[Alpha] 3 Book Chapters 1-2", 2)
+    for number in (1, 3):
+      self.offer(number)
+    for name, expected in (("Book Chapters 1-2", {"id": 1, "ids": [1, 2]}), ("[Alpha] 3 Book Chapters 1-2", {"id": 3})):
+      self.assertEqual({"done": "filled"}, self.run_one(name))
+      self.assertEqual({**expected, "upload_date": 5, "tags": self.TAGS}, meta_of(LIBRARY / "Alpha" / name))
+    self.assertEqual(["1", "3"], self.galleries_asked())
+
+  def test_only_this_one_failed(self):
+    make_manga("Alpha", "nhentai-1", 1)
+    make_manga("Alpha", "No number", 1)
+    (make_manga("Alpha", "nhentai-5 - Broken", 1) / "meta.json").write_text("{", encoding="utf-8")
+    for name, why in (("Nothing", "not there any more"), ("No number", "no gallery number"), ("nhentai-5 - Broken", "broken")):
+      answer = self.run_one(name)
+      self.assertEqual("failed", answer["done"])
+      self.assertIn(why, answer["why"])
+    self.assertEqual([], self.galleries_asked())
+    self.offer(1)
+    with saving_fails():
+      self.assertEqual({"done": "failed", "why": "it could not be saved: the disk is full"}, self.run_one("nhentai-1"))
+    self.assertEqual(["0001.png"], names(LIBRARY / "Alpha" / "nhentai-1"))
+    self.fake.answers["/api/v2/galleries/1"] = (404, {})
+    self.assertEqual({"done": "gone"}, self.run_one("nhentai-1"))
+    self.assertEqual("connected", self.state()["state"])
+
+  def test_site_problems(self):
+    """The next manga would not work either, so these are errors."""
+    make_manga("Alpha", "nhentai-1", 1)
+    before, at = snapshot(), "/api/admin/info/run" + manga("Alpha", "nhentai-1")
+    for body in ({}, [], {"id": 2, "tags": self.TAGS}, b"<html>"):
+      self.fake.answers["/api/v2/galleries/1"] = (200, body)
+      self.refused(502, at, {}, "The site has a problem with this manga")
+    self.ok("/api/download/disconnect", {})
+    self.refused(502, at, {}, "Press Connect on the Download page first")
+    self.assertEqual(before, snapshot())
+
+  def test_waits(self):
+    """For another change, and for the searches of the user: these always have some questions left."""
+    make_manga("Alpha", "nhentai-1", 1)
+    self.offer(1)
+    with self.server.jobs.change():
+      self.assertIn("another change", self.run_one("nhentai-1")["why"])
+    for number in range(search.PER_MINUTE - info.SPARE):
+      self.search(f"name {number}")
+    answer = self.run_one("nhentai-1")
+    self.assertIn("searching", answer["why"])
+    self.assertTrue(50 < answer["wait"] <= 61, answer)
+    self.assertEqual([], self.galleries_asked())
+    self.search("one more")
+
+  def test_one_after_the_other(self):
+    make_manga("Alpha", "nhentai-1", 1)
+    self.offer(1)
+    with mock.patch.object(info, "EVERY_SECONDS", 0.5):
+      self.run_one("nhentai-1")
+      started = time.monotonic()
+      self.run_one("nhentai-1")
+      self.assertGreater(time.monotonic() - started, 0.4)
 
 
 class DownloadingTest(ConnectedTest):

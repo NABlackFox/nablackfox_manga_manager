@@ -50,6 +50,11 @@
 .double .btn { height: 32px; padding: 0 14px; font-size: 13px; }
 .double .btn:hover { border-color: var(--delete); color: var(--delete); }
 
+/* fill in manga info */
+#info .tool-actions { flex-wrap: wrap; gap: 10px; }
+#info .field { width: auto; height: 38px; }
+#info p a { color: inherit; }
+
 /* the running job */
 .job { border-color: var(--accent); }
 .job-head { display: flex; align-items: center; gap: 14px; }
