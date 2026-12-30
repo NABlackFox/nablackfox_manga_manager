@@ -98,7 +98,7 @@
 
   // ---------- remembered in this browser ----------
   const KEPT = "mm:download";
-  let kept = {};                      // kind, hide, account, language, mine
+  let kept = {};                      // kind, sort, language, hide, account, mine
   try { kept = JSON.parse(store.get(KEPT)) || {}; } catch (_) {}
 
   // ---------- views ----------
@@ -112,7 +112,8 @@
 
   const newView = (question) => ({
     id: Date.now() + "-" + (++viewNumber),     // the browser remembers it longer than this page lives
-    question, title: question.recent ? "Recent manga" + (question.language ? " in " + FLAGS[question.language][0] : "") : question.text,
+    question, title: (question.recent ? "Recent manga" : question.text) + (question.language ? " in " + FLAGS[question.language][0] : $("language").value ? " in all languages" : "")
+      + (question.sort && question.sort !== "date" ? ", " + $("sort").querySelector('[value="' + question.sort + '"]').textContent.toLowerCase() : ""),
     from: null, grid: el("div", { className: "grid" }), cards: new Map(), page: 0, hidden: 0, total: null, more: false, top: null,
     onlyMine: Boolean(question.recent && kept.mine), last: null,
   });
@@ -136,6 +137,7 @@
     $("grid").replaceChildren(...(view ? [view.grid] : []));
     showCount();
     if (!view) return;
+    // the order and the language stay as they were chosen, for the next search. The title says what is shown
     if (!view.question.recent) { $("kind").value = view.question.kind; $("text").value = view.question.text; }
     // measured from the list itself, because what is above it may be higher or lower now
     if (view.top !== null) window.scrollBy({ top: view.grid.getBoundingClientRect().top - view.top, behavior: "instant" });
@@ -220,7 +222,8 @@
     problem.setAttribute("role", "status");
     const maker = (kind) => (name) => el("button", { type: "button", className: "chip", title: "Search for this " + (kind === "text" ? "name" : kind), onclick: async () => {
       const now = shown.question;
-      if (now.kind === kind && now.text.toLowerCase() === name.toLowerCase()) return dialog.close();       // these are the results behind
+      const same = now.kind === kind && now.text.toLowerCase() === name.toLowerCase() && !now.language;
+      if (same) return dialog.close();                   // these are the results behind
       problem.textContent = "Searching for " + name + "…";
       problem.classList.remove("bad");
       const error = await search({ text: name, kind, ...filter() }, () => dialog.open);
@@ -447,7 +450,7 @@
     event.preventDefault();
     const text = $("text").value.trim();
     if (!text) return $("text").focus();
-    search({ text, kind: $("kind").value, ...filter() }).then(say);
+    search({ text, kind: $("kind").value, sort: $("sort").value, language: $("language").value, ...filter() }).then(say);
   };
   $("recent").onclick = () => search({ recent: true, language: $("language").value, ...filter() }).then(say);
   $("more").onclick = async () => {
@@ -460,7 +463,8 @@
   if (typeof kept.hide === "string") $("hide").value = kept.hide;
   $("account").checked = kept.account !== false;
   if (FLAGS[kept.language]) $("language").value = kept.language;
-  for (const id of ["kind", "hide", "account", "language"]) $(id).addEventListener("input", () => {
+  if ($("sort").querySelector('[value="' + CSS.escape(String(kept.sort)) + '"]')) $("sort").value = kept.sort;
+  for (const id of ["kind", "sort", "hide", "account", "language"]) $(id).addEventListener("input", () => {
     kept[id] = id === "account" ? $(id).checked : $(id).value;        // only a choice made here, not one from an author page
     store.set(KEPT, JSON.stringify(kept));
     showFilter();

@@ -192,7 +192,7 @@ Search nhentai.net, tick what you want and download the zips. It replaces the se
 
 1. Make an API key in your account settings on the site, and add the line `NHENTAI_API_KEY=your key` to the `.env` file. Restart the program.
 2. Press **Download** at the top of any page, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
-3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. The newest manga come first, **Load more** shows the next ones. **Search the site** on an author page fills in the name for you.
+3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. Under it you can choose the order (newest first, or the most popular of all time, this month, this week or today) and the language. **Load more** shows the next ones. **Search the site** on an author page fills in the name for you.
    To find somebody new, press **Show recent** instead, see [Recent manga](#recent-manga).
 4. A click on a manga opens its [preview](#preview). **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. A ★ with a name means that this author has a folder in your library. The flag shows the language: English, Japanese or Chinese.
 5. Tick the circle on a cover, or press **Select all new**, then **Download**. The zips go to `DOWNLOAD_FOLDER`.
@@ -205,10 +205,10 @@ The same search is remembered for 10 minutes, and at most 12 searches, pages of 
 
 #### Recent manga
 
-**Show recent** lists the newest manga of the whole site, in all languages or only in English, Japanese or Chinese. **Load more** goes on where the list ends: 100 at a time, or 25 with a language or a hidden tag name.
+**Show recent** lists the newest manga of the whole site, in all languages or only in English, Japanese or Chinese. The order next to it is only for searches. **Load more** goes on where the list ends: 100 at a time, or 25 with a language or a hidden tag name.
 
 1. Click a manga that looks interesting. Its [preview](#preview) opens.
-2. Click the artist or the group at the top of the preview to see everything they made.
+2. Click the artist or the group at the top of the preview to see everything they made, in all languages and the newest first.
 3. **Back to ...**, or the Back button of the browser, returns to the same place in the list. This also works over several steps, and for normal searches. What you ticked stays ticked.
 
 **Only my authors** hides everything that is not by an author with a folder in your library. **Load more** then looks further, and the count says how many manga were looked through. For the newest manga this choice is remembered.
@@ -677,6 +677,7 @@ docs/images/     the pictures in this file
 | going back to earlier results on the Download page | `openView` and `showView` in `web/download/static/js/download.js` |
 | which pages and names a preview shows | `core/site/previews.py`; the window itself is `showPreview` in `web/download/static/js/download.js` |
 | how many downloads at once, and how many in 5 minutes | `AT_ONCE`, `LINKS` and `LINKS_SECONDS` in `core/site/downloads.py` |
+| in which order a search can be shown | `SORTS` in `core/site/search.py`, and the list `sort` in `web/download/templates/download.html` |
 | which languages get a flag | `LANGUAGES` in `core/site/search.py`, and `FLAGS` in `web/download/static/js/download.js` |
 | how often and how long it tries to connect | the numbers at the top of `core/site/connection.py` |
 | settings in `.env` | `config.py` |

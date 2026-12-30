@@ -317,10 +317,18 @@ class SearchTest(ConnectedTest):
                      [(one["query"], one["page"]) for one in self.asked()])
 
   def test_wrong_questions(self):
-    for data, says in (({"text": ' " '}, "Type a name first."), ({"text": 5}, "Bad request."), ({"kind": "x"}, "Bad request."),
+    for data, says in (({"text": ' " '}, "Type a name first."), ({"text": 5}, "Bad request."), ({"kind": "x"}, "Bad request."), ({"kind": []}, "Bad request."),
+                       ({"sort": "x"}, "Bad request."), ({"sort": []}, "Bad request."), ({"language": "x"}, "Bad request."), ({"language": 5}, "Bad request."),
                        ({"page": 0}, "Bad request."), ({"page": "1"}, "Bad request."), ({"hide": []}, "Bad request.")):
       self.refused(400, "/api/download/search", {"text": "a", "kind": "artist", **data}, says)
     self.assertEqual([], self.asked())
+
+  def test_sort_and_language(self):
+    self.search(sort="popular-week", language="english", hide="bad tag")
+    self.search(language="english", hide="bad tag")                         # another order is another answer
+    self.search(sort="popular-week", language="english", hide="bad tag")    # this one is remembered
+    self.assertEqual([('artist:"Some One" language:english -tag:"bad tag"', sort, "1") for sort in ("popular-week", "date")],
+                     [(one["query"], one["sort"], one["page"]) for one in self.asked()])
 
   def test_language(self):
     """Also shown when the manga has more tags around it, like "translated"."""

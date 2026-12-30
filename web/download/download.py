@@ -6,7 +6,7 @@ from core.site.covers import Covers
 from core.site.downloads import Downloads
 from core.site.info import Info
 from core.site.previews import Previews
-from core.site.search import KINDS, LANGUAGES, Pace, Search, TooFast, hidden_tags, query_for, recent_query
+from core.site.search import KINDS, LANGUAGES, SORTS, Pace, Search, TooFast, hidden_tags, query_for, recent_query
 from web.shared.requests import ActionError
 
 MAX_PAGE = 10000
@@ -73,31 +73,28 @@ def _too_fast(limit):
 
 
 def _wanted(request):
-  """(names of hidden tags, their numbers, page) of a search or the newest manga."""
-  hide, page = request.data.get("hide", ""), request.data.get("page", 1)
-  if not isinstance(hide, str) or type(page) is not int or not 1 <= page <= MAX_PAGE:
+  """(names of hidden tags, their numbers, page, language or "") of a search or the newest manga."""
+  hide, page, language = request.data.get("hide", ""), request.data.get("page", 1), request.data.get("language", "")
+  if not isinstance(hide, str) or type(page) is not int or not 1 <= page <= MAX_PAGE or language not in ("", *LANGUAGES.values()):
     raise ActionError("Bad request.")
-  return *hidden_tags(hide), page
+  return *hidden_tags(hide), page, language
 
 
 def search(request):
   """One page of results. Hidden ones are left out, but counted."""
-  text, kind = request.data.get("text"), request.data.get("kind")
-  if not isinstance(text, str) or kind not in KINDS:
+  text, kind, sort = request.data.get("text"), request.data.get("kind"), request.data.get("sort", "date")
+  if not isinstance(text, str) or not isinstance(kind, str) or kind not in KINDS or sort not in SORTS:
     raise ActionError("Bad request.")
-  names, numbers, page = _wanted(request)
-  query = query_for(text, kind, names)
+  names, numbers, page, language = _wanted(request)
+  query = query_for(text, kind, names, language)
   if not query:
     raise ActionError("Type a name first.")
-  return _results(request, request.downloader.search.page, query, page, numbers)
+  return _results(request, lambda *question: request.downloader.search.page(*question, sort), query, page, numbers)
 
 
 def recent(request):
   """One page of the newest manga of the whole site, like search()."""
-  language = request.data.get("language", "")
-  if language not in ("", *LANGUAGES.values()):
-    raise ActionError("Bad request.")
-  names, numbers, page = _wanted(request)
+  names, numbers, page, language = _wanted(request)
   return _results(request, request.downloader.search.recent, recent_query(language, names), page, numbers)
 
 

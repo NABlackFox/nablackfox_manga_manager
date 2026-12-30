@@ -42,14 +42,21 @@
       <button class="btn" id="go" disabled>Search</button>
     </div>
     <div class="recent-row">
-      <button class="btn ghost" id="recent" type="button" disabled>Show recent</button>
-      <select class="field" id="language" aria-label="Language of the recent manga">
+      <select class="field" id="sort" aria-label="Order of a search" title="Order of a search">
+        <option value="date">Newest first</option>
+        <option value="popular">Most popular</option>
+        <option value="popular-month">Popular this month</option>
+        <option value="popular-week">Popular this week</option>
+        <option value="popular-today">Popular today</option>
+      </select>
+      <select class="field" id="language" aria-label="Language of a search and of the recent manga" title="Language of a search and of the recent manga">
         <option value="">All languages</option>
         <option value="english">English</option>
         <option value="japanese">Japanese</option>
         <option value="chinese">Chinese</option>
       </select>
-      <span>The newest manga of the whole site</span>
+      <button class="btn ghost" id="recent" type="button" disabled>Show recent</button>
+      <span>The newest manga of the whole site, in this language</span>
     </div>
     <details id="filters">
       <summary>Hide tags <span id="filter-state"></span></summary>

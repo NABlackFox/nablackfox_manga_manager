@@ -13,6 +13,7 @@ MAX_REMEMBERED = 60
 MAX_TEXT = 200
 MAX_HIDDEN = 50
 KINDS = {"artist": 'artist:"{}"', "group": 'group:"{}"', "text": '"{}"'}
+SORTS = ("date", "popular", "popular-month", "popular-week", "popular-today")
 LANGUAGES = {12227: "english", 6346: "japanese", 29963: "chinese"}       # the numbers of these tags on the site
 
 
@@ -57,10 +58,10 @@ def hidden_tags(text):
   return ([word for word in words if not word.isdecimal()], {int(word) for word in words if word.isdecimal() and len(word) < 12})
 
 
-def query_for(text, kind, names):
+def query_for(text, kind, names, language=""):
   """What the site is asked, or "" when there is nothing to search. The site itself leaves the named tags out."""
   text = clean_words(text)
-  return " ".join([KINDS[kind].format(text), *_without(names)]) if text else ""
+  return " ".join([KINDS[kind].format(text), *_in(language), *_without(names)]) if text else ""
 
 
 def recent_query(language, names):
@@ -70,7 +71,11 @@ def recent_query(language, names):
   """
   if not language and not names:
     return ""
-  return " ".join([f"language:{language}" if language else "pages:>0", *_without(names)])
+  return " ".join([*(_in(language) or ["pages:>0"]), *_without(names)])
+
+
+def _in(language):
+  return [f"language:{language}"] if language else []
 
 
 def _without(names):
@@ -99,18 +104,22 @@ class Search:
   def __init__(self, site, pace):
     self._site, self._pace = site, pace
     self._lock = threading.Lock()
-    self._remembered = OrderedDict()       # (query, page) -> (when, answer)
+    self._remembered = OrderedDict()       # (query, sort, page) -> (when, answer)
 
-  def page(self, query, page):
-    """{"manga": [...], "pages": how many pages there are, "total": number or None}. Raises SiteError or TooFast."""
+  def page(self, query, page, sort="date"):
+    """{"manga": [...], "pages": how many pages there are, "total": number or None}. Raises SiteError or TooFast.
+
+    sort: one of SORTS, "date" is the newest first.
+    """
+    key = query, sort, page
     with self._lock:
-      when, answer = self._remembered.get((query, page), (0, None))
+      when, answer = self._remembered.get(key, (0, None))
       if answer and time.monotonic() - when < REMEMBER_SECONDS:
         return answer
-    answer = self._ask("/search", query=query, sort="date", page=page)
+    answer = self._ask("/search", query=query, sort=sort, page=page)
     with self._lock:
-      self._remembered[query, page] = (time.monotonic(), answer)
-      self._remembered.move_to_end((query, page))
+      self._remembered[key] = (time.monotonic(), answer)
+      self._remembered.move_to_end(key)
       while len(self._remembered) > MAX_REMEMBERED:
         self._remembered.popitem(last=False)
     return answer
