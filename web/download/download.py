@@ -135,7 +135,7 @@ def cover(request):
 
 
 def preview(request):
-  """Which pages of a found manga have a small picture, its artists and its groups."""
+  """Which pages of a found manga have a small picture, who made it, its tags, its date and its likes."""
   gallery_id = request.data.get("id")
   if type(gallery_id) is not int:
     raise ActionError("Bad request.")

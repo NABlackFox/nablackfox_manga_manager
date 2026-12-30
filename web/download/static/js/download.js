@@ -233,6 +233,31 @@
     } }, name);
     const makers = (word, kind, names) => names.length ? [el("span", {}, word), ...names.map(maker(kind))] : [];
 
+    // Everything else the site says about it. A click on a tag hides manga with it, from the next search on: it only edits the
+    // Hide tags box. A name with a comma in it cannot stand there.
+    const KIND = { parody: "Parody", character: "Characters", language: "Language", tag: "Tags" };
+    function tagChip(name) {
+      const isHidden = () => hiddenTags().some((one) => one.toLowerCase() === name.toLowerCase());
+      const chip = el("button", { type: "button", className: "chip small", disabled: name.includes(","), onclick: () => {
+        const rest = hiddenTags().filter((one) => one.toLowerCase() !== name.toLowerCase());
+        $("hide").value = (isHidden() ? rest : [...rest, name]).join(", ");
+        $("hide").dispatchEvent(new Event("input"));     // so it is remembered
+        look();
+      } }, name);
+      const look = () => {
+        chip.setAttribute("aria-pressed", isHidden());
+        chip.title = isHidden() ? "Hidden from the next search on. Click to show it again." : "Click to hide manga with this tag, from the next search on";
+      };
+      look();
+      return chip;
+    }
+    function about({ tags, uploaded, favorites }) {
+      const facts = [uploaded ? new Date(uploaded * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "",
+        favorites === null ? "" : "♥ " + favorites.toLocaleString("en")].filter(Boolean).join(" · ");
+      const rows = tags.map(([kind, names]) => el("div", {}, el("b", {}, KIND[kind]), ...(kind === "tag" ? names.map(tagChip) : [names.join(", ")])));
+      return facts || rows.length ? [el("div", { className: "preview-about" }, ...(facts ? [el("div", {}, facts)] : []), ...rows)] : [];
+    }
+
     let wentBack = false;
     closePreview = (back) => { wentBack = back; dialog.close(); };
     MM.closesOutside(dialog);
@@ -250,14 +275,15 @@
     body.focus();
 
     try {
-      const { pages, artists, groups, from_title: inTitle } = await post("/api/download/preview", { id: manga.id });
+      const found = await post("/api/download/preview", { id: manga.id });
+      const { pages, artists, groups, from_title: inTitle } = found;
       if (!dialog.isConnected) return;
       // names that are only in the title have no tag, so just a search for any text can find them
-      const found = [...makers(artists.length > 1 ? "Artists" : "Artist", "artist", artists), ...makers(groups.length > 1 ? "Groups" : "Group", "group", groups),
+      const who = [...makers(artists.length > 1 ? "Artists" : "Artist", "artist", artists), ...makers(groups.length > 1 ? "Groups" : "Group", "group", groups),
         ...makers("From the title", "text", inTitle)];
-      body.before(el("div", { className: "preview-makers" }, ...(found.length ? found : ["The site names no artist or group for this one."]), problem));
+      body.before(el("div", { className: "preview-makers" }, ...(who.length ? who : ["The site names no artist or group for this one."]), problem));
       updateButtons();
-      body.replaceChildren(el("div", { className: "preview-grid" }, ...pages.map((there, i) => {
+      body.replaceChildren(...about(found), el("div", { className: "preview-grid" }, ...pages.map((there, i) => {
         const box = el("div", { className: "preview-page" });
         if (there) {
           const img = el("img", { loading: "lazy", alt: "Page " + (i + 1), src: "/api/download/thumb?id=" + manga.id + "&page=" + (i + 1) });
@@ -441,8 +467,10 @@
   const say = (problem) => { if (problem) note(problem, true); };
   const filter = () => ({ hide: $("hide").value, account: $("account").checked });
 
+  const hiddenTags = () => $("hide").value.split(/[,\n]/).map((word) => word.trim()).filter(Boolean);
+
   function showFilter() {
-    const some = $("hide").value.split(/[,\n]/).filter((word) => word.trim()).length + ($("account").checked ? 1 : 0);
+    const some = hiddenTags().length + ($("account").checked ? 1 : 0);
     $("filter-state").textContent = some ? "(on)" : "(off)";
   }
 

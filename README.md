@@ -227,9 +227,10 @@ The lists are gone when the page is loaded again or closed.
 
 #### Preview
 
-Shows the small pictures of all pages in a window over the results, to see what is in a manga before you download it. It is for choosing, not for reading: there are no big pictures.
+Shows the small pictures of all pages and the tags in a window over the results, to see what is in a manga before you download it. It is for choosing, not for reading: there are no big pictures.
 
 - A click on an **artist** or a **group** at the top searches for that name. When the site has no tag for one of them, which is common for new uploads, the names in the `[ ]` of the title are shown as **From the title**. These search for **Any text**.
+- Below are the date, the likes and the tags. A click on a **tag** adds it to **Hide tags** and strikes it through: from the next search on, manga with it are left out. A second click takes it out again. The results behind the preview stay as they are.
 - **Select for download** does the same as the circle on the cover.
 - **Open on the site** opens the manga there, in a new tab. Ctrl-click or the middle mouse button on a cover does that too.
 - **Close**, `Esc`, a click outside or the Back button of the browser closes it. The results are still there, at the same place.
@@ -675,7 +676,7 @@ docs/images/     the pictures in this file
 | how many searches and previews a minute, how many recent manga at once, how long searches are remembered | the numbers at the top of `core/site/search.py` |
 | how many covers and preview pictures at once, and how much memory for them | the numbers at the top of `core/site/covers.py` |
 | going back to earlier results on the Download page | `openView` and `showView` in `web/download/static/js/download.js` |
-| which pages and names a preview shows | `core/site/previews.py`; the window itself is `showPreview` in `web/download/static/js/download.js` |
+| which pages, names and tags a preview shows | `core/site/previews.py`; the window itself is `showPreview` in `web/download/static/js/download.js` |
 | how many downloads at once, and how many in 5 minutes | `AT_ONCE`, `LINKS` and `LINKS_SECONDS` in `core/site/downloads.py` |
 | in which order a search can be shown | `SORTS` in `core/site/search.py`, and the list `sort` in `web/download/templates/download.html` |
 | which languages get a flag | `LANGUAGES` in `core/site/search.py`, and `FLAGS` in `web/download/static/js/download.js` |

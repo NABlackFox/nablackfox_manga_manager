@@ -587,8 +587,22 @@ class PreviewTest(ConnectedTest):
         tag("artist", "some one"), tag("tag", "x"), tag("group", ' the "circle" '), tag("artist", "other"), tag("artist", "some one"),
         tag("artist", 5), tag("artist", " "), {"type": "artist"}, "x", None]})
     for _ in range(2):
-      self.assertEqual({"pages": [True], "artists": ["some one", "other"], "groups": ["the circle"], "from_title": []}, self.ok("/api/download/preview", {"id": 2}))
+      self.assertEqual({"pages": [True], "artists": ["some one", "other"], "groups": ["the circle"], "from_title": [], "tags": [["tag", ["x"]]],
+                        "uploaded": None, "favorites": None}, self.ok("/api/download/preview", {"id": 2}))
     self.assertEqual(1, len(self.asked("/api/v2/galleries/2")))
+
+  def test_tags(self):
+    """Without the artists and groups, which are shown on their own. Strange values are left out."""
+    tag = lambda kind, name: {"id": 1, "type": kind, "name": name}
+    self.fake.answers["/api/v2/galleries/2"] = (200, {"pages": [{"thumbnail": "a.jpg"}], "upload_date": 5, "num_favorites": 0, "tags": [
+        tag("tag", "one"), tag("language", "english"), tag("tag", ' "two"  words'), tag("tag", "one"), tag("artist", "a"), tag("category", "b"), tag("character", "c"),
+        tag("parody", "d"), tag("strange", "e"), tag("tag", 5), tag([], "f")]})
+    answer = self.ok("/api/download/preview", {"id": 2})
+    self.assertEqual([["parody", ["d"]], ["character", ["c"]], ["language", ["english"]], ["tag", ["one", "two words"]]], answer["tags"])
+    self.assertEqual((5, 0), (answer["uploaded"], answer["favorites"]))
+    self.fake.answers["/api/v2/galleries/1"][1].update(upload_date="x", num_favorites=-1, tags="x")
+    answer = self.ok("/api/download/preview", {"id": 1})
+    self.assertEqual(([], None, None), (answer["tags"], answer["uploaded"], answer["favorites"]))
 
   def test_names_from_the_title(self):
     """Only when the site has no tag for the artist or the group, and never a name that is already in a tag."""

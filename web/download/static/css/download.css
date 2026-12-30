@@ -114,6 +114,12 @@
 }
 .preview-makers .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-makers .chip + span { margin-left: 8px; }
+/* date, likes and tags. Above the pages and not in the bar, so they scroll away */
+.preview-about { display: grid; gap: 8px; margin: 0 0 16px; color: var(--dim); font-size: 13px; }
+.preview-about > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.preview-about b { min-width: 80px; font-weight: 600; }
+.preview-about .chip[aria-pressed="true"] { color: var(--danger); border-color: var(--danger); background: var(--danger-soft); text-decoration: line-through; }
+
 .preview-problem { margin: 0; }
 .preview-problem:empty { display: none; }
 .preview-problem.bad { color: var(--danger); }
