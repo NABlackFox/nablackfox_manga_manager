@@ -918,7 +918,10 @@ class DownloadingTest(ConnectedTest):
     path = "/api/v2/galleries/1/download"
     with mock.patch.object(downloads, "LINKS", 1), mock.patch.object(downloads, "LINKS_SECONDS", 1):
       self.fake.gates[path] = threading.Event()                             # the site takes its time for the first link
-      self.add(1, 2)
+      self.add(1)
+      while not self.asked(path):                                           # so 1 is the first one for sure
+        time.sleep(0.02)
+      self.add(2)
       time.sleep(0.6)
       self.fake.gates[path].set()
       answered = time.monotonic()
