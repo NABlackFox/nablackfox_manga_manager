@@ -124,6 +124,8 @@ The first page (picture at the top). Every author has a row of manga; **Show mor
 
 A card shows the title, the number of pages and the likes (`♥ 13.5K`). Without a `meta.json` it shows the folder name.
 
+An image that lies directly in an author folder is shown as a small picture next to the author's name, here and on the author page.
+
 ### Search by tag
 
 ![The tag panel, filtered by "space"](docs/images/tags.png)

@@ -36,7 +36,8 @@ class LookingTest(WebTest):
     (LIBRARY / "beta").mkdir()
     self.assertEqual([{"name": "Alpha", "count": 2, "thumb": True}, {"name": "beta", "count": 0, "thumb": False}], self.ok("/api/library"))
     author = self.ok("/api/author?a=Alpha")
-    self.assertEqual(("Alpha", 1, ["Book"]), (author["name"], author["zips"], [m["name"] for m in author["manga"]]))
+    self.assertEqual(("Alpha", 1, True, ["Book"]), (author["name"], author["zips"], author["thumb"], [m["name"] for m in author["manga"]]))
+    self.assertFalse(self.ok("/api/author?a=beta")["thumb"])
     book = author["manga"][0]
     self.assertEqual((3, {"id": 5, "title": "The Book", "japanese": "本", "uploaded": 1632817586, "favorites": 1200,
                           "tags": ["tag:glasses", "tag:loose"]}), (book["pages"], book["meta"]))

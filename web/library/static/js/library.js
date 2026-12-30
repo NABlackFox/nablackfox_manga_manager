@@ -41,13 +41,20 @@
     letterOrder(groupKey(a.name), groupKey(b.name))
     || a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
 
-  function makeSection(title, href) {
+  // The picture that sits directly in the author folder. Without one there is nothing.
+  function authorPicture(name) {
+    const img = el("img", { className: "author-picture", loading: "lazy", alt: "", src: "/thumb?a=" + enc(name) });
+    img.onerror = () => img.remove();
+    return img;
+  }
+
+  function makeSection(title, href, picture) {
     const count = el("span", { className: "n" }), grid = el("div", { className: "grid" }), box = el("section", { className: "group" });
     const sec = { el: box, grid, count, cards: [], loaded: false, expanded: false, title: title || "", key: groupKey(title || "") };
     if (title === null) box.append(grid);
     else {                           // the library: one row of manga, "Show more" opens the rest
       sec.toggle = el("button", { type: "button", className: "toggle", hidden: true, onclick: () => { sec.expanded = !sec.expanded; applyCollapse(sec); } });
-      box.append(el("h2", { className: "group-head" }, el("a", { href, title: "Open " + title }, title), count), grid, sec.toggle);
+      box.append(el("h2", { className: "group-head" }, ...(picture ? [authorPicture(title)] : []), el("a", { href, title: "Open " + title }, title), count), grid, sec.toggle);
     }
     return sec;
   }
@@ -178,13 +185,13 @@
   }
 
   // ---------- loading the whole library ----------
-  // What is on screen right now: [{name, manga: [{name, pages, meta}]}]
+  // What is on screen right now: [{name, thumb: is there a picture of the author, manga: [{name, pages, meta}]}]
   let shownData = null;
 
   function showData(data) {
     shownData = data;
     mount(data.map((a) => {
-      const sec = makeSection(a.name, "/author?a=" + enc(a.name));
+      const sec = makeSection(a.name, "/author?a=" + enc(a.name), a.thumb);
       fillSection(sec, a.name, a.manga);
       return sec;
     }));
@@ -196,7 +203,7 @@
   async function fetchAll(id, onList, onAuthor) {
     const authors = await getJson("/api/library");
     if (id !== runId) return null;
-    const data = sortAuthors(authors).map((a) => ({ name: a.name, manga: [] }));
+    const data = sortAuthors(authors).map((a) => ({ name: a.name, thumb: a.thumb, manga: [] }));
     if (onList) onList(data);
 
     let next = 0, complete = true;
@@ -241,7 +248,7 @@
       id,
       (data) => {
         live = data;
-        mount(data.map((a) => makeSection(a.name, "/author?a=" + enc(a.name))));
+        mount(data.map((a) => makeSection(a.name, "/author?a=" + enc(a.name), a.thumb)));
         buildLetterBar();
         render();
       },
@@ -273,7 +280,7 @@
     }
     if (id !== runId) return;
     document.title = data.name;
-    $("heading").textContent = data.name;
+    $("heading").replaceChildren(...(data.thumb ? [authorPicture(data.name)] : []), data.name);
     $("crumbs").hidden = false;
     $("crumb-author").textContent = data.name;
     $("author-tools").hidden = false;

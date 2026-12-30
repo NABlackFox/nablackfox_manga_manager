@@ -35,7 +35,7 @@ def author(request):
           "v": f"{item.stat().st_mtime_ns:x}",      # changes when the folder changes: keeps the cover fresh
           "meta": gallery_meta.brief(gallery_meta.read(item)),     # from meta.json; None for manga without one
       })
-  return {"name": folder.name, "manga": manga, "zips": len(find_new_zips(folder)[0])}
+  return {"name": folder.name, "manga": manga, "zips": len(find_new_zips(folder)[0]), "thumb": author_picture(folder) is not None}
 
 
 def author_picture(folder):
