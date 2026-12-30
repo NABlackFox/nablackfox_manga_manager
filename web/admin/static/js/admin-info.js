@@ -1,7 +1,7 @@
 /* admin-info.js — "Fill in manga info" on the Admin page. This page asks for one manga after the other, so it ends when the page
    is closed. What is done is saved; the next look only finds the rest. The program itself keeps to the speed limit. */
 (() => {
-  const { $, el, post, mangaQuery } = MM;
+  const { $, el, getJson, post, mangaQuery } = MM;
   let left = [], total = 0, seconds = 0;           // left: [{ author, name }], seconds: for all of total
   let running = false, stopping = false, looking = false, wake = null;
   let count = {};
@@ -13,7 +13,7 @@
     const one = $("info-which").value === "author";
     $("info-author").hidden = !one;
     for (const id of ["info-which", "info-author"]) $(id).disabled = running || looking;
-    $("info-look").disabled = running || looking || (one && !$("info-author").value.trim());
+    $("info-look").disabled = running || looking || (one && !$("info-author").value);
     $("info-run").hidden = !left.length && !running;
     $("info-run").textContent = running ? (stopping ? "Stopping…" : "Stop") : "Start";
     $("info-run").classList.toggle("ghost", running);
@@ -24,12 +24,25 @@
 
   const rest = () => left.length + " manga" + (left.length ? ", " + time(seconds * left.length / total) : "");
   const forget = () => { left = []; $("info-state").textContent = ""; $("info-note").textContent = ""; draw(); };
-  $("info-which").oninput = $("info-author").oninput = forget;
+  $("info-author").oninput = forget;
+  $("info-which").oninput = () => { forget(); if ($("info-which").value === "author") loadAuthors(); };
+
+  // Every author folder with manga in it. Read again every time this choice is made, because a folder can be new
+  async function loadAuthors() {
+    const list = $("info-author"), before = list.value;
+    try {
+      const authors = (await getJson("/api/library")).filter((author) => author.count);
+      list.replaceChildren(el("option", { value: "" }, authors.length ? "Choose an author…" : "No author has manga yet"),
+        ...authors.map((author) => el("option", { value: author.name }, author.name + " (" + author.count + ")")));
+      if (authors.some((author) => author.name === before)) list.value = before;
+    } catch (_) { $("info-note").textContent = "Could not load the authors. Is the program still running in the terminal?"; }
+    draw();
+  }
 
   $("info-look").onclick = async () => {
     looking = true; forget(); $("info-log").replaceChildren(); $("info-state").textContent = "Looking…";
     try {
-      const plan = await post("/api/admin/info/plan", { which: $("info-which").value, author: $("info-author").value.trim() });
+      const plan = await post("/api/admin/info/plan", { which: $("info-which").value, author: $("info-author").value });
       left = plan.manga; total = left.length; seconds = plan.seconds;
       $("info-state").textContent = [left.length ? rest() + "." : "Nothing to fill in.",
         plan.no_number ? plan.no_number + " without a gallery number left out." : "", plan.broken ? plan.broken + " with a broken meta.json left out." : ""].filter(Boolean).join(" ");
