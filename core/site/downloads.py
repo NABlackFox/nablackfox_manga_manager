@@ -7,6 +7,7 @@ The list is only kept in memory. A download that broke is thrown away and waits 
 """
 import http.client
 import io
+import math
 import os
 import re
 import shutil
@@ -15,7 +16,7 @@ import threading
 import time
 import uuid
 import zipfile
-from collections import OrderedDict, deque
+from collections import OrderedDict
 from urllib.parse import urlsplit
 
 from core.site import connection as net
@@ -24,7 +25,8 @@ from core.zips.downloads import FORBIDDEN
 from core.zips.unzip import UnsafeZip, check_zip
 
 AT_ONCE = 2
-PER_MINUTE = 6                      # downloads that may start, the limit of the site is not documented
+LINKS = 5                           # the site hands out so many download links ...
+LINKS_SECONDS = 5 * 60              # ... in this time (its changelog, https://nhentai.net/api/v2/changelog, 2026-05-01)
 TRIES = 8                           # to open a connection, the site drops many. A download that broke in the middle is not tried again
 PAUSE_SECONDS = 0.5
 READ_SECONDS = 30                   # without any new data
@@ -99,7 +101,7 @@ class _Job:
   def reset(self, state="waiting", why=""):
     self.state, self.why = state, why          # state: waiting, running, saved, failed
     self.done = self.total = 0
-    self.held = False                          # running, but the speed limit holds it back
+    self.held_until = None                     # running, but the speed limit holds it back until then
     self.stop = None                           # the Event of the thread that works on it
 
 
@@ -117,7 +119,7 @@ class Downloads:
     self._changed = threading.Condition()      # also the lock for everything below
     self._known = OrderedDict()                # gallery id -> title, from the searches
     self._jobs = OrderedDict()                 # gallery id -> _Job, in their order
-    self._started = deque()                    # when the last ones started
+    self._links = []                           # when the last links were handed out, one [time] each
     self._threads = set()
     self._pause = ""
     self._closed = False
@@ -134,9 +136,12 @@ class Downloads:
         self._known.popitem(last=False)
 
   def view(self):
+    """held: for a running one that waits for the speed limit, in how many seconds the next link is allowed. Else 0."""
     with self._changed:
+      now = time.monotonic()
       return {"pause": self._pause, "jobs": [
-          {"id": job.id, "title": job.title, "state": job.state, "why": job.why, "done": job.done, "total": job.total, "held": job.held}
+          {"id": job.id, "title": job.title, "state": job.state, "why": job.why, "done": job.done, "total": job.total,
+           "held": max(1, math.ceil(job.held_until - now)) if job.held_until else 0}
           for job in self._jobs.values()]}
 
   def add(self, ids):
@@ -230,20 +235,22 @@ class Downloads:
       self._go_on()
 
   def _my_turn(self, job, stop):
-    """Wait until the speed limit allows one more. A pause meanwhile counts for this one too: it did not start yet."""
+    """Wait until the speed limit allows one more link. A pause meanwhile counts for this one too: it did not start yet.
+
+    Returns the entry of this link in _links.
+    """
     with self._changed:
       while True:
         if stop.is_set() or self._pause:
           raise _Back(self._pause)
         now = time.monotonic()
-        while self._started and now - self._started[0] >= 60:
-          self._started.popleft()
-        if len(self._started) < PER_MINUTE:
-          self._started.append(now)
-          job.held = False
-          return
-        job.held = True
-        self._changed.wait(60 - (now - self._started[0]))
+        self._links = [link for link in self._links if now - link[0] < LINKS_SECONDS]
+        if len(self._links) < LINKS:
+          self._links.append(link := [now])
+          job.held_until = None
+          return link
+        job.held_until = min(link[0] for link in self._links) + LINKS_SECONDS
+        self._changed.wait(job.held_until - now)
 
   # ---------- one download ----------
 
@@ -255,8 +262,12 @@ class Downloads:
       return "It was already in the folder."
     if not self._site.connected:
       raise _Back(self._why_not())
-    self._my_turn(job, stop)
-    host, target = self._link(job.id)
+    link = self._my_turn(job, stop)
+    try:
+      host, target = self._link(job.id)
+    finally:                                   # the site counts from its answer, which can take a while
+      with self._changed:
+        link[0] = time.monotonic()
     part = self.folder / f"nhentai-{job.id}-{uuid.uuid4().hex}.unfinished"
     connection = self._open(host, stop)
     try:

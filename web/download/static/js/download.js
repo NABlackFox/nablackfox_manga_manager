@@ -298,6 +298,7 @@
   const busyIds = new Set();          // waiting or running
   let listTimer = 0, listAsked = 0, lastPause = "";
   const mb = (bytes) => (bytes / 1e6).toFixed(1) + " MB";
+  const clock = (seconds) => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 
   function row(job) {
     const name = el("span", { className: "job-name", title: job.title }, job.title);
@@ -319,7 +320,7 @@
       item.box.dataset.state = job.state;
       item.text.textContent = {
         waiting: "Waiting", saved: "Saved" + (job.why ? ". " + job.why : ""), failed: "Failed: " + job.why,
-        running: job.held ? "Waiting a moment, so the site does not block you" : !job.done ? "Starting…" : mb(job.done) + (job.total ? " of " + mb(job.total) : ""),
+        running: job.held ? "The site allows 5 downloads in 5 minutes. Next one in " + clock(job.held) : !job.done ? "Starting…" : mb(job.done) + (job.total ? " of " + mb(job.total) : ""),
       }[job.state];
       item.meter.hidden = !running;
       item.bar.style.width = (job.total ? job.done / job.total * 100 : 0) + "%";

@@ -646,7 +646,7 @@ class DownloadingTest(ConnectedTest):
 
   def setUp(self):
     super().setUp()
-    patch = mock.patch.object(downloads, "PER_MINUTE", 100)
+    patch = mock.patch.object(downloads, "LINKS", 100)
     patch.start()
     self.addCleanup(patch.stop)
     self.fake.answers["/api/v2/search"] = results(*(found(number, english_title=f"(C9) [Circle (Some One)] Book {number}") for number in range(1, 10)))
@@ -745,14 +745,29 @@ class DownloadingTest(ConnectedTest):
     self.assertEqual([1, 2, 3, 4], sorted(self.zips_asked()))
 
   def test_not_too_fast(self):
-    with mock.patch.object(downloads, "PER_MINUTE", 2):
+    with mock.patch.object(downloads, "LINKS", 2):
       self.add(1, 2)
       self.until(_1="saved", _2="saved")
       self.add(3)
       self.until_held(3)
+      held = self.ok("/api/download/list")["jobs"][-1]["held"]
+      self.assertTrue(downloads.LINKS_SECONDS - 20 < held <= downloads.LINKS_SECONDS, held)       # shown as a countdown
       self.assertEqual(({1: "saved", 2: "saved", 3: "running"}, 2), (self.states(), len(self.zips_asked())))
       self.ok("/api/download/stop", {})                                     # it does not have to wait for the limit to stop
       self.until(_1="saved", _2="saved", _3="waiting")
+
+  def test_goes_on_after_the_limit(self):
+    """By itself. The time counts from the answer of the site, not from the question."""
+    path = "/api/v2/galleries/1/download"
+    with mock.patch.object(downloads, "LINKS", 1), mock.patch.object(downloads, "LINKS_SECONDS", 1):
+      self.fake.gates[path] = threading.Event()                             # the site takes its time for the first link
+      self.add(1, 2)
+      time.sleep(0.6)
+      self.fake.gates[path].set()
+      answered = time.monotonic()
+      self.assertEqual([0, 0], [job["held"] for job in self.until(_1="saved", _2="saved")["jobs"]])
+      self.assertGreater(time.monotonic() - answered, 0.9)
+      self.assertEqual([1, 2], self.zips_asked())
 
   def test_stop_and_resume(self):
     self.hold(1, 2)

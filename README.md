@@ -207,7 +207,7 @@ Shows the small pictures of all pages in a window over the results, to see what 
 
 **The list of downloads**
 
-- Two run at the same time, never more, and at most 6 start in a minute.
+- Two run at the same time, never more. The site allows 5 downloads in 5 minutes, so the next one waits and shows a countdown. That makes about 60 in an hour. The program forgets this count when it is restarted, so right after a restart the site may still say that it was too much.
 - **Stop** ends the running ones at once and deletes their unfinished files. They keep their place and start from the beginning after **Resume**. Disconnect does the same.
 - When the site says there were too many requests, the running downloads still finish and the waiting ones pause. Wait, connect again and press **Resume**.
 - A download that broke is deleted and waits for **Try again**. When the connection broke, the waiting ones pause too.
@@ -640,7 +640,7 @@ docs/images/     the pictures in this file
 | how many covers and preview pictures at once, and how much memory for them | the numbers at the top of `core/site/covers.py` |
 | going back to earlier results on the Download page | `openView` and `showView` in `web/download/static/js/download.js` |
 | which pages and names a preview shows | `core/site/previews.py`; the window itself is `showPreview` in `web/download/static/js/download.js` |
-| how many downloads at once and in a minute | `AT_ONCE` and `PER_MINUTE` in `core/site/downloads.py` |
+| how many downloads at once, and how many in 5 minutes | `AT_ONCE`, `LINKS` and `LINKS_SECONDS` in `core/site/downloads.py` |
 | which languages get a flag | `LANGUAGES` in `core/site/search.py`, and `FLAGS` in `web/download/static/js/download.js` |
 | how often and how long it tries to connect | the numbers at the top of `core/site/connection.py` |
 | settings in `.env` | `config.py` |
