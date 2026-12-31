@@ -25,10 +25,11 @@ class KnownAuthors:
   def __init__(self, library):
     """library: {author folder: [makers_in of each of their manga]}"""
     self._folders = list(library)
+    self.tags = {folder.name: _belongs_to(folder.name, manga) for folder, manga in library.items()}      # folder name -> {number: (kind, name)}
     self._by_tag = {}
-    for folder, manga in library.items():
-      for number in _belongs_to(folder.name, manga):
-        self._by_tag.setdefault(number, folder.name)
+    for author, tags in self.tags.items():
+      for number in tags:
+        self._by_tag.setdefault(number, author)
 
   def of(self, tags, title):
     """The name of the author folder a manga of the site belongs to, or None. tags: the numbers of all its tags."""
@@ -40,7 +41,7 @@ class KnownAuthors:
 
 
 def _belongs_to(name, manga):
-  """The numbers of the tags that stand for one author folder."""
+  """The tags that stand for one author folder: {number: (kind, name)}"""
   for kind in KINDS:                           # the group only counts when no artist does
     count = Counter(number for makers in manga for number in makers[kind])
     names = {number: tag for makers in manga for number, tag in makers[kind].items()}
@@ -49,5 +50,5 @@ def _belongs_to(name, manga):
     most = [number for number, times in count.items() if times * 2 > tagged]
     same = [number for number in most if normalize_name(names[number]) == normalize_name(name)]
     if most:
-      return same or most
-  return []
+      return {number: (kind, names[number]) for number in same or most}
+  return {}

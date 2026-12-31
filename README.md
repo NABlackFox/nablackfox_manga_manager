@@ -195,7 +195,7 @@ Search nhentai.net, tick what you want and download the zips. It replaces the se
 1. Make an API key in your account settings on the site, and add the line `NHENTAI_API_KEY=your key` to the `.env` file. Restart the program.
 2. Press **Download** at the top of any page, then **Connect**. The site often drops a connection, so it tries up to 6 times, about 35 seconds at most. **Cancel** stops it.
 3. Choose **Artist**, **Group** or **Any text**, type the name and press `Enter`. Under it you can choose the order (newest first, or the most popular of all time, this month, this week or today) and the language. **Load more** shows the next ones. **Search the site** on an author page fills in the name for you.
-   To find somebody new, press **Show recent** instead, see [Recent manga](#recent-manga).
+   To find somebody new, press **Show recent** instead, see [Recent manga](#recent-manga). For new manga by the authors you have, press **New from my authors**, see [there](#new-from-my-authors).
 4. A click on a manga opens its [preview](#preview). **In library** and **Zip waiting** mark what you already have, also the chapters of merged manga. A ★ with a name means that this author has a folder in your library. The flag shows the language: English, Japanese or Chinese.
 5. Tick the circle on a cover, or press **Select all new**, then **Download**. The zips go to `DOWNLOAD_FOLDER`.
 6. Afterwards, **Admin > Grab zip files** moves them to their authors, see [Admin](#admin-get-new-manga-into-the-library).
@@ -203,7 +203,7 @@ Search nhentai.net, tick what you want and download the zips. It replaces the se
 
 **Hide tags** takes names or tag numbers, with commas in between. The site leaves out the named ones itself, so only the ones hidden by number or by the blacklist of your account are counted as hidden.
 
-The same search is remembered for 10 minutes, and at most 12 searches, pages of recent manga and previews a minute go to the site (together with [Fill in manga info](#admin-get-new-manga-into-the-library)), so it has no reason to block you. Covers and preview pictures are only kept in memory (100 MB at most) and are gone when the program stops; none is saved on the disk.
+The same search is remembered for 10 minutes, and at most 12 searches, pages of recent manga and previews a minute go to the site (together with [Fill in manga info](#admin-get-new-manga-into-the-library) and [New from my authors](#new-from-my-authors)), so it has no reason to block you. Covers and preview pictures are only kept in memory (100 MB at most) and are gone when the program stops; none is saved on the disk.
 
 #### Recent manga
 
@@ -226,6 +226,16 @@ A line in the list shows where it began the last time, so you know where you can
 </details>
 
 The lists are gone when the page is loaded again or closed.
+
+#### New from my authors
+
+**New from my authors** asks the site for every author in your library, one after the other, and shows what you do not have. Use it when you have not looked at the recent manga for a while. The language and **Hide tags** count here too.
+
+- It shows what is **newer** than the newest manga you have of that author. Switch off **Only newer ones** to see the older ones too, for example when you left one out. Zips that wait are not shown.
+- It asks for at most 8 authors a minute, so 100 take about 13 minutes. You can use the page meanwhile, also search and open previews, but leave it open. **Stop** ends it after the current author and **Go on** continues, also after a broken connection.
+- An author is asked for by the artist or group tag of their manga, see *How an author is recognised* above. Authors without such a tag are named at the end; [Fill in manga info](#admin-get-new-manga-into-the-library) can get the tags.
+- New uploads often have no artist tag for a while. These are not found here, only by their title with **Show recent**.
+- Only the newest 25 of every author are looked at. When all of these are newer than yours, the author is named at the end.
 
 #### Preview
 
@@ -656,7 +666,8 @@ docs/images/     the pictures in this file
 | when a chapter name counts as wrong | `core/chapters/check_names.py` |
 | when two manga count as duplicates | `core/manga/duplicates.py` |
 | which manga need information, and what is saved | `core/manga/info.py`, and `with_info` in `core/gallery_meta.py` |
-| how fast it is asked for | the numbers at the top of `core/site/info.py` |
+| how fast it and **New from my authors** ask the site | `EVERY_SECONDS` and `SPARE` in `core/site/search.py` |
+| what counts as new from my authors | `core/site/new_manga.py` |
 | where *Start chapter here* puts a chapter | `core/chapters/new_chapter.py` |
 | making a sub chapter or a full chapter | `core/chapters/kind.py`, and `renumber.py` for the new numbers |
 | which numbers sub chapters can have | `core/chapters/number.py`, and `PAGE_RE` in `core/pages.py` |

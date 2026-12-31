@@ -1,12 +1,11 @@
 /* admin-info.js — "Fill in manga info" on the Admin page. This page asks for one manga after the other, so it ends when the page
    is closed. What is done is saved; the next look only finds the rest. The program itself keeps to the speed limit. */
 (() => {
-  const { $, el, getJson, post, mangaQuery } = MM;
+  const { $, el, getJson, post, about, mangaQuery } = MM;
   let left = [], total = 0, seconds = 0;           // left: [{ author, name }], seconds: for all of total
   let running = false, stopping = false, looking = false, wake = null;
   let count = {};
 
-  const time = (s) => s < 90 ? "about a minute" : s < 5400 ? "about " + Math.round(s / 60) + " minutes" : "about " + Math.round(s / 3600) + " hours";
   const sleep = (ms) => new Promise((done) => { const timer = setTimeout(done, ms); wake = () => { clearTimeout(timer); done(); }; });
 
   function draw() {
@@ -22,7 +21,7 @@
     $("info-bar").style.width = (total ? (total - left.length) / total * 100 : 0) + "%";
   }
 
-  const rest = () => left.length + " manga" + (left.length ? ", " + time(seconds * left.length / total) : "");
+  const rest = () => left.length + " manga" + (left.length ? ", " + about(seconds * left.length / total) : "");
   const forget = () => { left = []; $("info-state").textContent = ""; $("info-note").textContent = ""; draw(); };
   $("info-author").oninput = forget;
   $("info-which").oninput = () => { forget(); if ($("info-which").value === "author") loadAuthors(); };

@@ -15,7 +15,7 @@ from tests import support                      # first: it keeps the real API ke
 from tests.support import DOWNLOADS, LIBRARY, WebTest, chapters, make_manga, make_zip, manga, meta_of, names, picture, saving_fails, snapshot
 
 import config
-from core.site import connection, covers, downloads, info, search
+from core.site import connection, covers, downloads, search
 from web.download.download import Downloader
 from web.routes import PAGES, PICTURES, READS, SITE_PICTURES
 
@@ -685,7 +685,7 @@ class InfoTest(ConnectedTest):
 
   def setUp(self):
     super().setUp()
-    patch = mock.patch.object(info, "EVERY_SECONDS", 0)
+    patch = mock.patch.object(search, "EVERY_SECONDS", 0)
     patch.start()
     self.addCleanup(patch.stop)
 
@@ -780,7 +780,7 @@ class InfoTest(ConnectedTest):
     self.offer(1)
     with self.server.jobs.change():
       self.assertIn("another change", self.run_one("nhentai-1")["why"])
-    for number in range(search.PER_MINUTE - info.SPARE):
+    for number in range(search.PER_MINUTE - search.SPARE):
       self.search(f"name {number}")
     answer = self.run_one("nhentai-1")
     self.assertIn("searching", answer["why"])
@@ -791,10 +791,119 @@ class InfoTest(ConnectedTest):
   def test_one_after_the_other(self):
     make_manga("Alpha", "nhentai-1", 1)
     self.offer(1)
-    with mock.patch.object(info, "EVERY_SECONDS", 0.5):
+    with mock.patch.object(search, "EVERY_SECONDS", 0.5):
       self.run_one("nhentai-1")
       started = time.monotonic()
       self.run_one("nhentai-1")
+      self.assertGreater(time.monotonic() - started, 0.4)
+
+
+class NewFromAuthorsTest(ConnectedTest):
+  """New manga from my authors, one author after the other."""
+
+  def setUp(self):
+    super().setUp()
+    patch = mock.patch.object(search, "EVERY_SECONDS", 0)
+    patch.start()
+    self.addCleanup(patch.stop)
+    make_manga("Alpha", "Book", 1, meta={"id": 10, "ids": [10, 20], "tags": [{"id": 11, "type": "artist", "name": "alpha one"}]})
+    make_manga("Alpha", "nhentai-15 - Old", 1)
+
+  def plan(self):
+    before = snapshot()
+    plan = self.ok("/api/download/authors/plan", {})
+    self.assertEqual((before, []), (snapshot(), self.asked()))
+    return plan["authors"], plan["unknown"], plan["seconds"]
+
+  def run_one(self, author="Alpha", **more):
+    return self.ok("/api/download/authors/run", {"author": author, **more})
+
+  def offer(self, *numbers, pages=1, **more):
+    self.fake.answers["/api/v2/search"] = results(*(found(number, tag_ids=[11, 7], **more) for number in numbers), pages=pages)
+
+  def test_plan(self):
+    """Two artists on every manga of a folder are two searches. A folder without manga is left out."""
+    make_manga("Both", "Book", 1, meta={"id": 1, "tags": [{"id": 1, "type": "artist", "name": "x"}, {"id": 2, "type": "artist", "name": "y"}]})
+    make_manga("Nobody", "nhentai-1 - Book", 1)
+    (LIBRARY / "Empty").mkdir()
+    self.assertEqual((["Alpha", "Both"], ["Nobody"], 22), self.plan())
+
+  def test_what_is_not_here(self):
+    """Newer means newer than everything of this author that is here, also than the chapters of a merged manga."""
+    make_manga("Beta", "nhentai-90 - Book", 1)
+    make_zip(DOWNLOADS, "nhentai-40 - Waiting.zip")
+    self.offer(90, 40, 30, 21, 20, 19, 15, 10, 9)
+    answer = self.run_one(language="english", hide="bad tag, 5")
+    self.assertEqual([(30, True), (21, True), (19, False), (9, False)], [(item["id"], item["newer"]) for item in answer["manga"]])
+    self.assertEqual({"id": 30, "title": "Manga 30", "pages": 20, "favorites": 3, "language": None, "cover": True, "have": None, "author": "Alpha", "newer": True}, answer["manga"][0])
+    self.assertEqual((0, False), (answer["hidden"], answer["more"]))
+    self.assertEqual([{"query": 'artist:"alpha one" language:english -tag:"bad tag"', "sort": "date", "page": "1"}], self.asked())
+    self.fake.answers["/api/v2/galleries/30"] = (200, {"id": 30, "pages": [{"thumbnail": "galleries/30/1t.webp"}]})
+    self.assertEqual([True], self.ok("/api/download/preview", {"id": 30})["pages"])        # it is a found manga like every other
+
+  def test_hidden(self):
+    self.offer(31, 30, blacklisted=True)
+    for more in ({"account": True}, {"hide": "7"}):
+      answer = self.run_one(**more)
+      self.assertEqual(([], 2), (self.ids(answer), answer["hidden"]))
+    self.assertEqual([31, 30], self.ids(self.run_one()))
+
+  def test_somebody_else(self):
+    """The site also finds names that only begin the same."""
+    self.fake.answers["/api/v2/search"] = results(found(31, tag_ids=[12]), found(30, tag_ids=[11]))
+    self.assertEqual([30], self.ids(self.run_one()))
+
+  def test_more_than_fit(self):
+    for numbers, pages, more in (((40, 30), 2, True), ((40, 30), 1, False), ((40, 19), 2, False), ((), 2, False)):
+      self.restart(KEY)
+      self.connect()
+      self.offer(*numbers, pages=pages)
+      self.assertEqual(more, self.run_one()["more"], (numbers, pages))
+
+  def test_two_artists(self):
+    make_manga("Both", "Book", 1, meta={"id": 1, "tags": [{"id": 1, "type": "artist", "name": "x"}, {"id": 2, "type": "artist", "name": "y"}]})
+    answers = [results(found(5, tag_ids=[1, 2]), found(4, tag_ids=[1])), results(found(6, tag_ids=[2]), found(5, tag_ids=[1, 2]))]
+    self.fake.answers["/api/v2/search"] = answers
+    self.assertEqual({4, 5, 6}, set(self.ids(self.run_one("Both"))))
+    self.assertEqual(['artist:"x"', 'artist:"y"'], [one["query"] for one in self.asked()])
+
+  def test_only_this_one_failed(self):
+    self.assertIn("not in the library", self.run_one("Nobody")["failed"])
+    self.assertEqual([], self.asked())
+    for status in (403, 500):
+      self.fake.answers["/api/v2/search"] = (status, {})
+      self.assertIn("this search", self.run_one()["failed"])
+    self.assertEqual("connected", self.state()["state"])
+
+  def test_site_problems(self):
+    """The next author would not work either, so these are errors."""
+    at = "/api/download/authors/run"
+    for data in ({}, {"author": 5}, {"author": ["Alpha"]}, {"author": "Alpha", "language": "x"}, {"author": "Alpha", "hide": 5}):
+      self.refused(400, at, data, "Bad request.")
+    self.fake.answers["/api/v2/search"] = (429, {})
+    self.refused(502, at, {"author": "Alpha"}, "too many requests")
+    self.refused(502, at, {"author": "Alpha"}, "too many requests")
+    self.assertEqual(1, len(self.asked()))
+    self.restart(KEY)
+    self.refused(502, at, {"author": "Alpha"}, "Press Connect first")
+
+  def test_leaves_some_for_the_user(self):
+    for number in range(search.PER_MINUTE - search.SPARE):
+      self.search(f"name {number}")
+    wait = self.run_one()["wait"]
+    self.assertTrue(50 < wait <= 61, wait)
+    self.search("one more")
+    self.assertEqual(search.PER_MINUTE - search.SPARE + 1, len(self.asked()))
+
+  def test_one_after_the_other(self):
+    """Also together with Fill in manga info. What is remembered does not wait."""
+    self.offer(30)
+    with mock.patch.object(search, "EVERY_SECONDS", 0.5):
+      started = time.monotonic()
+      self.run_one()
+      self.run_one()
+      self.assertLess(time.monotonic() - started, 0.4)
+      self.refused(502, "/api/admin/info/run" + manga("Alpha", "Book"), {}, "a problem with this manga")
       self.assertGreater(time.monotonic() - started, 0.4)
 
 

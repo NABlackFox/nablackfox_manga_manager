@@ -5,8 +5,9 @@ from core.site.connection import Site, SiteError
 from core.site.covers import Covers
 from core.site.downloads import Downloads
 from core.site.info import Info
+from core.site.new_manga import new_manga, who_to_ask
 from core.site.previews import Previews
-from core.site.search import KINDS, LANGUAGES, SORTS, Pace, Search, TooFast, hidden_tags, query_for, recent_query
+from core.site.search import EVERY_SECONDS, KINDS, LANGUAGES, SORTS, Pace, Search, TooFast, hidden_tags, query_for, recent_query
 from web.shared.requests import ActionError
 
 MAX_PAGE = 10000
@@ -100,7 +101,7 @@ def recent(request):
 
 def _results(request, ask, query, page, numbers):
   """What ask(query, page) finds, without the hidden ones, which of them are already here, and which are by an author who is."""
-  data, downloader = request.data, request.downloader
+  downloader = request.downloader
   try:
     found = ask(query, page)
     if found["manga"] and downloader.site.connected:
@@ -110,23 +111,69 @@ def _results(request, ask, query, page, numbers):
   except SiteError as error:
     raise ActionError(WHY[error.state], 502) from None
 
-  with request.jobs.gate.reading():            # only for the library, not while the site is asked
-    library = downloader.owned.library(request.root)
-    zips = downloader.owned.in_zips(request.root, config.ZIP_FOLDERS)
-  shown = [manga for manga in found["manga"]
-           if not manga["tags"] & numbers and not (data.get("account") is True and manga["blacklisted"])]
-  for manga in shown:
-    downloader.downloads.remember(manga["id"], manga["title"])
-    downloader.previews.remember(manga["id"])
+  library, zips = _here(request)
+  shown = _not_hidden(request, found["manga"], numbers)
   return {
       "manga": [{
-          "id": manga["id"], "title": manga["title"], "pages": manga["pages"], "favorites": manga["favorites"], "language": manga["language"],
-          "cover": downloader.covers.remember(manga["id"], manga["thumbnail"]),
-          "have": "library" if manga["id"] in library.ids else "zip" if manga["id"] in zips else None,
+          **_card(downloader, manga), "have": "library" if manga["id"] in library.ids else "zip" if manga["id"] in zips else None,
           "author": library.authors.of(manga["tags"], manga["title"]),        # the folder of an author who is in the library
       } for manga in shown],
       "hidden": len(found["manga"]) - len(shown), "total": found["total"], "more": page < found["pages"],
   }
+
+
+def _here(request):
+  """(the library, the numbers of the zips), see core/owned.py. Not while the site is asked: changes wait for this."""
+  with request.jobs.gate.reading():
+    return request.downloader.owned.library(request.root), request.downloader.owned.in_zips(request.root, config.ZIP_FOLDERS)
+
+
+def _not_hidden(request, found, numbers):
+  account = request.data.get("account") is True
+  return [manga for manga in found if not manga["tags"] & numbers and not (account and manga["blacklisted"])]
+
+
+def _card(downloader, manga):
+  """What the page shows of a found manga. From now on it can be previewed and downloaded."""
+  downloader.downloads.remember(manga["id"], manga["title"])
+  downloader.previews.remember(manga["id"])
+  return {"id": manga["id"], "title": manga["title"], "pages": manga["pages"], "favorites": manga["favorites"], "language": manga["language"],
+          "cover": downloader.covers.remember(manga["id"], manga["thumbnail"])}
+
+
+# ---------- new manga from my authors: the page asks for one author after the other, so it ends when the page is closed ----------
+
+def authors_plan(request):
+  """Who can be checked, who cannot, and about how long it takes. The site is not asked yet."""
+  authors, unknown, searches = who_to_ask(_here(request)[0])
+  return {"authors": authors, "unknown": unknown, "seconds": round(searches * EVERY_SECONDS)}
+
+
+def authors_run(request):
+  """One author. Returns what is not here yet, like search() and with "newer", or
+  {"failed": text} when only this author has a problem, or {"wait": seconds}: ask again then.
+  An error means that the next author would not work either.
+  """
+  author, downloader = request.data.get("author"), request.downloader
+  names, numbers, _page, language = _wanted(request)
+  if not isinstance(author, str):
+    raise ActionError("Bad request.")
+  library, zips = _here(request)
+  if not library.authors.tags.get(author):
+    return {"failed": "It is not in the library any more."}
+  try:
+    found, more = new_manga(downloader.search, library, zips, author, names, language)
+    if found and downloader.site.connected:
+      downloader.covers.know_servers()
+  except TooFast as limit:
+    return {"wait": limit.seconds}
+  except SiteError as error:
+    if error.state in ("refused", "problem"):
+      return {"failed": WHY[error.state]}
+    raise ActionError(WHY[error.state], 502) from None
+  shown = _not_hidden(request, found.values(), numbers)
+  return {"manga": [{**_card(downloader, manga), "have": None, "author": author, "newer": manga["newer"]} for manga in shown],
+          "hidden": len(found) - len(shown), "more": more}
 
 
 def cover(request):

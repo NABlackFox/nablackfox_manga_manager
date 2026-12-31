@@ -1,6 +1,6 @@
-/* download.js — the Download page (/download): connect to the site, search or see the newest manga, preview, download */
+/* download.js — the Download page (/download): connect to the site, search, see the newest manga or those of my authors, preview, download */
 (() => {
-  const { $, getJson, post, el, store, params } = MM;
+  const { $, getJson, post, el, about, store, params } = MM;
   const OFFLINE = "Nothing is sent to the site until you press Connect.";
 
   // state: [look, title, text, button]
@@ -61,10 +61,14 @@
 
   // ---------- search ----------
   let searching = false;
+  let checking = null;                // while the authors are asked for new manga: the view.check of it
 
   function updateButtons() {
     const ready = current === "connected" && !searching;
     $("go").disabled = $("recent").disabled = $("more").disabled = !ready;
+    $("authors").disabled = !ready || Boolean(checking);
+    $("authors").textContent = checking ? "Checking my authors…" : "New from my authors";
+    if (shown && shown.check) $("check-switch").disabled = shown.check === checking ? checking.stopping : Boolean(checking) || current !== "connected";
     document.querySelectorAll(".preview-makers button").forEach((button) => { button.disabled = !ready; });
     $("download").disabled = $("resume").disabled = current !== "connected";
     $("jobs").querySelectorAll("button").forEach((button) => { button.disabled = current !== "connected"; });
@@ -105,17 +109,18 @@
   // Every search, and the newest manga, is a view of its own: a list that stays as it is while another one is shown. So going back,
   // also with the Back button of the browser, shows the same manga at the same place, and the site is not asked again.
   // view: { id, question, title, from: the view that Back goes to, grid, cards: id -> the card, page, hidden, total, more, top,
-  //         onlyMine: show only the authors of the library, last: where the newest manga began the last time }
+  //         onlyMine: show only the authors of the library, last: where the newest manga began the last time,
+  //         check: only for the new manga from my authors, see below. There onlyMine shows only what is newer than what is here }
   const views = new Map();            // id -> view: the one that is shown and those behind it
   let shown = null, viewNumber = 0;
   history.scrollRestoration = "manual";        // the place is remembered here
 
   const newView = (question) => ({
     id: Date.now() + "-" + (++viewNumber),     // the browser remembers it longer than this page lives
-    question, title: (question.recent ? "Recent manga" : question.text) + (question.language ? " in " + FLAGS[question.language][0] : $("language").value ? " in all languages" : "")
+    question, title: (question.recent ? "Recent manga" : question.authors ? "New from my authors" : question.text) + (question.language ? " in " + FLAGS[question.language][0] : $("language").value ? " in all languages" : "")
       + (question.sort && question.sort !== "date" ? ", " + $("sort").querySelector('[value="' + question.sort + '"]').textContent.toLowerCase() : ""),
     from: null, grid: el("div", { className: "grid" }), cards: new Map(), page: 0, hidden: 0, total: null, more: false, top: null,
-    onlyMine: Boolean(question.recent && kept.mine), last: null,
+    onlyMine: Boolean(question.recent && kept.mine || question.authors), last: null, check: null,
   });
 
   // A new view. It becomes a step in the browser, or takes over the step of the preview it was opened from
@@ -135,10 +140,11 @@
     shown = view;
     $("results").hidden = !view;
     $("grid").replaceChildren(...(view ? [view.grid] : []));
+    note("");
     showCount();
     if (!view) return;
     // the order and the language stay as they were chosen, for the next search. The title says what is shown
-    if (!view.question.recent) { $("kind").value = view.question.kind; $("text").value = view.question.text; }
+    if (view.question.kind) { $("kind").value = view.question.kind; $("text").value = view.question.text; }
     // measured from the list itself, because what is above it may be higher or lower now
     if (view.top !== null) window.scrollBy({ top: view.grid.getBoundingClientRect().top - view.top, behavior: "instant" });
     else if ($("results").getBoundingClientRect().top < 0) $("results").scrollIntoView({ behavior: "instant" });
@@ -149,12 +155,16 @@
     if (!shown) return;
     const count = shown.cards.size, mine = [...shown.cards.values()].filter((card) => card.mine).length;
     $("heading").textContent = shown.title;
-    $("count").textContent = (shown.onlyMine ? mine + " by my authors, in " : "") + count + (shown.total ? " of " + shown.total.toLocaleString("en") : "") + " manga"
-      + (shown.hidden ? ", " + shown.hidden + " hidden" : "");
     $("only-mine").setAttribute("aria-pressed", shown.onlyMine);
+    $("only-mine").textContent = shown.check ? "Only newer ones" : "Only my authors";
+    $("only-mine").title = shown.check ? "Show only what is newer than the newest manga you have of that author" : "Show only manga by authors who have a folder in the library";
     shown.grid.classList.toggle("only-mine", shown.onlyMine);
     $("back").hidden = !shown.from;
     $("back").textContent = shown.from ? "← Back to " + shown.from.title : "";
+    showCheck(mine, count - mine);
+    if (shown.check) return;
+    $("count").textContent = (shown.onlyMine ? mine + " by my authors, in " : "") + count + (shown.total ? " of " + shown.total.toLocaleString("en") : "") + " manga"
+      + (shown.hidden ? ", " + shown.hidden + " hidden" : "");
     note(count ? (shown.onlyMine && !mine ? "Nothing here is by an author who has a folder in the library." + (shown.more ? " Load more looks further." : "") : "") : shown.hidden ? "Everything here was hidden by your filter." :
       shown.question.recent ? "The site shows no manga here." : "Nothing was found. Check the spelling, or try Any text.");
   }
@@ -192,6 +202,101 @@
     view.last = null;                 // only once in a list
     return el("div", { className: "last-time" }, "The list began here the last time, on " + when);
   }
+
+  // ---------- new manga from my authors ----------
+  // The page asks for one author after the other, slowly, so it takes minutes and ends when the page is closed. It goes on while
+  // another view is shown, as long as Back can return to this one.
+  // check: { left: [author], total, seconds: for all of them, unknown: [author who cannot be checked], failed: [author],
+  //          full: [author with more new manga than fit], now: what it is doing, problem, stopping }
+  const IN_A_ROW = 3;                 // so many authors with a problem mean that the site has one
+  let wake = null;                    // ends the waiting
+
+  const some = (names) => names.slice(0, 12).join(", ") + (names.length > 12 ? " and " + (names.length - 12) + " more" : "");
+  const authorsOf = (number) => number + (number === 1 ? " author" : " authors");
+
+  // newer, older: how many manga of the view
+  function showCheck(newer, older) {
+    const check = shown.check, running = check && check === checking;
+    $("check").hidden = !check;
+    if (!check) return;
+    $("count").textContent = newer + " newer" + (shown.onlyMine ? "" : ", " + older + " older") + (shown.hidden ? ", " + shown.hidden + " hidden" : "");
+    const done = check.total - check.left.length;
+    $("check-bar").style.width = done / check.total * 100 + "%";
+    $("check-meter").hidden = !check.left.length;
+    $("check-switch").hidden = !check.left.length && !running;
+    $("check-switch").textContent = running ? (check.stopping ? "Stopping…" : "Stop") : "Go on";
+    const text = running ? [check.now + " " + done + " of " + check.total + " done, " + about(check.seconds * check.left.length / check.total) + " left.",
+      "You can use this page meanwhile, but leave it open."] : [
+      check.problem,
+      check.left.length ? "Checked " + done + " of " + authorsOf(check.total) + "." : check.total === 1 ? "The author was checked." : "All " + authorsOf(check.total) + " were checked.",
+      newer || !done ? "" : check.left.length ? "Nothing newer so far." : "Nothing is newer than what you have.",
+      older && shown.onlyMine ? older + " older manga you do not have are not shown. Switch off Only newer ones to see them." : "",
+      check.failed.length ? "Not checked, because the site had a problem with them: " + some(check.failed) : "",
+      check.full.length ? "Only the newest 25 are here, search for the author to see the rest: " + some(check.full) : "",
+      check.unknown.length ? "Cannot be checked, because their manga have no artist or group tag: " + some(check.unknown) + ". Fill in manga info on the Admin page can get these tags." : ""];
+    const joined = text.filter(Boolean).join("\n");
+    if ($("check-text").textContent !== joined) $("check-text").textContent = joined;
+    updateButtons();
+  }
+
+  async function checkAuthors(view) {
+    const check = checking = view.check, draw = () => { if (view === shown) showCount(); };
+    let inARow = 0;
+    Object.assign(check, { failed: [], problem: "", stopping: false });
+    while (check.left.length && !check.stopping && views.has(view.id)) {
+      const author = check.left[0];
+      check.now = "Checking " + author + "…";
+      updateButtons(); draw();
+      let answer;
+      try { answer = await post("/api/download/authors/run", { ...view.question, author }); }
+      catch (error) { check.problem = error.message; break; }
+      if (answer.wait) {
+        check.now = "Waiting a moment, so the site is not asked too often.";
+        draw();
+        if (!check.stopping) await new Promise((done) => { wake = done; setTimeout(done, answer.wait * 1000); });
+        continue;
+      }
+      check.left.shift();
+      if (answer.failed) {
+        check.failed.push(author);
+        if (++inARow < IN_A_ROW) continue;
+        check.problem = answer.failed;
+        break;
+      }
+      inARow = 0;
+      if (answer.more) check.full.push(author);
+      view.hidden += answer.hidden;
+      for (const manga of answer.manga) {
+        const there = view.cards.get(manga.id);            // made by two of the authors
+        if (!there) view.grid.append(card(view, manga));
+        else if (manga.newer) { there.mine = true; there.box.classList.add("mine"); }
+      }
+    }
+    check.left.push(...check.failed);                      // Go on tries them again
+    checking = null;
+    updateButtons(); draw();
+    refresh();                                             // the connection may have ended
+  }
+
+  $("check-switch").onclick = () => {
+    if (shown.check !== checking) return checkAuthors(shown);
+    checking.stopping = true;                              // the one that is being asked for is still finished
+    if (wake) wake();
+    showCount();
+  };
+
+  $("authors").onclick = async () => {
+    checking = {}; updateButtons(); note("");
+    let plan, problem = "";
+    try { plan = await post("/api/download/authors/plan"); } catch (error) { problem = error.message; }
+    checking = null; updateButtons();
+    if (plan && !plan.authors.length) problem = "None of your authors can be checked, because their manga have no artist or group tag. Fill in manga info on the Admin page can get these tags.";
+    if (problem) return note(problem, true);
+    const view = newView({ authors: true, language: $("language").value, ...filter() });
+    view.check = { left: plan.authors, total: plan.authors.length, seconds: plan.seconds, unknown: plan.unknown, failed: [], full: [], now: "", problem: "", stopping: false };
+    openView(view);
+    checkAuthors(view);
+  };
 
   const siteUrl = (id) => "https://nhentai.net/g/" + id + "/";
 
@@ -307,8 +412,9 @@
       cover.append(img);
     }
     if (FLAGS[manga.language]) cover.append(flag(manga.language));
+    const mine = view.check ? manga.newer : Boolean(manga.author);
     const facts = [manga.pages + " pages", "♥ " + manga.favorites.toLocaleString("en"), "#" + manga.id].join(" · ");
-    const box = el("div", { className: "card" + (manga.author ? " mine" : "") },
+    const box = el("div", { className: "card" + (mine ? " mine" : "") },
       el("a", { className: "card-link", href: siteUrl(manga.id), target: "_blank", rel: "noopener noreferrer", onclick: (event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault(); showPreview(manga);
@@ -318,7 +424,7 @@
     const tick = el("button", { type: "button", className: "tick", title: "Select for download", onclick: () => select(manga.id, !picked.has(manga.id)) }, "✓");
     tick.setAttribute("aria-label", "Select " + manga.title);
     box.append(tick);
-    view.cards.set(manga.id, { box, cover, tick, have: null, mine: Boolean(manga.author) });
+    view.cards.set(manga.id, { box, cover, tick, have: null, mine });
     if (manga.have) mark(view, manga.id, manga.have);
     showPicked(view, manga.id);
     return box;

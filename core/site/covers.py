@@ -21,7 +21,7 @@ PAUSE_SECONDS = 0.5
 READ_SECONDS = 10
 MAX_COVER = 5 * 1024 * 1024
 MAX_MEMORY = 100 * 1024 * 1024      # for all pictures together, the oldest ones go first
-MAX_KNOWN = 5000
+MAX_KNOWN = 20000                   # found manga. New manga from 800 authors can be as many
 PATH = re.compile(r"[\w-][\w./-]*", re.ASCII)
 KINDS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "GIF": "image/gif", "BMP": "image/bmp"}
 

@@ -7,6 +7,8 @@ from collections import OrderedDict, deque
 from core.site.connection import SiteError
 
 PER_MINUTE = 12                     # searches and previews together, the site's limit is not documented
+SPARE = 4                           # of these are left for the user while something long is asking, see Pace.slowly
+EVERY_SECONDS = 7.5                 # between two questions of something long, so at most 8 in a minute
 RECENT_PER_PAGE = 100               # the most the site allows. A search always gives 25
 REMEMBER_SECONDS = 600
 MAX_REMEMBERED = 60
@@ -26,17 +28,24 @@ class TooFast(Exception):
 
 
 class Pace:
-  """Counts the questions to the site. Searches, previews and filling in information (info.py) share one."""
+  """Counts the questions to the site. Everything that asks it shares one, only the downloads have a limit of their own."""
 
   def __init__(self):
     self._lock = threading.Lock()
     self._asked = deque()           # when the last questions were asked
+    self._turn = threading.Lock()
+    self._next = 0.0
+
+  def slowly(self):
+    """count() for long work that nobody waits for (info.py, new_manga.py). It can take hours, so it waits until it is its
+    turn, one after the other, also when two pages are open. And it always leaves some questions for the user."""
+    with self._turn:
+      time.sleep(max(0, self._next - time.monotonic()))
+      self.count(spare=SPARE)
+      self._next = time.monotonic() + EVERY_SECONDS
 
   def count(self, spare=0):
-    """One more question. Raises TooFast when there were too many in the last minute.
-
-    spare: leave so many of them for others. For questions that the user does not wait for.
-    """
+    """One more question. Raises TooFast when there were too many in the last minute. spare: leave so many of them for others."""
     with self._lock:
       now = time.monotonic()
       while self._asked and now - self._asked[0] >= 60:
@@ -106,17 +115,17 @@ class Search:
     self._lock = threading.Lock()
     self._remembered = OrderedDict()       # (query, sort, page) -> (when, answer)
 
-  def page(self, query, page, sort="date"):
+  def page(self, query, page, sort="date", slowly=False):
     """{"manga": [...], "pages": how many pages there are, "total": number or None}. Raises SiteError or TooFast.
 
-    sort: one of SORTS, "date" is the newest first.
+    sort: one of SORTS, "date" is the newest first. slowly: part of long work, see Pace.
     """
     key = query, sort, page
     with self._lock:
       when, answer = self._remembered.get(key, (0, None))
       if answer and time.monotonic() - when < REMEMBER_SECONDS:
         return answer
-    answer = self._ask("/search", query=query, sort=sort, page=page)
+    answer = self._ask("/search", slowly, query=query, sort=sort, page=page)
     with self._lock:
       self._remembered[key] = (time.monotonic(), answer)
       self._remembered.move_to_end(key)
@@ -133,10 +142,13 @@ class Search:
       return self._ask("/search", query=query, sort="date", page=page)
     return self._ask("/galleries", page=page, per_page=RECENT_PER_PAGE)
 
-  def _ask(self, path, **params):
+  def _ask(self, path, slowly=False, **params):
     if not self._site.connected:
       raise SiteError(self._site.view()["state"])
-    self._pace.count()
+    if slowly:
+      self._pace.slowly()
+    else:
+      self._pace.count()
     raw = self._site.get(path, **params)
     if not isinstance(raw, dict) or not isinstance(raw.get("result"), list):
       raise SiteError("problem")

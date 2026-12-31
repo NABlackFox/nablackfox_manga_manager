@@ -34,7 +34,7 @@ LOOK_SECONDS = 0.3                  # how often a waiting download looks if it w
 CHUNK = 1024 * 1024
 MAX_ZIP = 2 * 1024 ** 3
 MAX_TITLE = 120                     # in the file name, Windows does not like long paths
-MAX_KNOWN = 5000
+MAX_KNOWN = 20000                   # found manga. New manga from 800 authors can be as many
 MAX_JOBS = 500
 PART = re.compile(r"nhentai-\d+-[0-9a-f]{32}\.unfinished")
 

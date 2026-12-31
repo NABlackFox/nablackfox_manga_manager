@@ -44,6 +44,9 @@ window.MM = (() => {
     return node;
   }
 
+  // How long something will take, in words
+  const about = (seconds) => seconds < 90 ? "about a minute" : seconds < 5400 ? "about " + Math.round(seconds / 60) + " minutes" : "about " + Math.round(seconds / 3600) + " hours";
+
   // Is the cursor in a box where letters are typed? Then a key is no shortcut.
   const isTyping = () => document.activeElement.matches("input:not([type=checkbox], [type=radio]), textarea, select");
 
@@ -136,5 +139,5 @@ window.MM = (() => {
     document.querySelectorAll(".navlink").forEach((link) => { if (link.pathname === here) link.setAttribute("aria-current", "page"); });
   });
 
-  return { $, enc, params, store, mangaQuery, groupKey, getJson, post, el, isTyping, closesOutside, card, deleteManga, shortcuts };
+  return { $, enc, params, store, mangaQuery, groupKey, getJson, post, el, about, isTyping, closesOutside, card, deleteManga, shortcuts };
 })();

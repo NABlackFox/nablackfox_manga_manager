@@ -55,8 +55,8 @@
         <option value="japanese">Japanese</option>
         <option value="chinese">Chinese</option>
       </select>
-      <button class="btn ghost" id="recent" type="button" disabled>Show recent</button>
-      <span>The newest manga of the whole site, in this language</span>
+      <button class="btn ghost" id="recent" type="button" disabled title="The newest manga of the whole site, in this language">Show recent</button>
+      <button class="btn ghost" id="authors" type="button" disabled title="What the authors in your library made and you do not have, in this language">New from my authors</button>
     </div>
     <details id="filters">
       <summary>Hide tags <span id="filter-state"></span></summary>
@@ -84,9 +84,16 @@
     <div class="page-title">
       <h1 id="heading"></h1><span class="count" id="count"></span>
       <div class="tools">
-        <button class="chip" id="only-mine" type="button" aria-pressed="false" title="Show only manga by authors who have a folder in the library">Only my authors</button>
+        <button class="chip" id="only-mine" type="button" aria-pressed="false"></button>
         <button class="chip" id="select-new" type="button">Select all new</button>
       </div>
+    </div>
+    <div class="check" id="check" hidden>
+      <div class="check-main">
+        <p id="check-text" role="status"></p>
+        <div class="job-meter" id="check-meter"><span id="check-bar"></span></div>
+      </div>
+      <button class="chip" id="check-switch" type="button"></button>
     </div>
     <div id="grid"></div>
   </section>

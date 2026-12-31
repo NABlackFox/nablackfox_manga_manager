@@ -1,15 +1,7 @@
-"""The information of one gallery (title, tags, likes ...) for the meta.json of a manga that is already here.
-
-Slow on purpose: filling in a whole library can take hours, and there must always be room for the searches of the user.
-"""
-import threading
-import time
-
+"""The information of one gallery (title, tags, likes ...) for the meta.json of a manga that is already here."""
 from core.gallery_meta import MAX_TAGS
 from core.site.connection import SiteError
 
-EVERY_SECONDS = 7.5                 # so at most 8 in a minute
-SPARE = 4                           # of the questions that search.PER_MINUTE allows, these are left for the user
 MAX_TITLE = 400
 MAX_NAME = 120
 
@@ -17,18 +9,13 @@ MAX_NAME = 120
 class Info:
   def __init__(self, site, pace):
     self._site, self._pace = site, pace
-    self._turn = threading.Lock()              # one at a time, also when two pages are open
-    self._next = 0.0
 
   def get(self, gallery_id):
     """The information, see clean(). Waits until it is its turn. Raises SiteError or TooFast."""
-    with self._turn:
-      if not self._site.connected:
-        raise SiteError(self._site.view()["state"])
-      time.sleep(max(0, self._next - time.monotonic()))
-      self._pace.count(spare=SPARE)
-      self._next = time.monotonic() + EVERY_SECONDS
-      return clean(self._site.get(f"/galleries/{gallery_id}"), gallery_id)
+    if not self._site.connected:
+      raise SiteError(self._site.view()["state"])
+    self._pace.slowly()
+    return clean(self._site.get(f"/galleries/{gallery_id}"), gallery_id)
 
 
 def clean(answer, gallery_id):

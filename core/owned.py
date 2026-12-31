@@ -7,8 +7,9 @@ from core.known_authors import KnownAuthors, makers_in
 from core.zips.downloads import list_all_zips
 
 
-# ids: of every manga, also of every chapter of a merged one. authors: KnownAuthors
-Library = namedtuple("Library", "ids authors")
+# ids: of every manga, also of every chapter of a merged one. authors: KnownAuthors.
+# newest: the highest id of every author folder with manga in it, 0 when none has an id. The site counts up, so a higher one is newer
+Library = namedtuple("Library", "ids authors newest")
 
 
 class Owned:
@@ -16,7 +17,7 @@ class Owned:
     self._known = {}                # manga folder -> (date and size of its meta.json, ids, makers). Only a changed file is read again
 
   def library(self, root):
-    known, ids, authors = {}, set(), {}
+    known, ids, authors, newest = {}, set(), {}, {}
     for author in list_subfolders(root):
       makers = authors[author] = []
       for folder in list_subfolders(author):
@@ -32,8 +33,9 @@ class Owned:
         known[folder] = entry
         ids.update(entry[1])
         makers.append(entry[2])
+        newest[author.name] = max(newest.get(author.name, 0), *entry[1], 0)
     self._known = known
-    return Library(ids, KnownAuthors(authors))
+    return Library(ids, KnownAuthors(authors), newest)
 
   @staticmethod
   def in_zips(root, zip_folders):

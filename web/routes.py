@@ -74,6 +74,8 @@ ACTIONS = {
     "/api/download/disconnect": (download.disconnect, False),
     "/api/download/search": (download.search, False),
     "/api/download/recent": (download.recent, False),
+    "/api/download/authors/plan": (download.authors_plan, False),
+    "/api/download/authors/run": (download.authors_run, False),
     "/api/download/preview": (download.preview, False),       # POST, so no other website can make us ask the site
     "/api/download/add": (download.add, False),
     "/api/download/stop": (download.stop, False),

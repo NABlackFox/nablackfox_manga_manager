@@ -5,8 +5,7 @@ import time
 from core.files import list_subfolders
 from core.manga.info import ALL, MISSING, NO_MAKER, apply_info, number_of, plan_info
 from core.site.connection import SiteError
-from core.site.info import EVERY_SECONDS
-from core.site.search import TooFast
+from core.site.search import EVERY_SECONDS, TooFast
 from web.download.download import WHY_NO_PREVIEW
 from web.shared.requests import ActionError, find_manga
 

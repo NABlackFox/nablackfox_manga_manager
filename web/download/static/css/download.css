@@ -55,6 +55,12 @@
 .last-time { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; color: var(--accent); font-size: 13px; }
 .last-time::before, .last-time::after { content: ""; flex: 1; border-bottom: 1px solid var(--accent); }
 
+/* new manga from my authors: how far it is */
+.check { display: flex; align-items: center; gap: 14px; margin: 0 0 20px; color: var(--dim); font-size: 13px; }
+.check-main { flex: 1; min-width: 0; }
+.check p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.check .chip { flex: none; }
+
 /* already here */
 .have .cover img { opacity: .45; }
 .badge {
