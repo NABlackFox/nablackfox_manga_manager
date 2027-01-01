@@ -28,6 +28,7 @@
     $("switch").textContent = button || "";
     $("switch").classList.toggle("ghost", button !== "Connect");
     updateButtons();
+    if (current !== "connected") closeSuggestions();
     clearTimeout(timer);
     if (current === "connecting" || current === "busy") timer = setTimeout(refresh, 500);     // only then something changes by itself
   }
@@ -117,11 +118,14 @@
 
   const newView = (question) => ({
     id: Date.now() + "-" + (++viewNumber),     // the browser remembers it longer than this page lives
-    question, title: (question.recent ? "Recent manga" : question.authors ? "New from my authors" : question.text) + (question.language ? " in " + FLAGS[question.language][0] : $("language").value ? " in all languages" : "")
+    question, title: (question.recent ? "Recent manga" : question.authors ? "New from my authors" : question.text) + (typedLanguage(question) ? "" : question.language ? " in " + FLAGS[question.language][0] : $("language").value ? " in all languages" : "")
       + (question.sort && question.sort !== "date" ? ", " + $("sort").querySelector('[value="' + question.sort + '"]').textContent.toLowerCase() : ""),
     from: null, grid: el("div", { className: "grid" }), cards: new Map(), page: 0, hidden: 0, total: null, more: false, top: null,
     onlyMine: Boolean(question.recent && kept.mine || question.authors), last: null, check: null,
   });
+
+  // A language that is typed in the search itself counts, not the one of the list. Core has the same rule
+  const typedLanguage = (question) => question.kind === "site" && /(^|\s)language:/i.test(question.text);
 
   // A new view. It becomes a step in the browser, or takes over the step of the preview it was opened from
   function openView(view) {
@@ -144,7 +148,7 @@
     showCount();
     if (!view) return;
     // the order and the language stay as they were chosen, for the next search. The title says what is shown
-    if (view.question.kind) { $("kind").value = view.question.kind; $("text").value = view.question.text; }
+    if (view.question.kind) { $("kind").value = view.question.kind; $("text").value = view.question.text; showKind(); }
     // measured from the list itself, because what is above it may be higher or lower now
     if (view.top !== null) window.scrollBy({ top: view.grid.getBoundingClientRect().top - view.top, behavior: "instant" });
     else if ($("results").getBoundingClientRect().top < 0) $("results").scrollIntoView({ behavior: "instant" });
@@ -166,7 +170,7 @@
     $("count").textContent = (shown.onlyMine ? mine + " by my authors, in " : "") + count + (shown.total ? " of " + shown.total.toLocaleString("en") : "") + " manga"
       + (shown.hidden ? ", " + shown.hidden + " hidden" : "");
     note(count ? (shown.onlyMine && !mine ? "Nothing here is by an author who has a folder in the library." + (shown.more ? " Load more looks further." : "") : "") : shown.hidden ? "Everything here was hidden by your filter." :
-      shown.question.recent ? "The site shows no manga here." : "Nothing was found. Check the spelling, or try Any text.");
+      shown.question.recent ? "The site shows no manga here." : shown.question.kind === "site" ? "Nothing was found. Check the spelling, and that names of more than one word are in quotes." : "Nothing was found. Check the spelling, or try Any text.");
   }
 
   window.addEventListener("popstate", (event) => {
@@ -580,8 +584,123 @@
     $("filter-state").textContent = some ? "(on)" : "(off)";
   }
 
+  // ---------- suggested tags ----------
+  // Only for "Like on the site". What is typed for a tag goes to the site after a short pause, only while connected, and no answer
+  // is kept. One question at a time: what was typed meanwhile is asked when the answer is there.
+  const TAG_KIND = { tag: "Tag", artist: "Artist", group: "Group", parody: "Parody", character: "Character", category: "Category", language: "Language" };
+  let wanted = null;                  // the term that suggestions are wanted for, as text. null: none
+  let suggestTimer = 0, suggesting = false, chosen = -1;
+
+  function showKind() {
+    const site = $("kind").value === "site";
+    $("text").placeholder = site ? 'tag:"two words"  -tag:other  artist:name  pages:>20' : "Name";
+    $("text").setAttribute("aria-label", site ? "Search" : "Name");
+    closeSuggestions();
+  }
+
+  function closeSuggestions() {
+    clearTimeout(suggestTimer);
+    wanted = null; chosen = -1;
+    $("suggestions").hidden = true;
+    $("suggestions").replaceChildren();
+    $("text").setAttribute("aria-expanded", false);
+    $("text").removeAttribute("aria-activedescendant");
+  }
+
+  // The term the cursor is in: { from, to, minus, kind: null for all, text }, or null when there is nothing to suggest
+  function termHere() {
+    const all = $("text").value, at = $("text").selectionStart, before = all.slice(0, at);
+    const last = [...before.matchAll(/(?:"[^"]*(?:"|$)|[^\s"])+/g)].pop();
+    if (!last || last.index + last[0].length !== at) return null;
+    const parts = /^(-?)(?:([a-z]+):)?("?)([^"]*)$/i.exec(last[0]);        // not when its quote is closed already
+    if (!parts) return null;
+    const [, minus, field, quote, text] = parts, kind = field ? field.toLowerCase() : null;
+    if (kind && !Object.hasOwn(TAG_KIND, kind) || text.trim().length < 2) return null;
+    const after = all.slice(at), rest = quote && /^[^":]*"/.exec(after) || /^[^\s"]*/.exec(after);
+    return { from: last.index, to: at + rest[0].length, minus, kind, text: text.trim() };
+  }
+
+  function typing() {
+    clearTimeout(suggestTimer);
+    choose(-1);
+    if ($("kind").value !== "site" || current !== "connected" || !termHere()) return closeSuggestions();
+    suggestTimer = setTimeout(() => {
+      const term = termHere();
+      if (!term) return closeSuggestions();
+      wanted = JSON.stringify({ text: term.text, kind: term.kind });
+      suggest();
+    }, 300);
+  }
+
+  async function suggest() {
+    if (suggesting) return;
+    suggesting = true;
+    let failed = false;
+    while (wanted && !failed) {
+      const now = wanted;
+      let tags = [];
+      try { tags = (await post("/api/download/suggest", JSON.parse(now))).tags; } catch (_) { failed = true; }
+      if (wanted === now) { showSuggestions(tags); break; }
+    }
+    suggesting = false;
+    if (failed) refresh();            // no message, typing goes on. But the connection may have ended
+  }
+
+  function showSuggestions(tags) {
+    if (!tags.length) return closeSuggestions();
+    chosen = -1;
+    $("suggestions").replaceChildren(...tags.map((tag, i) => {
+      const item = el("li", { id: "suggestion-" + i, onclick: () => insertTag(tag) },
+        el("b", {}, tag.name), el("span", {}, TAG_KIND[tag.kind]), el("span", {}, tag.count.toLocaleString("en")));
+      item.setAttribute("role", "option");
+      return item;
+    }));
+    $("suggestions").hidden = false;
+    $("suggestions").scrollTop = 0;
+    $("text").setAttribute("aria-expanded", true);
+    choose(-1);
+  }
+
+  function choose(number) {
+    chosen = number;
+    [...$("suggestions").children].forEach((item, i) => item.setAttribute("aria-selected", i === number));
+    const item = $("suggestions").children[number];
+    if (!item) return $("text").removeAttribute("aria-activedescendant");
+    $("text").setAttribute("aria-activedescendant", item.id);
+    item.scrollIntoView({ block: "nearest" });
+  }
+
+  function insertTag(tag) {
+    const term = termHere(), all = $("text").value;
+    closeSuggestions();
+    if (!term) return;
+    const start = all.slice(0, term.from) + term.minus + tag.kind + ':"' + tag.name + '" ';
+    $("text").value = start + all.slice(term.to).trimStart();
+    $("text").focus();
+    $("text").setSelectionRange(start.length, start.length);
+  }
+
+  $("text").addEventListener("input", typing);
+  $("text").addEventListener("blur", closeSuggestions);
+  $("text").addEventListener("click", closeSuggestions);                   // the cursor may be in another term now
+  $("suggestions").onmousedown = (event) => event.preventDefault();        // the box keeps the cursor
+  $("text").addEventListener("keydown", (event) => {
+    const count = $("suggestions").children.length;
+    if (!count || event.isComposing) return;
+    if (event.key === "ArrowDown") choose(chosen + 1 < count ? chosen + 1 : -1);
+    else if (event.key === "ArrowUp") choose(chosen < 0 ? count - 1 : chosen - 1);
+    else if ((event.key === "Enter" || event.key === "Tab") && chosen >= 0) $("suggestions").children[chosen].click();
+    else if (event.key === "Escape") closeSuggestions();
+    else {
+      if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) closeSuggestions();
+      return;
+    }
+    event.preventDefault();
+  });
+
   $("find").onsubmit = (event) => {
     event.preventDefault();
+    closeSuggestions();
     const text = $("text").value.trim();
     if (!text) return $("text").focus();
     search({ text, kind: $("kind").value, sort: $("sort").value, language: $("language").value, ...filter() }).then(say);
@@ -593,7 +712,7 @@
     else if (view === shown) showCount();
   };
 
-  if (["artist", "group", "text"].includes(kept.kind)) $("kind").value = kept.kind;
+  if (["artist", "group", "text", "site"].includes(kept.kind)) $("kind").value = kept.kind;
   if (typeof kept.hide === "string") $("hide").value = kept.hide;
   $("account").checked = kept.account !== false;
   if (FLAGS[kept.language]) $("language").value = kept.language;
@@ -602,6 +721,7 @@
     kept[id] = id === "account" ? $(id).checked : $(id).value;        // only a choice made here, not one from an author page
     store.set(KEPT, JSON.stringify(kept));
     showFilter();
+    if (id === "kind") showKind();
   });
   showFilter();
 
@@ -611,6 +731,7 @@
     $("text").value = params.get("name");
     $("text").focus();
   }
+  showKind();
 
   MM.shortcuts([["/", "Search the site"]]);
   refresh();

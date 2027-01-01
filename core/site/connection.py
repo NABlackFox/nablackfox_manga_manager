@@ -60,11 +60,11 @@ def open_connection(host):
   return connection
 
 
-def exchange(connection, host, target, headers, limit, wanted, seconds=READ_SECONDS, method="GET"):
+def exchange(connection, host, target, headers, limit, wanted, seconds=READ_SECONDS, method="GET", body=None):
   """Ask one question. Opens a connection when there is none. Returns (connection to use again or None, Answer).
 
   wanted() is asked again after opening, so nothing is sent any more once the user pressed Disconnect.
-  After an error the connection is closed.
+  After an error the connection is closed. body: bytes of JSON that are sent along.
   """
   try:
     if connection is None:
@@ -72,12 +72,14 @@ def exchange(connection, host, target, headers, limit, wanted, seconds=READ_SECO
     if not wanted():
       raise SiteError("off")
     connection.sock.settimeout(seconds)
-    connection.request(method, target, headers={"User-Agent": USER_AGENT, **headers})
+    if body is not None:
+      headers = {"Content-Type": "application/json", **headers}
+    connection.request(method, target, body, {"User-Agent": USER_AGENT, **headers})
     answer = connection.getresponse()
     if answer.length is not None and answer.length > limit:
       raise SiteError("problem")
-    body = answer.read(limit + 1)
-    if len(body) > limit:
+    content = answer.read(limit + 1)
+    if len(content) > limit:
       raise SiteError("problem")
     if answer.length:                           # the connection broke in the middle
       raise http.client.IncompleteRead(b"")
@@ -88,7 +90,7 @@ def exchange(connection, host, target, headers, limit, wanted, seconds=READ_SECO
   if answer.will_close:
     connection.close()
     connection = None
-  return connection, Answer(answer.status, body, wait_seconds(answer.getheader("Retry-After")))
+  return connection, Answer(answer.status, content, wait_seconds(answer.getheader("Retry-After")))
 
 
 def wait_seconds(text):
@@ -165,13 +167,13 @@ class Site:
     """Ask the API and return the decoded JSON. Raises SiteError. Opens the connection again when it was dropped."""
     return self._question("GET", path, params)
 
-  def post(self, path, **params):
-    """Like get. Only for a question that does no harm when it arrives twice."""
-    return self._question("POST", path, params)
+  def post(self, path, body=None, **params):
+    """Like get. Only for a question that does no harm when it arrives twice. body: what is sent as JSON, params are in the address."""
+    return self._question("POST", path, params, None if body is None else json.dumps(body).encode())
 
   # ---------- inside ----------
 
-  def _question(self, method, path, params):
+  def _question(self, method, path, params, body=None):
     with self._talking:
       with self._lock:
         if not self._key or self._state["state"] != "connected":
@@ -179,7 +181,7 @@ class Site:
         cancelled = self._cancelled
         connection, self._connection = self._connection, None
       try:
-        connection, answer = self._ask(connection, path + ("?" + urlencode(params) if params else ""), cancelled, method=method)
+        connection, answer = self._ask(connection, path + ("?" + urlencode(params) if params else ""), cancelled, method=method, body=body)
         self._put_back(connection, cancelled)
         _judge(answer)
         return json.loads(answer.body)
@@ -236,7 +238,7 @@ class Site:
       if not cancelled.is_set():
         self._set("connected", seconds=round(time.monotonic() - started, 1))
 
-  def _ask(self, connection, path, cancelled, show=lambda number: None, method="GET"):
+  def _ask(self, connection, path, cancelled, show=lambda number: None, method="GET", body=None):
     """(connection, Answer). Only a connection that broke is tried again, never an answer of the site."""
     end = time.monotonic() + TOTAL_SECONDS
     headers = {"Authorization": "Key " + self._key, "Accept": "application/json"}
@@ -249,7 +251,7 @@ class Site:
         show(number)
       try:
         return exchange(connection, HOST, API + path, headers, MAX_ANSWER, lambda: not cancelled.is_set(),
-                        max(1, min(READ_SECONDS, end - time.monotonic())), method)
+                        max(1, min(READ_SECONDS, end - time.monotonic())), method, body)
       except ssl.SSLCertVerificationError:
         raise SiteError("unsafe") from None
       except (OSError, http.client.HTTPException):

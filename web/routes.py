@@ -73,6 +73,7 @@ ACTIONS = {
     "/api/download/connect": (download.connect, False),       # only this one starts to connect
     "/api/download/disconnect": (download.disconnect, False),
     "/api/download/search": (download.search, False),
+    "/api/download/suggest": (download.suggest, False),
     "/api/download/recent": (download.recent, False),
     "/api/download/authors/plan": (download.authors_plan, False),
     "/api/download/authors/run": (download.authors_run, False),

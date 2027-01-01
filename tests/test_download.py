@@ -15,7 +15,7 @@ from tests import support                      # first: it keeps the real API ke
 from tests.support import DOWNLOADS, LIBRARY, WebTest, chapters, make_manga, make_zip, manga, meta_of, names, picture, saving_fails, snapshot
 
 import config
-from core.site import connection, covers, downloads, search
+from core.site import connection, covers, downloads, search, suggest
 from web.download.download import Downloader
 from web.routes import PAGES, PICTURES, READS, SITE_PICTURES
 
@@ -29,6 +29,7 @@ class FakeSite(ThreadingHTTPServer):
 
   def __init__(self, status=200, headers=None):
     self.asked = []
+    self.bodies = []               # (path, what was sent as JSON)
     self.answers = {}              # path -> (status, body), or a list of them: one for each time it is asked
     self.gates = {}                # path -> Event: send the first half of the answer, and the rest when it is set
     self.cut = set()               # paths whose answer ends in the middle
@@ -57,7 +58,11 @@ class FakeSite(ThreadingHTTPServer):
           self.server.gates[path].wait(10)
         self.wfile.write(body[half:])
 
-      do_POST = do_GET
+      def do_POST(self):
+        sent = self.rfile.read(int(self.headers["Content-Length"] or 0))
+        if sent:
+          self.server.bodies.append((self.path, json.loads(sent)))
+        self.do_GET()
 
     super().__init__(("127.0.0.1", 0), Handler)
     threading.Thread(target=self.serve_forever, args=(0.02,), daemon=True).start()      # 0.02: stops quickly
@@ -329,6 +334,48 @@ class SearchTest(ConnectedTest):
     self.search(sort="popular-week", language="english", hide="bad tag")    # this one is remembered
     self.assertEqual([('artist:"Some One" language:english -tag:"bad tag"', sort, "1") for sort in ("popular-week", "date")],
                      [(one["query"], one["sort"], one["page"]) for one in self.asked()])
+
+  def test_like_on_the_site(self):
+    """What is typed is the search. Only what the site could not read is repaired."""
+    for text, more, query in (
+        ('tag:"two words"  -artist:other pages:>20', {"language": "english", "hide": "bad tag"},
+         'tag:"two words" -artist:other pages:>20 language:english -tag:"bad tag"'),
+        ('word tag:"two wor', {}, 'word tag:"two wor"'),
+        ('-tag:"two words" -other', {}, 'pages:>0 -tag:"two words" -other'),
+        ("-other", {"language": "english"}, "-other language:english"),
+        ("language:japanese tag:a", {"language": "english"}, "language:japanese tag:a"),
+        ("-language:japanese", {"language": "english"}, "-language:japanese language:english")):
+      self.search(text, "site", **more)
+      self.assertEqual(query, self.asked()[-1]["query"])
+    self.refused(400, "/api/download/search", {"text": ' "" - ', "kind": "site"}, "Type a name first.")
+
+  def test_suggestions(self):
+    """Directly from the site every time: nothing is remembered."""
+    path = "/api/v2/tags/search"
+    good = {"id": 1, "type": "tag", "name": "two words", "slug": "two-words", "url": "/", "count": 1234}
+    self.fake.answers[path] = 200, [good, {**good, "type": "x"}, {**good, "type": []}, {**good, "name": 5}, {**good, "name": ' " '}, "x", {**good, "type": "artist", "count": "x"}]
+    for _ in range(2):
+      self.assertEqual({"tags": [{"kind": "tag", "name": "two words", "count": 1234}, {"kind": "artist", "name": "two words", "count": 0}]},
+                       self.ok("/api/download/suggest", {"text": 'two "w', "kind": "tag"}))
+    self.ok("/api/download/suggest", {"text": "two", "kind": None})
+    self.assertEqual({"tags": []}, self.ok("/api/download/suggest", {"text": "t"}))
+    self.assertEqual([(path, {"type": kind, "query": text, "limit": 10}) for kind, text in (("tag", "two w"), ("tag", "two w"), (None, "two"))], self.fake.bodies)
+    for data in ({}, {"text": 5}, {"text": "two", "kind": "x"}, {"text": "two", "kind": []}):
+      self.refused(400, "/api/download/suggest", data, "Bad request.")
+    self.fake.answers[path] = 200, {"x": 1}
+    self.refused(502, "/api/download/suggest", {"text": "two"}, "The site has a problem")
+    self.ok("/api/download/disconnect", {})
+    self.refused(502, "/api/download/suggest", {"text": "two"}, "You are not connected")
+    self.assertEqual(4, len(self.fake.bodies))
+
+  def test_suggestions_have_a_limit_of_their_own(self):
+    self.fake.answers["/api/v2/tags/search"] = 200, []
+    for _ in range(suggest.PER_MINUTE):
+      self.ok("/api/download/suggest", {"text": "two"})
+    self.refused(429, "/api/download/suggest", {"text": "two"}, "Wait")
+    self.assertEqual(suggest.PER_MINUTE, len(self.fake.bodies))
+    self.search()
+    self.assertEqual(1, len(self.asked()))
 
   def test_language(self):
     """Also shown when the manga has more tags around it, like "translated"."""

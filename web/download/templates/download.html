@@ -37,8 +37,13 @@
         <option value="artist">Artist</option>
         <option value="group">Group</option>
         <option value="text">Any text</option>
+        <option value="site">Like on the site</option>
       </select>
-      <input class="field" type="search" id="text" data-slash placeholder="Name" aria-label="Name" maxlength="200" autocomplete="off" spellcheck="false">
+      <div class="find-text">
+        <input class="field" type="search" id="text" data-slash placeholder="Name" aria-label="Name" maxlength="500" autocomplete="off" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false">
+        <ul id="suggestions" role="listbox" aria-label="Suggested tags" hidden></ul>
+      </div>
       <button class="btn" id="go" disabled>Search</button>
     </div>
     <div class="recent-row">

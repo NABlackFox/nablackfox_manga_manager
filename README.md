@@ -201,6 +201,18 @@ Search nhentai.net, tick what you want and download the zips. It replaces the se
 6. Afterwards, **Admin > Grab zip files** moves them to their authors, see [Admin](#admin-get-new-manga-into-the-library).
 7. Press **Disconnect** when you are done. Closing the program does that too.
 
+**Like on the site**, the last choice next to the search box, is for searching by tags. What you type is the search itself, in the language of the site:
+
+| Type | Finds |
+|---|---|
+| `tag:glasses`, `tag:"school uniform"` | manga with this tag. Names of more than one word need quotes |
+| `artist:` `group:` `parody:` `character:` `category:` `language:` | the same for the other kinds of tags |
+| `-tag:glasses`, `-word` | everything without it |
+| `word`, `"some words"` | words in the title or a tag |
+| `pages:>20`, `favorites:>=100`, `uploaded:<7d` | number of pages, likes, and how long ago it was uploaded |
+
+After two letters it suggests tags: click one, or use the arrow keys and `Enter`. While you type a name of two words, start with the quote, like `tag:"school u`. The order, the language and **Hide tags** count here too, but a `language:` you type goes before the chosen language. The suggestions are the only thing sent to the site without a click: while you are connected, what you type for a tag is sent after a short pause. They are not stored anywhere, and at most 20 a minute are asked for, apart from the searches.
+
 **Hide tags** takes names or tag numbers, with commas in between. The site leaves out the named ones itself, so only the ones hidden by number or by the blacklist of your account are counted as hidden.
 
 The same search is remembered for 10 minutes, and at most 12 searches, pages of recent manga and previews a minute go to the site (together with [Fill in manga info](#admin-get-new-manga-into-the-library) and [New from my authors](#new-from-my-authors)), so it has no reason to block you. Covers and preview pictures are only kept in memory (100 MB at most) and are gone when the program stops; none is saved on the disk.
@@ -691,6 +703,7 @@ docs/images/     the pictures in this file
 | going back to earlier results on the Download page | `openView` and `showView` in `web/download/static/js/download.js` |
 | which pages, names and tags a preview shows | `core/site/previews.py`; the window itself is `showPreview` in `web/download/static/js/download.js` |
 | how many downloads at once, and how many in 5 minutes | `AT_ONCE`, `LINKS` and `LINKS_SECONDS` in `core/site/downloads.py` |
+| how many tags are suggested, and how often a minute | the numbers at the top of `core/site/suggest.py` |
 | in which order a search can be shown | `SORTS` in `core/site/search.py`, and the list `sort` in `web/download/templates/download.html` |
 | which languages get a flag | `LANGUAGES` in `core/site/search.py`, and `FLAGS` in `web/download/static/js/download.js` |
 | how often and how long it tries to connect | the numbers at the top of `core/site/connection.py` |

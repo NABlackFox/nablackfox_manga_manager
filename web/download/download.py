@@ -8,6 +8,7 @@ from core.site.info import Info
 from core.site.new_manga import new_manga, who_to_ask
 from core.site.previews import Previews
 from core.site.search import EVERY_SECONDS, KINDS, LANGUAGES, SORTS, Pace, Search, TooFast, hidden_tags, query_for, recent_query
+from core.site.suggest import PER_MINUTE as SUGGESTIONS_PER_MINUTE, TAG_KINDS, Suggest
 from web.shared.requests import ActionError
 
 MAX_PAGE = 10000
@@ -40,6 +41,7 @@ class Downloader:
     self.covers = Covers(self.site)
     pace = Pace()
     self.search = Search(self.site, pace)
+    self.suggest = Suggest(self.site, Pace(SUGGESTIONS_PER_MINUTE))
     self.previews = Previews(self.site, self.covers, pace)
     self.info = Info(self.site, pace)                       # for the Admin page
     self.owned = Owned()
@@ -91,6 +93,19 @@ def search(request):
   if not query:
     raise ActionError("Type a name first.")
   return _results(request, lambda *question: request.downloader.search.page(*question, sort), query, page, numbers)
+
+
+def suggest(request):
+  """Tags for what is being typed. The only question to the site that needs no click, and only while connected."""
+  text, kind = request.data.get("text"), request.data.get("kind")
+  if not isinstance(text, str) or kind is not None and kind not in TAG_KINDS:
+    raise ActionError("Bad request.")
+  try:
+    return {"tags": request.downloader.suggest.tags(text, kind)}
+  except TooFast as limit:
+    raise _too_fast(limit) from None
+  except SiteError as error:
+    raise ActionError(WHY[error.state], 502) from None
 
 
 def recent(request):
